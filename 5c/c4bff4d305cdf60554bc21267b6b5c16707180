@@ -1,0 +1,27 @@
+src/runtime/shared/technical-library.md
+  s_a8bf4781603f54::t_3553917f27b5b7 1-29
+src/runtime/.agents/skills/design-brain/discovery.md
+  s_a8bf4781603f54::t_430aa1b81ce7fe 15
+src/runtime/.agents/skills/onboarding/SKILL.md
+  s_a8bf4781603f54::t_430aa1b81ce7fe 14,16-23,57,63-73,75,77
+src/runtime/root-files/AGENTS.md
+  s_a8bf4781603f54::t_29f28d9f1aa8f7 19
+src/runtime/root-files/README.md
+  s_a8bf4781603f54::t_c702158cf5a9e7 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "5cc4bff4d305cdf60554bc21267b6b5c16707180",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
