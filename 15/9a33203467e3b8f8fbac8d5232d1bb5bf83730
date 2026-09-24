@@ -1,0 +1,24 @@
+src/runtime/.agents/skills/design-brain/discovery.md
+  s_a8bf4781603f54::t_b39a926c24e5dc 1-69
+src/runtime/.agents/skills/design-brain/SKILL.md
+  s_a8bf4781603f54::t_027a5d5ca46682 1-49
+src/runtime/.agents/skills/design-brain/design.md
+  s_a8bf4781603f54::t_23f5f72c4c0c53 50
+  s_a8bf4781603f54::t_b5f3f63cc96a39 1-49,51-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "159a33203467e3b8f8fbac8d5232d1bb5bf83730",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
