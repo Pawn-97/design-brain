@@ -1,0 +1,31 @@
+scripts/package.mjs
+  s_a8bf4781603f54::t_12a713742e285e 2,11-22,24,27-28,30-50,53,57-58
+MAINTAINING.md
+  s_a8bf4781603f54::t_5c9a8016f3b62d 1,3,5-6,8,10,12-20,22,24,29,32-34,36,38,40-42
+package.json
+  s_a8bf4781603f54::t_04a0f385fc8a58 3,10
+scripts/lib/skills.mjs
+  s_a8bf4781603f54::t_54900a93474f3b 1-77
+tests/smoke.test.mjs
+  s_a8bf4781603f54::t_c8279eead21d5a 1-50
+README.md
+  s_a8bf4781603f54::t_234801a95ed6ff 3,5,9-12,14-21,23-24
+scripts/validate-skills.mjs
+  s_a8bf4781603f54::t_ef30a1e1836311 2,5,8,10,12-13,16-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "8d8df3bc7e5a91b95431efa88581a2072648e446",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
