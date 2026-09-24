@@ -1,0 +1,25 @@
+src/runtime/root-files/START_HERE.md
+  s_a8bf4781603f54::t_e96a236b942303 3,5,7,9,11-13,15,17,19,21,23
+src/runtime/root-files/README.md
+  s_a8bf4781603f54::t_bb72106ea5b518 1,3,5,8-20,23,25-34
+src/runtime/VERSION
+  s_a8bf4781603f54::t_ab05cebc79440e 1
+src/runtime/package.json
+  s_a8bf4781603f54::t_ab05cebc79440e 2-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "f352c1b19dff2226ddcfe94ee259661e8d29a0f7",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
