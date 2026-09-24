@@ -1,0 +1,19 @@
+docs/Design-Brain-v1-重设计共识与实施计划.md
+  s_e1a738e5a17405::t_2e7a0450c3eaf4 1-299
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "945daa87d16ca0ebcb18fbbfd2c61774e15be52f",
+  "prompts": {},
+  "sessions": {
+    "s_e1a738e5a17405": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c162328-4de8-4226-904d-d66bc51b4705",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
