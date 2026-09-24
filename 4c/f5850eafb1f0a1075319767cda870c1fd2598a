@@ -1,0 +1,63 @@
+.agents/skills/onboarding/SKILL.md
+  s_a8bf4781603f54::t_928e066b5bac14 2-3,6,8,10,12,14,16-19,21,23,25,27,29-31,33-81
+README.md
+  s_a8bf4781603f54::t_e79dfbcaa46623 1,3,5,8-21,24,26-35
+.agents/skills/grilling/SKILL.md
+  s_a8bf4781603f54::t_fb86cdb352f1d1 2-3,6-22
+.agents/skills/baoyu-design/SOURCE.md
+  s_a8bf4781603f54::t_821cc9cabe0b47 1,3,5
+.agents/skills/grilling/SOURCE.md
+  s_a8bf4781603f54::t_1a36477c63f77b 1,3-5
+.agents/skills/grilling/agents/openai.yaml
+  s_a8bf4781603f54::t_0a595879839122 2-3
+AGENTS.md
+  s_a8bf4781603f54::t_05e466a81926f4 1,3,5,7-9,11,13-15,17,19
+.agents/skills/grilling/LICENSE
+  s_a8bf4781603f54::t_b2a2997b078eef 1,3,5-10,12-21
+.agents/skills/design-brain/discovery.md
+  s_a8bf4781603f54::t_bc8697af53f1c5 1,3,5,7,9,11,13,15,17,19-67
+shared/methods/first-principles-ux.md
+  s_a8bf4781603f54::t_deb75ca8ba1169 1,3,5,7,14,16,18-23,25,27,29,31,33,35-40,42,44-45,47,49,51
+.agents/skills/baoyu-design/SKILL.md
+  s_a8bf4781603f54::t_4ec820177ae5b6 4-14,19,21,23,25-29,31-41,43,45,47,49-51
+package.json
+  s_a8bf4781603f54::t_a833321ba10cea 2-3
+.agents/skills/baoyu-design/system-prompt.md
+  s_a8bf4781603f54::t_1d6714ea4a827a 1-4,6,8,10-271
+.agents/skills/design-brain/design.md
+  s_a8bf4781603f54::t_b015332fa73fff 1,3,5,7,9,11,13,15,17,19,21,23-25,27,29-30,32-33,35-36,38,40,42,44-48,50,52,54,56,58,60,62-63,65
+.agents/skills/to-questionnaire/LICENSE
+  s_a8bf4781603f54::t_cdeaf0274bfe7b 1-21
+.agents/skills/to-questionnaire/SOURCE.md
+  s_a8bf4781603f54::t_153c60c66862f3 1,3,5
+.agents/skills/show-me/agents/openai.yaml
+  s_a8bf4781603f54::t_0d12df2789cd92 2-5
+.agents/skills/design-brain/SKILL.md
+  s_a8bf4781603f54::t_385c20f7f65eb4 3,8,10,12,14,16-22,24,26,28-34,36,38,40-41,43,45,47,49
+VERSION
+  s_a8bf4781603f54::t_718beff59544cc 1
+shared/technical-library.md
+  s_a8bf4781603f54::t_1b66f98e9d0068 1,3,5,7,9-11,13,15-17,19,21,23-25,27,29
+START_HERE.md
+  s_a8bf4781603f54::t_45c74a9ad24cdd 3,5,7,9,11-13,15,17,19,21,23
+.agents/skills/to-questionnaire/SKILL.md
+  s_a8bf4781603f54::t_3892fd869a7957 2-3,6,8,11,13,15,17,19,21,23,25,27,29,31,33,35-53
+.agents/skills/to-questionnaire/agents/openai.yaml
+  s_a8bf4781603f54::t_78fbb14f7f5d83 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "4cf5850eafb1f0a1075319767cda870c1fd2598a",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "unknown"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
