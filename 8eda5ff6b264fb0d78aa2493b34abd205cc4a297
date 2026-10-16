@@ -1,0 +1,21 @@
+.agents/skills/design-brain/design.md
+  s_d32037745f7c07::t_ed5a05d94b7596 7
+.agents/skills/design-brain/discovery.md
+  s_d32037745f7c07::t_f93d30306f356d 17,19,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "8eda5ff6b264fb0d78aa2493b34abd205cc4a297",
+  "prompts": {},
+  "sessions": {
+    "s_d32037745f7c07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0d299-da81-7101-8319-2cc1c94827a8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
