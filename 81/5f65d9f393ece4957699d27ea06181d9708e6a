@@ -1,0 +1,157 @@
+design-brain/skills/to-questionnaire/SOURCE.md
+  s_87dac7a568433d::t_508180a867bba7 1-5
+design-brain/shared/figma.md
+  s_87dac7a568433d::t_998474a61a8a34 1-20
+design-brain/hooks/hooks.json
+  s_87dac7a568433d::t_792794d38c7997 1-15
+design-brain/hooks/session_start.py
+  s_87dac7a568433d::t_68b146001fe140 1-43
+design-brain/skills/show-me/SKILL.md
+  s_87dac7a568433d::t_0590f1f9b1ee5b 1-83
+design-brain/.claude-plugin/plugin.json
+  s_87dac7a568433d::t_5cfa32ff1b9263 1-7
+design-brain/.mcp.json
+  s_87dac7a568433d::t_ff3a295b96aaf0 1-12
+design-brain/commands/brief.md
+  s_87dac7a568433d::t_5ed09193096b0a 1-5
+design-brain/skills/dashboard/SKILL.md
+  s_87dac7a568433d::t_09f7c26f719726 1-52
+design-brain/skills/principle-grounded-design-review/README.md
+  s_87dac7a568433d::t_a8c4dec0b7e9ce 1-37
+design-brain/skills/design-brain/design.md
+  s_87dac7a568433d::t_0776c98f1bafb2 1-88
+design-brain/scripts/dashboard-copy.js
+  s_87dac7a568433d::t_b85092fcfdba3a 1-346
+README.md
+  s_87dac7a568433d::t_aa9b64aea4fa84 1,3,5-6,8,10,12-18,20,22,24-26,29,31,33-36,38,40,42-44,46,48-50,52,54,56,58-60,62,64,66,68-72,74,76,78,80-82,84,86,88,90,92
+design-brain/skills/onboarding/SKILL.md
+  s_87dac7a568433d::t_e3557b6b15c248 1-74
+design-brain/codex/AGENTS.md
+  s_87dac7a568433d::t_28214b4a843895 1-5
+design-brain/skills/grilling/LICENSE
+  s_87dac7a568433d::t_54dfb734a9b8f9 1-21
+design-brain/scripts/dashboard-server.py
+  s_87dac7a568433d::t_af36787ad084b8 1-193
+.claude-plugin/marketplace.json
+  s_87dac7a568433d::t_6d4ed8bf2db0e8 1-14
+design-brain/skills/design-brain/discovery.md
+  s_87dac7a568433d::t_ef773a245e2c0c 1-89
+design-brain/scripts/board.py
+  s_87dac7a568433d::t_c01a03ede3173f 1-262
+design-brain/shared/methods/first-principles-ux.md
+  s_87dac7a568433d::t_53ff3925c6e529 1-51
+design-brain/templates/workspace/CLAUDE.md
+  s_87dac7a568433d::t_3c52589da0ecfb 1-16
+design-brain/commands/reply.md
+  s_87dac7a568433d::t_09e9f751a478d4 1-6
+.gitignore
+  s_87dac7a568433d::t_1cf591f6d8c80b 1-4
+design-brain/skills/meeting-followup/SKILL.md
+  s_87dac7a568433d::t_c0131f74e39158 1-67
+design-brain/scripts/workspace.py
+  s_87dac7a568433d::t_95f04b58ee6d5e 1-274
+design-brain/skills/principle-grounded-design-review/SOURCE.md
+  s_87dac7a568433d::t_ce02377102282f 1-7
+design-brain/skills/to-questionnaire/SKILL.md
+  s_87dac7a568433d::t_b04821947ac90c 1-53
+design-brain/scripts/identity.py
+  s_87dac7a568433d::t_25d58c9e1516d5 1-76
+design-brain/skills/design-brain/SKILL.md
+  s_87dac7a568433d::t_c1d8d1bfcb1587 1-61
+design-brain/scripts/build-codex.py
+  s_87dac7a568433d::t_a313ffddb28260 1-101
+design-brain/rules/formats.md
+  s_87dac7a568433d::t_8b0c98b8ca5cb8 1-297
+design-brain/skills/grilling/SKILL.md
+  s_87dac7a568433d::t_2548a98ad705ae 1-22
+design-brain/rules/operating-principles.md
+  s_87dac7a568433d::t_b24333cd7cc3af 1-62
+design-brain/scripts/dashboard-template.html
+  s_87dac7a568433d::t_8a45c75cc24224 1-1482
+design-brain/commands/followup.md
+  s_87dac7a568433d::t_473670c4e51bef 1-6
+design-brain/shared/review-feedback.md
+  s_87dac7a568433d::t_a01b21cabbce5b 1-24
+design-brain/skills/principle-grounded-design-review/scripts/build_review_html.mjs
+  s_87dac7a568433d::t_2cf5a5a3d5442f 1-573
+design-brain/skills/to-questionnaire/LICENSE
+  s_87dac7a568433d::t_7cef9c47986b2b 1-21
+design-brain/commands/prep.md
+  s_87dac7a568433d::t_0a32e3719b038a 1-6
+design-brain/README.md
+  s_87dac7a568433d::t_91f4ab153c4164 1-86
+design-brain/skills/grilling/SOURCE.md
+  s_87dac7a568433d::t_ee10f37dd4448c 1-5
+design-brain/scripts/selftest.py
+  s_87dac7a568433d::t_1d0d6ab39973be 1-423
+design-brain/codex/workspace-AGENTS.md
+  s_87dac7a568433d::t_6edbcbb55db3ef 1-5
+design-brain/skills/principle-grounded-design-review/SKILL.md
+  s_87dac7a568433d::t_35b954efd3af04 1-117
+design-brain/shared/zoom-discussions.md
+  s_87dac7a568433d::t_49fb4a42a67f77 1-38
+design-brain/skills/message-draft/SKILL.md
+  s_87dac7a568433d::t_233188dfad432e 1-88
+design-brain/skills/morning-brief/SKILL.md
+  s_87dac7a568433d::t_0a396bf78c8e18 1-181
+design-brain/scripts/archive.py
+  s_87dac7a568433d::t_9b4ca13710e531 1-104
+design-brain/shared/zoomkit.md
+  s_87dac7a568433d::t_42b84f79afde5a 1-27
+design-brain/skills/principle-grounded-design-review/references/labels.json
+  s_87dac7a568433d::t_512c8eaca91f28 1-27
+design-brain/scripts/build-dashboard.py
+  s_87dac7a568433d::t_cf0b8895f1f8ab 1-26
+design-brain/rules/record-keeping.md
+  s_87dac7a568433d::t_ae55ab178ced8c 1-84
+design-brain/scripts/workbench.py
+  s_87dac7a568433d::t_f5b2a100cc266d 1-1374
+design-brain/skills/principle-grounded-design-review/references/review-kernel.md
+  s_87dac7a568433d::t_5fcf4e2a8837ac 1-217
+design-brain/commands/setup.md
+  s_87dac7a568433d::t_655a40f3c00cad 1-5
+design-brain/skills/meeting-prep/SKILL.md
+  s_87dac7a568433d::t_cea9a2a279a8b6 1-95
+design-brain/scripts/read-meeting-assets.py
+  s_87dac7a568433d::t_e08e5afa7b71f8 1-64
+design-brain/shared/technical-library.md
+  s_87dac7a568433d::t_7a917b548795e1 1-42
+design-brain/templates/workspace/.gitignore
+  s_87dac7a568433d::t_5d963d55741e23 1-6
+design-brain/templates/workspace/memory/decisions.md
+  s_87dac7a568433d::t_efe57ce031e8ee 1-5
+design-brain/templates/workspace/memory/open-items.md
+  s_87dac7a568433d::t_18346bf1203e58 1-5
+design-brain/templates/workspace/memory/preferences.md
+  s_87dac7a568433d::t_a648e302b91a72 1-4
+design-brain/templates/workspace/personal/glossary.md
+  s_87dac7a568433d::t_67545b48ecd7e1 1-6
+design-brain/templates/workspace/personal/profile.md
+  s_87dac7a568433d::t_b2efeef6ff455f 1-31
+design-brain/templates/workspace/personal/sources.md
+  s_87dac7a568433d::t_d6f8bccac66e8c 1-21
+design-brain/templates/workspace/personal/team.md
+  s_87dac7a568433d::t_dbf95a1a809f66 1-14
+design-brain/templates/workspace/records/meetings.md
+  s_87dac7a568433d::t_0564339e6c0571 1-6
+design-brain/templates/workspace/records/roadmap-snapshot.md
+  s_87dac7a568433d::t_00e395dedddd0b 1-10
+design-brain/templates/workspace/records/watching.md
+  s_87dac7a568433d::t_31c84727f47928 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "815f65d9f393ece4957699d27ea06181d9708e6a",
+  "prompts": {},
+  "sessions": {
+    "s_87dac7a568433d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f3ece6-5549-43d3-bf44-544a83962f8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Rickon <rickon@email.com>"
+    }
+  }
+}
