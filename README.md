@@ -11,7 +11,7 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
 
 - Claude (desktop app Code tab or Claude Code in a terminal), or Codex.
 - Python 3.9 or later (`python3 --version`; macOS usually has it).
-- Access to `git.zoom.us`.
+- Access to `git.zoom.us` over SSH: running `ssh -T git@git.zoom.us` should greet you by your GitLab username. If it doesn't, add your SSH key in GitLab (avatar → Edit profile → SSH Keys) first. The install uses SSH because an HTTPS address asks for a password the install command can't prompt for.
 - Recommended:
   - **ZoomKit plugin**, for high-fidelity prototypes and content review. Without it, design stops at low fidelity.
   - **Zoom connector** in your AI tool's settings (Claude: Settings → Connectors), for the morning brief, meeting prep and follow-up, reply drafts, and internal discussion search.
@@ -22,7 +22,7 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
 Run these in a terminal, one at a time:
 
 ```sh
-claude plugin marketplace add https://git.zoom.us/rickon.kong/zoom-design-brain.git
+claude plugin marketplace add git@git.zoom.us:rickon.kong/zoom-design-brain.git
 claude plugin install design-brain@zoom-design-brain
 ```
 
@@ -66,7 +66,7 @@ Start a new session afterwards. Your workspace folder is not changed by updates.
 Clone this repository and build the Codex package from its root:
 
 ```sh
-git clone https://git.zoom.us/rickon.kong/zoom-design-brain.git
+git clone git@git.zoom.us:rickon.kong/zoom-design-brain.git
 cd zoom-design-brain
 python3 design-brain/scripts/build-codex.py --install
 ```

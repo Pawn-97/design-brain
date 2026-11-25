@@ -10,7 +10,7 @@ Design Brain and Chief of Staff in one plugin, for Zoom product designers. One s
 **Install.** Add the team marketplace, then install the plugin:
 
 ```
-/plugin marketplace add https://git.zoom.us/rickon.kong/zoom-design-brain.git
+/plugin marketplace add git@git.zoom.us:rickon.kong/zoom-design-brain.git
 /plugin install design-brain@zoom-design-brain
 ```
 
