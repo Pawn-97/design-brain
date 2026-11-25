@@ -1,0 +1,21 @@
+README.md
+  s_87dac7a568433d::t_daf7a229fa0e70 14,25,69
+design-brain/README.md
+  s_87dac7a568433d::t_53eb969a3a832b 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "ce15274ca569175fbe31dcde1b655e0498890242",
+  "prompts": {},
+  "sessions": {
+    "s_87dac7a568433d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f3ece6-5549-43d3-bf44-544a83962f8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
