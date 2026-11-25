@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Set up and maintain a designer's workspace folder.
+
+Commands (all take --root <folder>, default: current directory):
+  status   print whether the folder is a workspace, skipped, or not set up (JSON)
+  init     create the file tree from templates/workspace/ (never overwrites an existing file),
+           fill Name in personal/profile.md with the computer account's full name if it is still empty,
+           write .design-brain/workspace.json and, on Claude, the dashboard entry in .claude/launch.json
+  launch   rewrite the dashboard entry in .claude/launch.json to point at this plugin copy
+           (the plugin's install path changes on every update; the session-start hook runs this)
+  pending-notes   list matching files and lines for dashboard notes awaiting the AI (JSON)
+  connectors   read last connector checks, or record results with --set <name>=<status> (repeatable)
+  check    print the start-of-session notes in plain text: whether this is a workspace, where the plugin is,
+           and anything to do first (missing profile, format migration, pending dashboard notes).
+           The Claude session-start hook prints the same text; skills run it when they saw no such note.
+  skip     remember that the designer does not want this folder set up (.design-brain-skip)
+
+Connector check results can only be recorded in an initialized workspace.
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+from datetime import datetime
+from time import monotonic
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import identity  # noqa: E402
+
+PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE = os.path.join(PLUGIN, "templates/workspace")
+CODEX_MANIFEST = os.path.join(PLUGIN, ".codex-plugin/plugin.json")
+IS_CODEX = os.path.isfile(CODEX_MANIFEST)
+FORMAT = 1           # bump when the workspace file layout changes; see rules/formats.md
+MARKER = ".design-brain/workspace.json"
+SKIP = ".design-brain-skip"
+EMPTY_DIRS = ["memory/archive", "records/archive", "outputs", "product-packs", "workspaces"]
+PORT = 8765
+
+
+def _root():
+    if "--root" in sys.argv:
+        return os.path.realpath(sys.argv[sys.argv.index("--root") + 1])
+    return os.path.realpath(os.getcwd())
+
+
+def state(root):
+    m = os.path.join(root, MARKER)
+    if os.path.exists(m):
+        try:
+            with open(m, encoding="utf-8") as f:
+                info = json.load(f)
+        except (OSError, ValueError):
+            info = {}
+        return {"state": "workspace", "format": info.get("format", 0), "current_format": FORMAT,
+                "has_profile": os.path.exists(os.path.join(root, "personal/profile.md"))}
+    if os.path.exists(os.path.join(root, SKIP)):
+        return {"state": "skipped"}
+    return {"state": "not set up"}
+
+
+def pending_notes(root, *, first_per_file=False, timeout=None):
+    """Find pending markers in workspace Markdown. A timed-out scan returns no results."""
+    deadline = monotonic() + timeout if timeout is not None else float("inf")
+    notes = []
+    for base in ("memory", "workspaces"):
+        for directory, subdirectories, filenames in os.walk(os.path.join(root, base)):
+            if monotonic() >= deadline:
+                return []
+            subdirectories.sort()
+            for filename in sorted(filenames):
+                if not filename.endswith(".md"):
+                    continue
+                if monotonic() >= deadline:
+                    return []
+                path = os.path.join(directory, filename)
+                if os.path.islink(path) or not os.path.isfile(path):
+                    continue
+                relative_path = os.path.relpath(path, root)
+                try:
+                    with open(path, encoding="utf-8", errors="replace") as stream:
+                        for number, line in enumerate(stream, start=1):
+                            if monotonic() >= deadline:
+                                return []
+                            if "(pending AI)" in line:
+                                notes.append({"path": relative_path, "line": number, "text": line.rstrip("\r\n")})
+                                if first_per_file:
+                                    break
+                except OSError:
+                    continue
+    return notes
+
+
+def write_launch(root):
+    """Add or replace the "dashboard" entry in .claude/launch.json; keep any other entries."""
+    path = os.path.join(root, ".claude/launch.json")
+    data = {"version": "0.0.1", "configurations": []}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return False   # someone else's file we can't parse: leave it alone
+    entry = {"name": "dashboard", "runtimeExecutable": "python3",
+             "runtimeArgs": [os.path.join(PLUGIN, "scripts/dashboard-server.py"), "--root", root], "port": PORT}
+    confs = [c for c in data.get("configurations", []) if c.get("name") != "dashboard"]
+    old = next((c for c in data.get("configurations", []) if c.get("name") == "dashboard"), None)
+    if old == entry:
+        return False
+    data["configurations"] = confs + [entry]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    return True
+
+
+def check(root, *, for_hook=False):
+    """Start-of-session notes for the AI. Shared by the `check` command and the Claude session-start hook."""
+    st = state(root)
+    if st["state"] == "skipped":
+        if for_hook:
+            return ""
+        return (f"Design Brain plugin (root: {PLUGIN}). The designer chose not to set up this folder ({root}) as a "
+                "Design Brain workspace. Offer the onboarding skill only if they ask for workspace work here.")
+    if st["state"] == "not set up":
+        onboarding = "onboarding skill from Design Brain" if IS_CODEX else "onboarding skill (design-brain:onboarding)"
+        return (
+            f"Design Brain plugin (root: {PLUGIN}). The current folder ({root}) is not set up as a Design Brain workspace.\n"
+            "If the user's request is design work (a requirement, a prototype, a design review) or Chief of Staff work "
+            "(morning brief, meeting prep or follow-up, message drafts, the dashboard), or the user just opened the session "
+            "with a greeting, ask once in plain words whether to set up this folder as their design workspace, then follow "
+            f"the {onboarding} if they agree. Create nothing before they agree. If they decline, run "
+            f"`python3 \"{PLUGIN}/scripts/workspace.py\" skip --root \"{root}\"` so they are not asked again. "
+            "If the request is unrelated to design work, do not bring this up."
+        )
+    dashboard = "Dashboard: "
+    if not IS_CODEX:
+        dashboard += "in an app with a built-in browser, start the `dashboard` preview (.claude/launch.json); otherwise "
+    lines = [
+        f"Design Brain workspace: {root}",
+        f"Plugin root (<plugin> in the skills): {PLUGIN}",
+        "Before writing any record, read <plugin>/rules/operating-principles.md and <plugin>/rules/record-keeping.md; "
+        "formats are in <plugin>/rules/formats.md.",
+        dashboard + "run "
+        f"`python3 \"{PLUGIN}/scripts/dashboard-server.py\" --root \"{root}\"` in the background and open "
+        f"http://localhost:{PORT} in the system browser. To only regenerate dashboard.html, run "
+        f"`python3 \"{PLUGIN}/scripts/build-dashboard.py\" --root \"{root}\"`.",
+    ]
+    if not st.get("has_profile"):
+        lines.append("personal/profile.md is missing: run the onboarding skill before other work.")
+    if st.get("format", 0) < FORMAT:
+        lines.append(f"This workspace uses file format {st.get('format', 0)}; the plugin expects {FORMAT}. "
+                     "Before other work, tell the user and follow the migration notes in <plugin>/rules/formats.md, "
+                     "showing them each change first.")
+    n = len(pending_notes(root, first_per_file=True, timeout=3))
+    if n:
+        lines.append(f"{n} file(s) contain dashboard notes marked (pending AI); process them first (record-keeping section 7).")
+    return "\n".join(lines)
+
+
+def init(root):
+    created = []
+    for dirpath, _, files in os.walk(TEMPLATE):
+        rel_dir = os.path.relpath(dirpath, TEMPLATE)
+        for fn in files:
+            if fn == ".DS_Store":
+                continue
+            rel = os.path.normpath(os.path.join(rel_dir, fn))
+            dest = os.path.join(root, rel)
+            if os.path.exists(dest):
+                continue
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(os.path.join(dirpath, fn), dest)
+            created.append(rel)
+    for d in EMPTY_DIRS:
+        p = os.path.join(root, d)
+        if not os.path.isdir(p):
+            os.makedirs(p)
+            created.append(d + "/")
+
+    # Real name: prefill from the computer account; the onboarding skill asks the designer to confirm it.
+    name = identity.profile_name(root)
+    if not name:
+        name = identity.account_name()
+        prof = os.path.join(root, "personal/profile.md")
+        with open(prof, encoding="utf-8") as f:
+            text = f.read()
+        if "- Name:" in text:
+            text = text.replace("- Name: —", f"- Name: {name}", 1)
+            with open(prof, "w", encoding="utf-8") as f:
+                f.write(text)
+
+    os.makedirs(os.path.join(root, ".design-brain"), exist_ok=True)
+    with open(os.path.join(root, MARKER), "w", encoding="utf-8") as f:
+        json.dump({"format": FORMAT, "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                   "plugin_version": _plugin_version()}, f, indent=2)
+        f.write("\n")
+    if not IS_CODEX:
+        write_launch(root)
+    skip = os.path.join(root, SKIP)
+    if os.path.exists(skip):
+        os.remove(skip)
+    return {"root": root, "name": name, "created": created}
+
+
+def _plugin_version():
+    manifest = CODEX_MANIFEST if IS_CODEX else os.path.join(PLUGIN, ".claude-plugin/plugin.json")
+    try:
+        with open(manifest, encoding="utf-8") as f:
+            return json.load(f).get("version", "")
+    except (OSError, ValueError):
+        return ""
+
+
+def connectors_command(argv):
+    from workbench import CONNECTORS, CONNECTOR_STATUSES, connector_checks, save_connector_checks
+
+    parser = argparse.ArgumentParser(prog="workspace.py connectors", description="Read or record last connector checks.")
+    parser.add_argument("--root", default=".", help="workspace folder")
+    parser.add_argument("--set", action="append", default=[], metavar="NAME=STATUS",
+                        help=f"{', '.join(CONNECTORS)} with status {' or '.join(CONNECTOR_STATUSES)} (repeatable)")
+    args = parser.parse_args(argv)
+    root = os.path.realpath(args.root)
+    updates = {}
+    for assignment in args.set:
+        name, _, status = assignment.partition("=")
+        if name not in CONNECTORS or status not in CONNECTOR_STATUSES:
+            parser.error(f"Invalid check {assignment!r}. See --help for valid names and statuses.")
+        updates[name] = status
+    if updates and state(root)["state"] != "workspace":
+        parser.error("Run this in an initialized Design Brain workspace.")
+    try:
+        data = save_connector_checks(root, updates) if updates else connector_checks(root)
+    except OSError as error:
+        parser.error(f"Could not save connector checks: {error}")
+    return {"root": root, "connectors": data}
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "connectors":
+        print(json.dumps(connectors_command(sys.argv[2:]), ensure_ascii=False, indent=2))
+        return
+    root = _root()
+    if cmd == "status":
+        out = {"root": root, **state(root)}
+    elif cmd == "init":
+        out = init(root)
+    elif cmd == "launch":
+        if IS_CODEX:
+            out = {"root": root, "changed": False, "reason": "Codex uses the system browser"}
+        elif state(root)["state"] != "workspace":
+            out = {"root": root, "changed": False, "reason": "not a workspace"}
+        else:
+            out = {"root": root, "changed": write_launch(root)}
+    elif cmd == "pending-notes":
+        out = {"root": root, "notes": pending_notes(root)}
+    elif cmd == "check":
+        print(check(root))
+        return
+    elif cmd == "skip":
+        with open(os.path.join(root, SKIP), "w", encoding="utf-8") as f:
+            f.write("The designer chose not to set up this folder as a Design Brain workspace. Delete this file to be asked again.\n")
+        out = {"root": root, "state": "skipped"}
+    else:
+        print(__doc__)
+        sys.exit(2)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

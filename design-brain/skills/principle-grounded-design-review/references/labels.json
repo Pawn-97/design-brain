@@ -1,0 +1,27 @@
+{
+  "labels": [
+    {"en": "Review conclusion", "zh": "评审结论"},
+    {"en": "Decisive reason", "zh": "决定性理由"},
+    {"en": "Page goal", "zh": "页面目标"},
+    {"en": "Review task", "zh": "评审任务"},
+    {"en": "User path", "zh": "用户路径"},
+    {"en": "First blockage", "zh": "最先卡住的位置"},
+    {"en": "No material issues found / Improvements recommended / Key issues to resolve", "zh": "当前未发现明显问题 / 有问题建议改进 / 有关键问题需要解决"},
+    {"en": "Not reviewing.", "zh": "现在不审。"},
+    {"en": "Must resolve / Should resolve", "zh": "必须解决 / 建议解决"},
+    {"en": "Supplemental observation", "zh": "补充观察"},
+    {"en": "To verify", "zh": "待验证"},
+    {"en": "Problem", "zh": "问题"},
+    {"en": "Principle judgment", "zh": "原则判断"},
+    {"en": "Supporting rationale", "zh": "判断依据"},
+    {"en": "User may conclude", "zh": "用户可能认为"},
+    {"en": "User impact", "zh": "对用户的影响"},
+    {"en": "Recommendation", "zh": "建议"},
+    {"en": "Target state", "zh": "目标状态"},
+    {"en": "Recommended change", "zh": "推荐改法"},
+    {"en": "Trade-off", "zh": "取舍"},
+    {"en": "How to tell it's fixed", "zh": "怎么算改好了"},
+    {"en": "Placeholder data note", "zh": "示例数据说明"},
+    {"en": "What was and wasn't checked", "zh": "这次看了什么、没看什么"}
+  ]
+}

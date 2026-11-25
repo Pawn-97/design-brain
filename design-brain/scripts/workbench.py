@@ -1,0 +1,1374 @@
+"""Read and write logic for the dashboard. board.py reads through it; dashboard-server.py writes through it.
+
+The workspace root is the designer's own folder (DESIGN_BRAIN_WORKSPACE, or the current directory).
+This module only writes these files inside it (every path is checked first):
+- memory/open-items.md        to-dos and waits (status, linked requirement, new items, supplements)
+- memory/decisions.md         cross-requirement conventions (Status line, supplements)
+- memory/dismissals.md        AI findings discarded on the dashboard, and processing status
+- memory/preferences.md       only when accepting a dismissal-based preference through the CLI
+- .design-brain/connectors.json   last connector checks (written by workspace.py)
+- workspaces/**/status.md and decisions.md that already exist (ID, Column, Status, updates, supplements,
+  links under ## Assets in status.md)
+- workspaces/**/review-feedback.md and decisions.md (feedback intake and the designer's outcomes)
+- a new requirement (New requirement or Start on the dashboard, or the workbench.py new command): one folder
+  under its product line, with an optional quarter level, holding only status.md, or status.md added to an
+  existing folder under workspaces/ that has none
+
+Command line (for skills; prints the folder, exits 1 with the reason on failure):
+  python3 <plugin>/scripts/workbench.py new --root <workspace> --name "<title>" --product "<product line>"
+      [--quarter 2027-Q1] [--slug short-name] [--column "In progress"] [--source conversation] [--via design-brain]
+  Omit --quarter to use a matching roadmap row's Quarter, or leave out the quarter level when none is available.
+  Pass an empty --quarter to skip the quarter level even when the roadmap has one.
+  python3 <plugin>/scripts/workbench.py backfill-requirement-ids --root <workspace>
+  Backfill updates only ID and Roadmap (adding "· Row: <name>") in status.md and Requirement on existing items and decisions.
+  python3 <plugin>/scripts/workbench.py link --root <workspace> --requirement <ID or title> --url <link>
+      [--title "<title>"] [--kind Figma|PRD|Jira|Doc|Link] [--remove]
+  Adds the link under ## Assets in status.md (or removes it). The kind is taken from the domain when left out.
+- archive files in memory/archive/ (restore an entry or backfill its Requirement field)
+
+archive.py moves entries closed for more than 3 days into monthly archive files; this module reads them back.
+records/archive/ holds requirements that ended without a folder; read only.
+The file formats are defined in rules/formats.md in the plugin. Change both together.
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from urllib.parse import unquote, urlsplit
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
+if __name__ == "__main__" and "--root" in sys.argv[:-1]:
+    os.environ["DESIGN_BRAIN_WORKSPACE"] = os.path.abspath(sys.argv[sys.argv.index("--root") + 1])
+
+PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.realpath(os.environ.get("DESIGN_BRAIN_WORKSPACE") or os.getcwd())
+ITEMS = os.path.join(ROOT, "memory/open-items.md")
+DECISIONS = os.path.join(ROOT, "memory/decisions.md")
+DISMISSALS = os.path.join(ROOT, "memory/dismissals.md")
+PREFERENCES = os.path.join(ROOT, "memory/preferences.md")
+SNAPSHOT = os.path.join(ROOT, "records/roadmap-snapshot.md")
+PROFILE = os.path.join(ROOT, "personal/profile.md")
+CONNECTOR_FILE = ".design-brain/connectors.json"
+CONNECTORS = ("technical-library", "zoom", "figma")
+CONNECTOR_STATUSES = ("ok", "unavailable")
+WORKSPACE = os.path.join(ROOT, "workspaces")
+ARCHIVE_DIRS = {"open-items": os.path.join(ROOT, "memory/archive"), "decisions": os.path.join(ROOT, "memory/archive"),
+                "requirements": os.path.join(ROOT, "records/archive")}
+ARCHIVE_DAYS = 3
+
+ITEM_HEAD = re.compile(r"^## ([RW]-\d+) · (.*)$", re.M)
+DECISION_HEAD = re.compile(r"^## (\d{4}-\d{2}-\d{2}) · (.*)$", re.M)
+FEEDBACK_HEAD = re.compile(r"^## Feedback · (FB-\d+) · (.+)$", re.M)
+REQ_HEAD = re.compile(r"^## (.+)$", re.M)
+FIELD = re.compile(r"^- ([A-Z][A-Za-z ]{0,30}): ?(.*)$", re.M)
+FIELD_LABEL = re.compile(r"^-[ \t]+([^\W\d_][\w \t-]{0,59})[:：]", re.M)
+MARKDOWN_FENCE = re.compile(
+    r"^ {0,3}(?P<fence>(?P<marker>[`~])(?P=marker){2,})(?:[^`\n]*|(?<=~)[^\n]*)\n"
+    r".*?(?:^ {0,3}(?P=fence)(?P=marker)*[ \t]*$|\Z)",
+    re.M | re.S,
+)
+SECTION_START = re.compile(r"^## ", re.M)
+TABLE_START = re.compile(r"^\|", re.M)
+REQUIREMENT_ID = re.compile(r"req-\d{4}-\d{2,}")
+REQUIREMENT_FIELD = re.compile(r"^- Requirement:[^\S\n]*(.*?)[^\S\n]*$", re.M)
+ROADMAP_ROW = re.compile(r"· Row: (.+?)\s*$")
+
+# Fixed labels listed in rules/formats.md.
+STATUS_FIELDS = {"ID", "Column", "Delivery month", "Owner", "Roadmap", "Discussion"}
+ITEM_FIELDS = {"Type", "Status", "Requirement", "Source", "First seen", "Note", "Last checked", "Update", "Supplement"}
+DECISION_FIELDS = {"Requirement", "Decided by", "Source", "Points", "Impact", "Status", "Last checked", "Update", "Supplement"}
+FEEDBACK_FIELDS = {"Feedback key", "Source type", "Source", "First seen", "Outcome", "Detail", "Update"}
+PROFILE_FIELDS = {"Name", "Aliases", "Role", "Timezone", "Location"}
+SNAPSHOT_FIELDS = {"Source", "Quarter", "Read at"}
+
+# Board columns, in order
+NOT_STARTED, IN_PROGRESS, WAITING, DELIVERED, CLOSED = "Not started", "In progress", "Waiting", "Delivered", "Closed"
+COLUMNS = [NOT_STARTED, IN_PROGRESS, WAITING, DELIVERED, CLOSED]
+# Item statuses
+OPEN, PROPOSED = "Open", "To confirm"
+ITEM_ACTIONS = {"done": "Done", "drop": "Not needed", "replied": "Replied", "stop": "Stopped waiting",
+                "reopen": OPEN, "confirm": OPEN, "discard": "Not needed"}
+DISMISSAL_REASONS = ("Not relevant to me", "Already handled", "Just casual chat")
+NO_DISMISSAL_REASON = "No reason given"
+DISMISSAL_THRESHOLD = 3
+DISMISSAL_ID = r"[RW]-\d+/[1-9]\d*"
+DISMISSAL_ROW = re.compile(
+    rf"^- (?P<date>\d{{4}}-\d{{2}}-\d{{2}}) · (?P<id>{DISMISSAL_ID}) · (?P<reason>[^\n]+?) · "
+    r"(?P<source>[^\n]+?) · (?P<state>Pending|Processed) · (?P<summary>[^\n]+)$", re.M,
+)
+PREFERENCE_DISMISSALS = re.compile(rf"^- \*\*\d{{4}}-\d{{2}}-\d{{2}}\*\*: .+ <!-- dismissals: ({DISMISSAL_ID}(?: {DISMISSAL_ID})*) -->$", re.M)
+DISCARD_UPDATE = "discarded the AI finding"
+# Decision statuses
+IN_DESIGN, NOT_IN_DESIGN, UNCONFIRMED, OVERTURNED = "In design", "Not in design yet", "Unconfirmed", "Overturned"
+DECISION_ACTIONS = {"done": IN_DESIGN, "overturned": OVERTURNED, "reopen": NOT_IN_DESIGN}
+PENDING, PROCESSED = " (pending AI)", " (processed)"
+SKIP_DIRS = {"node_modules", ".git", "sources", "_trace", "_state", "_eval", "_output", "evidence"}
+ADMIN_PREFIX = ("Column:", "Created", "Delivery month:", "Owner:")   # bookkeeping update lines, see rules/formats.md
+# Design files in a requirement folder, in the order design-brain writes them
+DESIGN_FILES = [("discovery.md", "Discovery"), ("wireframes.html", "Wireframes"), ("ux-flow.md", "UX flow"),
+                ("prototype-lofi/index.html", "Lo-fi prototype"), ("review-lofi.md", "Lo-fi reviews"),
+                ("prototype-hifi/index.html", "Hi-fi prototype")]
+RECORD_FILES = {"status.md", "decisions.md"}
+FEEDBACK_FILE = "review-feedback.md"
+FEEDBACK_SOURCES = ("Figma comment", "Meeting", "Chat", "AI review")
+FEEDBACK_OUTCOMES = ("Changed", "Won't change", "To discuss")
+LINK_KINDS = ("Figma", "PRD", "Jira", "Doc", "Link")
+ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)\s*$")
+ASSETS_HEAD = re.compile(r"^## Assets[ \t]*\n", re.M)
+
+_lock = threading.Lock()
+
+
+@contextmanager
+def workspace_lock(root=ROOT):
+    """Keep dashboard and CLI operations on related records consistent."""
+    key = hashlib.sha256(os.fsencode(root)).hexdigest()
+    path = os.path.join(tempfile.gettempdir(), f"design-brain-{key}.lock")
+    with _lock, open(path, "ab") as lock:
+        lock.seek(0)
+        if os.name == "nt":
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield  # Closing the file releases the lock even if a write fails.
+
+
+def _read(path):
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _write(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def connector_checks(root=ROOT):
+    """Read the last recorded checks. Missing or unreadable entries are unchecked."""
+    try:
+        data = json.loads(_read(os.path.join(root, CONNECTOR_FILE)))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    checks = {}
+    for name in CONNECTORS:
+        entry = data.get(name)
+        if not isinstance(entry, dict) or entry.get("status") not in CONNECTOR_STATUSES:
+            continue
+        checked_at = entry.get("checked_at")
+        try:
+            datetime.strptime(checked_at, "%Y-%m-%dT%H:%M:%SZ")
+        except (TypeError, ValueError):
+            continue
+        checks[name] = {"status": entry["status"], "checked_at": checked_at}
+    return checks
+
+
+def save_connector_checks(root, updates):
+    """Replace only checked connectors and keep other checks from earlier sessions."""
+    if any(name not in CONNECTORS or status not in CONNECTOR_STATUSES for name, status in updates.items()):
+        raise ValueError("Invalid connector name or status.")
+    with workspace_lock(root):
+        checks = connector_checks(root)
+        checked_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        checks.update({name: {"status": status, "checked_at": checked_at} for name, status in updates.items()})
+        _write(os.path.join(root, CONNECTOR_FILE), json.dumps(checks, indent=2) + "\n")
+    return checks
+
+
+def _strip_fences(md):
+    """Blank out fenced code blocks without changing line numbers or offsets."""
+    return MARKDOWN_FENCE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), md)
+
+
+def _blocks(md, head):
+    """[(match, start, end)]; end is the next ## heading or --- line."""
+    clean = _strip_fences(md)
+    out = []
+    for m in head.finditer(clean):
+        nxt = re.compile(r"^(## |---\s*$)", re.M).search(clean, m.end())
+        out.append((m, m.start(), nxt.start() if nxt else len(md)))
+    return out
+
+
+def _fields(block):
+    f, extra = {}, {"Update": [], "Supplement": []}
+    for k, v in FIELD.findall(_strip_fences(block)):
+        k = k.strip()
+        if k in extra:
+            extra[k].append(v.strip())
+        elif k not in f:
+            f[k] = v.strip()
+    return f, extra
+
+
+def _last_date(lines):
+    for u in reversed(lines):
+        m = re.match(r"(\d{4}-\d{2}-\d{2})", u)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _now():
+    n = datetime.now()
+    return n.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%d %H:%M")
+
+
+def _clean(text, limit=1000):
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def _updated_block(md, head, match_id, edit):
+    for m, s, e in _blocks(md, head):
+        if match_id(m):
+            block = edit(md[s:e].rstrip("\n"))
+            md = md[:s] + block + "\n\n" + md[e:].lstrip("\n")
+            return md.rstrip("\n") + "\n"
+    raise ValueError("Can't find this entry. The file may have just changed; refresh and try again.")
+
+
+def _replace_block(path, head, match_id, edit):
+    _write(path, _updated_block(_read(path), head, match_id, edit))
+
+
+def _set_field(block, key, value):
+    m = re.search(rf"^- {re.escape(key)}: ?(.*)$", _strip_fences(block), re.M)
+    old = m.group(1).strip() if m else ""
+    if m:
+        block = block[:m.start()] + f"- {key}: {value}" + block[m.end():]
+    else:
+        block += f"\n- {key}: {value}"
+    return block, old
+
+
+# ---------- archive ----------
+
+def archives(name):
+    """Monthly archive files for one kind of entry, e.g. memory/archive/2026-11-open-items.md."""
+    return sorted(glob.glob(os.path.join(ARCHIVE_DIRS[name], f"[0-9][0-9][0-9][0-9]-[0-9][0-9]-{name}.md")))
+
+
+def _locate(paths, head, match_id):
+    for p in paths:
+        if any(match_id(m) for m, _, _ in _blocks(_read(p), head)):
+            return p
+    return None
+
+
+def _cut_block(md, s, e):
+    return re.sub(r"\n{3,}", "\n\n", (md[:s] + md[e:].lstrip("\n")).rstrip("\n")) + "\n"
+
+
+def _restore(path, main, head, match_id):
+    """Move one archived entry back into the main file (the designer touched it, so it is live again)."""
+    md = _read(path)
+    for m, s, e in _blocks(md, head):
+        if match_id(m):
+            block = md[s:e].strip("\n")
+            _write(path, _cut_block(md, s, e))
+            _write(main, _read(main).rstrip("\n") + "\n\n" + block + "\n")
+            return
+    raise ValueError("Can't find this entry. The file may have just changed; refresh and try again.")
+
+
+def _active(main, name, head, match_id):
+    p = _locate([main] + archives(name), head, match_id)
+    if p is None:
+        raise ValueError("Can't find this entry. The file may have just changed; refresh and try again.")
+    if p != main:
+        _restore(p, main, head, match_id)
+    return main
+
+
+# ---------- requirement folders ----------
+
+def _skip_dir(d):
+    return d in SKIP_DIRS or d.startswith((".", "_")) or "archive" in d.lower()
+
+
+def _walk_workspace():
+    """Every folder under workspaces/ that holds a status.md. Relative paths."""
+    out = []
+    if not os.path.isdir(WORKSPACE):
+        return out
+    for dirpath, dirnames, filenames in os.walk(WORKSPACE):
+        dirnames[:] = [d for d in dirnames if not _skip_dir(d)]
+        if "status.md" in filenames:
+            out.append(os.path.relpath(dirpath, WORKSPACE))
+    return sorted(out)
+
+
+def _ws_file(rel, name):
+    """Resolve a requirement file and confirm it is inside workspaces/ and already exists."""
+    if name not in ("status.md", "decisions.md"):
+        raise ValueError("This file can't be written from the dashboard.")
+    p = os.path.realpath(os.path.join(WORKSPACE, rel, name))
+    if not p.startswith(os.path.realpath(WORKSPACE) + os.sep) or not os.path.isfile(p):
+        raise ValueError("Can't find this file.")
+    return p
+
+
+def workspace_folder_path(folder):
+    """Resolve a requirement folder inside workspaces/ and confirm it is an existing directory there."""
+    if not isinstance(folder, str):
+        raise ValueError("Folder path must be text.")
+    cleaned = folder.strip()
+    if not cleaned or os.path.isabs(cleaned):
+        raise ValueError("Invalid workspace folder.")
+    ws_root = os.path.realpath(WORKSPACE)
+    target = os.path.realpath(os.path.join(ws_root, cleaned))
+    if not target.startswith(ws_root + os.sep) or not os.path.isdir(target):
+        raise ValueError("Can't find this folder inside workspaces/.")
+    return target
+
+
+def workspace_file_path(path):
+    """Resolve a file inside workspaces/ for read-only viewing. Hidden files and folders are refused."""
+    if not isinstance(path, str):
+        raise ValueError("File path must be text.")
+    parts = path.replace("\\", "/").split("/")
+    if os.path.isabs(path) or any(p in ("", ".", "..") or p.startswith(".") for p in parts):
+        raise ValueError("Can't find this file inside workspaces/.")
+    ws_root = os.path.realpath(WORKSPACE)
+    target = os.path.realpath(os.path.join(ws_root, *parts))
+    if not target.startswith(ws_root + os.sep) or not os.path.isfile(target):
+        raise ValueError("Can't find this file inside workspaces/.")
+    return target
+
+
+# ---------- read: design assets ----------
+
+def design_files(rel):
+    """The known design files in a requirement folder, then its other top-level .html and .md files."""
+    folder = os.path.join(WORKSPACE, rel)
+    web = rel.replace(os.sep, "/")
+    out = [{"path": f"{web}/{name}", "label": label, "type": name.rsplit(".", 1)[1]}
+           for name, label in DESIGN_FILES if os.path.isfile(os.path.join(folder, name))]
+    known = {name for name, _ in DESIGN_FILES} | RECORD_FILES | {FEEDBACK_FILE}
+    try:
+        names = sorted(os.listdir(folder), key=str.lower)
+    except OSError:
+        names = []
+    for name in names:
+        if name in known or name.startswith((".", "_")) or not os.path.isfile(os.path.join(folder, name)):
+            continue
+        ext = name.rsplit(".", 1)[-1].lower()
+        if ext in ("html", "md"):
+            out.append({"path": f"{web}/{name}", "label": "", "type": ext})
+    return out
+
+
+def link_kind(url):
+    """Figma or Jira from the domain; anything else is a plain link."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if host == "figma.com" or host.endswith(".figma.com"):
+        return "Figma"
+    if host.startswith("jira.") or ".jira." in host or (host.endswith(".atlassian.net") and parts.path.startswith("/browse/")):
+        return "Jira"
+    return "Link"
+
+
+def _links(md):
+    """Links under ## Assets in status.md."""
+    out = []
+    for line in _section(md, "Assets").splitlines():
+        m = ASSET_LINK.match(line.strip())
+        if m:
+            kind = m.group(1) if m.group(1) in LINK_KINDS else link_kind(m.group(3))
+            out.append({"kind": kind, "title": m.group(2).strip(), "url": m.group(3)})
+    return out
+
+
+# ---------- read: requirements ----------
+
+def _section(md, title):
+    m = re.search(rf"^## {re.escape(title)}[^\n]*\n(.*?)(?=^## |\Z)", md, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
+def _timeline(updates):
+    """Split each Updates line into date · source · what happened, newest first."""
+    out = []
+    for i, u in enumerate(updates):
+        parts = [p.strip() for p in u.split(" · ", 2)]
+        if len(parts) == 3 and re.match(r"\d{4}-\d{2}-\d{2}$", parts[0]):
+            date, src, text = parts
+        else:
+            date, src, text = "", "", u
+        out.append({"date": date, "source": src, "text": text, "admin": text.startswith(ADMIN_PREFIX), "i": i})
+    out.sort(key=lambda x: (x["date"] or "0000", x["i"]), reverse=True)
+    for x in out:
+        del x["i"]
+    return out
+
+
+def _req(id_, name, f, situation, updates, folder, source):
+    col = f.get("Column", NOT_STARTED)
+    return {
+        "id": f.get("ID") or id_, "record_id": f.get("ID", ""),
+        "name": name, "column": col if col in COLUMNS else NOT_STARTED,
+        "month": f.get("Delivery month", ""), "owner": f.get("Owner", ""), "roadmap": f.get("Roadmap", ""),
+        "discussion": f.get("Discussion", ""), "situation": situation, "updates": updates, "timeline": _timeline(updates),
+        "folder": folder, "source": source, "last_update": _last_date(updates), "archived": False,
+        "files": [], "links": [],
+    }
+
+
+def parse_requirements():
+    reqs = []
+    for rel in _walk_workspace():
+        md = _read(os.path.join(WORKSPACE, rel, "status.md"))
+        h1 = re.search(r"^# (.+)$", md, re.M)
+        top = md.split("\n## ", 1)[0]
+        f, _ = _fields(top)
+        updates = [l[2:].strip() for l in _section(md, "Updates").splitlines() if l.startswith("- ")]
+        r = _req("ws:" + rel, h1.group(1).strip() if h1 else os.path.basename(rel), f,
+                 _section(md, "Current situation"), updates, rel, f"workspaces/{rel}/status.md")
+        r["files"], r["links"] = design_files(rel), _links(md)
+        reqs.append(r)
+    live = {r["name"] for r in reqs}
+    for path in archives("requirements"):
+        md = _read(path)
+        for m, s, e in _blocks(md, REQ_HEAD):
+            block = md[s:e]
+            if "- Column:" not in block:
+                continue
+            f, extra = _fields(block)
+            name = m.group(1).strip()
+            if name in live:
+                continue
+            r = _req("rec:" + name, name, f, f.get("Current situation", ""), extra["Update"], None,
+                     os.path.relpath(path, ROOT))
+            r["archived"] = True
+            reqs.append(r)
+    return reqs
+
+
+def resolve_requirement(value, requirements, *, legacy_decision=False):
+    """Prefer a fixed ID. Only accept a name when it identifies one card."""
+    if not value or value == "—":
+        return None
+    matches = [r for r in requirements if r["record_id"] == value]
+    if matches or REQUIREMENT_ID.fullmatch(value):
+        return matches[0] if len(matches) == 1 else None
+    matches = [r for r in requirements if r["name"] == value]
+    if not matches and legacy_decision:
+        matches = [r for r in requirements if value.startswith(r["name"])]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _active_requirement(value):
+    req = resolve_requirement(value, parse_requirements())
+    if not req or not req["folder"] or req["column"] == CLOSED:
+        raise ValueError("Can't find a unique active requirement.")
+    return req
+
+
+# ---------- read: items ----------
+
+def parse_items():
+    items = []
+    for path in [ITEMS] + archives("open-items"):
+        items += _parse_items(path)
+    return items
+
+
+def _parse_items(path):
+    md = _read(path)
+    items = []
+    for m, s, e in _blocks(md, ITEM_HEAD):
+        f, extra = _fields(md[s:e])
+        status = f.get("Status", OPEN)
+        items.append({
+            "id": m.group(1), "title": m.group(2).strip(),
+            "kind": "wait" if m.group(1).startswith("W") else "reply",
+            "type": f.get("Type", ""), "status": status,
+            "open": status == OPEN, "proposed": status == PROPOSED,
+            "requirement": f.get("Requirement", ""), "source": f.get("Source", ""),
+            "first_seen": f.get("First seen", ""), "note": f.get("Note", ""), "checked": f.get("Last checked", ""),
+            "updates": extra["Update"], "supplements": extra["Supplement"],
+            "closed_on": None if status in (OPEN, PROPOSED) else _last_date(extra["Update"]),
+            "archived": path != ITEMS,
+        })
+    return items
+
+
+# ---------- read: decisions ----------
+
+def _decision_files(requirements=None):
+    """[(src, path, owning requirement)]: src is 'memory' or a relative requirement folder."""
+    files = [("memory", p, None) for p in [DECISIONS] + archives("decisions")]
+    requirements = parse_requirements() if requirements is None else requirements
+    for r in requirements:
+        if r["folder"]:
+            p = os.path.join(WORKSPACE, r["folder"], "decisions.md")
+            if os.path.isfile(p):
+                files.append((r["folder"], p, r))
+    return files
+
+
+def field_issues(requirements):
+    """Unknown field labels grouped by workspace-relative path."""
+    documents = [(PROFILE, PROFILE_FIELDS, None, SECTION_START), (SNAPSHOT, SNAPSHOT_FIELDS, None, TABLE_START)]
+    documents.extend(
+        (os.path.join(WORKSPACE, r["folder"], "status.md"), STATUS_FIELDS, None, SECTION_START)
+        for r in requirements if r["folder"]
+    )
+    documents.extend((path, ITEM_FIELDS, ITEM_HEAD, None) for path in [ITEMS] + archives("open-items"))
+    documents.extend((path, DECISION_FIELDS, DECISION_HEAD, None) for _, path, _ in _decision_files(requirements))
+    for r in requirements:
+        if r["folder"]:
+            documents.extend((os.path.join(WORKSPACE, r["folder"], name), FEEDBACK_FIELDS, FEEDBACK_HEAD, None)
+                             for name in (FEEDBACK_FILE, "decisions.md"))
+    archived_fields = STATUS_FIELDS | {"Current situation", "Update"}
+    documents.extend((path, archived_fields, REQ_HEAD, None) for path in archives("requirements"))
+
+    issues = []
+    for path, allowed, entry_head, header_end in sorted(documents, key=lambda doc: doc[0]):
+        text = _strip_fences(_read(path))
+        if entry_head:
+            spans = [(start, end) for _, start, end in _blocks(text, entry_head)]
+        else:
+            end = header_end.search(text)
+            spans = [(0, end.start() if end else len(text))]
+        fields = []
+        for start, end in spans:
+            for label in FIELD_LABEL.finditer(text, start, end):
+                name = label.group(1).strip()
+                if name not in allowed or label.group() != f"- {name}:":
+                    fields.append({"line": text.count("\n", 0, label.start()) + 1, "label": label.group()})
+        if fields:
+            issues.append({"path": os.path.relpath(path, ROOT), "fields": fields})
+    return issues
+
+
+def parse_decisions(requirements=None):
+    out = []
+    for src, path, owner in _decision_files(requirements):
+        md = _read(path)
+        for m, s, e in _blocks(md, DECISION_HEAD):
+            block = md[s:e]
+            f, extra = _fields(block)
+            st = f.get("Status", "")
+            body = re.search(r"^- Points: ?(.*)$\n?((?:^  +- .*\n?)*)", block, re.M)
+            points = []
+            if body:
+                if body.group(1).strip():
+                    points.append(body.group(1).strip())
+                points += [l.strip()[2:] for l in body.group(2).splitlines() if l.strip()]
+            title = f"{m.group(1)} · {m.group(2).strip()}"
+            out.append({
+                "id": f"{src}::{title}", "src": src, "date": m.group(1), "title": m.group(2).strip(),
+                "requirement": (owner["record_id"] or owner["name"]) if owner else f.get("Requirement", ""),
+                "source": f.get("Source", ""),
+                "impact": f.get("Impact", ""), "points": points, "status": st, "checked": f.get("Last checked", ""),
+                "open": (NOT_IN_DESIGN in st or UNCONFIRMED in st) and OVERTURNED not in st,
+                "updates": extra["Update"], "supplements": extra["Supplement"],
+                "closed_on": _last_date(extra["Update"]),
+                "file": os.path.relpath(path, ROOT),
+            })
+    return out
+
+
+def _feedback_rows(md):
+    for match, start, end in _blocks(md, FEEDBACK_HEAD):
+        fields, _ = _fields(md[start:end])
+        yield match[1], match[2], fields
+
+
+def _feedback_path(requirement, name):
+    status = _ws_file(requirement["folder"], "status.md")
+    path = os.path.join(WORKSPACE, requirement["folder"], name)
+    if (not status.startswith(ROOT + os.sep) or not os.path.realpath(path).startswith(ROOT + os.sep)
+            or os.path.dirname(os.path.realpath(path)) != os.path.dirname(status)
+            or os.path.islink(path) or os.path.islink(path + ".tmp")):
+        raise ValueError("Feedback records must be stored in the requirement folder.")
+    return path
+
+
+def parse_feedback(requirement):
+    if not requirement["folder"]:
+        return []
+    rows = {}
+    for name in (FEEDBACK_FILE, "decisions.md"):
+        path = os.path.realpath(os.path.join(WORKSPACE, requirement["folder"], name))
+        if path.startswith(ROOT + os.sep):
+            rows.update({id_: (title, fields) for id_, title, fields in _feedback_rows(_read(path))})
+    return [{"id": id_, "summary": title, "key": fields.get("Feedback key", ""),
+             "source_type": fields.get("Source type", ""), "source": fields.get("Source", ""),
+             "first_seen": fields.get("First seen", ""), "outcome": fields.get("Outcome", PROPOSED),
+             "detail": fields.get("Detail", "")}
+            for id_, (title, fields) in rows.items()]
+
+
+# ---------- write ----------
+
+
+def _source_type(source):
+    """Use the existing source text and link without saving the original source in the log."""
+    if source in ("", "—", "-"):
+        return "Unknown"
+    checks = (
+        ("Chat", r"\b(?:chat|message|channel|thread|slack)\b|/chat/|/launch/chat|聊天|消息|群聊|频道"),
+        ("Meeting", r"\b(?:meeting|recording|webinar)\b|/rec/|/j/|/meeting/|my\s*notes|会议|纪要|录屏"),
+        ("Document", r"\b(?:doc(?:s|ument)?|canvas|figma|roadmap|prd|jira)\b|/doc/|/docs/|文档|路线图"),
+    )
+    return next((kind for kind, pattern in checks if re.search(pattern, source, re.I)), "Other")
+
+
+def _dismissal_file(path):
+    if os.path.realpath(path) != path or os.path.islink(path + ".tmp"):
+        raise ValueError("The dismissal records must be stored inside the workspace.")
+    return _read(path)
+
+
+def _apply_discard(id_, match, edit, reason, today):
+    previous = _dismissal_file(DISMISSALS)
+    ledger = previous or "# Dismissals\n"
+
+    def record_and_edit(block):
+        nonlocal ledger
+        fields, history = _fields(block)
+        if fields.get("Status") != PROPOSED:
+            raise ValueError("Only items marked To confirm can be discarded. Refresh and try again.")
+        count = sum(line.endswith(f" · dashboard · {DISCARD_UPDATE}") for line in history["Update"])
+        event_id = f"{id_}/{count + 1}"
+        if not any(row["id"] == event_id for row in DISMISSAL_ROW.finditer(ledger)):
+            source = _source_type(fields.get("Source", ""))
+            summary = _clean(ITEM_HEAD.match(block)[2], 160) or id_
+            ledger = ledger.rstrip("\n") + f"\n- {today} · {event_id} · {reason or NO_DISMISSAL_REASON} · {source} · Pending · {summary}\n"
+        return edit(block)
+
+    updated = _updated_block(_read(ITEMS), ITEM_HEAD, match, record_and_edit)
+    # Save the ledger first so a failed ledger write leaves the finding available for retry.
+    _write(DISMISSALS, ledger)
+    try:
+        _write(ITEMS, updated)
+    except OSError:
+        if previous:
+            _write(DISMISSALS, previous)
+        else:
+            os.unlink(DISMISSALS)
+        raise
+
+
+def _dismissal_groups(ledger, preferences):
+    accepted = {id_ for marker in PREFERENCE_DISMISSALS.findall(preferences) for id_ in marker.split()}
+    pending = [row.groupdict() for row in DISMISSAL_ROW.finditer(ledger)
+               if row["state"] == "Pending" and row["id"] not in accepted]
+    for reason in DISMISSAL_REASONS:
+        rows = [row for row in pending if row["reason"] == reason]
+        if len({row["id"].split("/", 1)[0] for row in rows}) >= DISMISSAL_THRESHOLD:
+            yield {"reason": reason, "records": rows}
+
+
+def dismissal_suggestions():
+    """Return eligible evidence, which is independent of the open-item archive."""
+    with workspace_lock():
+        return list(_dismissal_groups(_dismissal_file(DISMISSALS), _dismissal_file(PREFERENCES)))
+
+
+def accept_dismissal_preference(ids, preference):
+    """Save the designer-approved rule and settle just the evidence used in it."""
+    selected = set(ids)
+    preference = _clean(preference)
+    if not preference or "<!-- dismissals:" in preference:
+        raise ValueError("Give the exact preference approved by the designer.")
+    with workspace_lock():
+        ledger = _dismissal_file(DISMISSALS)
+        preferences = _dismissal_file(PREFERENCES)
+        existing = any(set(marker.split()) == selected for marker in PREFERENCE_DISMISSALS.findall(preferences))
+        if not existing:
+            groups = _dismissal_groups(ledger, preferences)
+            if (len({id_.split("/", 1)[0] for id_ in selected}) < DISMISSAL_THRESHOLD
+                    or not any(selected <= {row["id"] for row in group["records"]} for group in groups)):
+                raise ValueError("Choose at least three different pending findings with the same dismissal reason.")
+            today, _ = _now()
+            heading = re.match(r"# [^\n]*\n?", preferences)
+            header = heading[0].rstrip("\n") if heading else "# Preferences"
+            body = preferences[heading.end():] if heading else preferences
+            marker = " ".join(sorted(selected))
+            line = f"- **{today}**: {preference} <!-- dismissals: {marker} -->"
+            _write(PREFERENCES, f"{header}\n\n{line}\n" + ("\n" + body.lstrip("\n") if body.strip() else ""))
+        # The receipt in preferences makes processing safe to retry even after an interrupted write.
+        updated = DISMISSAL_ROW.sub(lambda row: row[0].replace(" · Pending · ", " · Processed · ", 1)
+                                    if row["id"] in selected and row["state"] == "Pending" else row[0], ledger)
+        if updated != ledger:
+            _write(DISMISSALS, updated)
+
+
+def apply(kind, id_, action, note="", requirement="", reason=""):
+    """Change one item or decision. kind: item / decision. action: a key above, or 'note' (supplement only).
+    requirement: when confirming a proposed item, which requirement to link it to (optional)."""
+    note = _clean(note)
+    requirement = _clean(requirement, 200)
+    actions = ITEM_ACTIONS if kind == "item" else DECISION_ACTIONS if kind == "decision" else None
+    if actions is None:
+        raise ValueError("Unknown kind.")
+    if action != "note" and action not in actions:
+        raise ValueError("Unknown action.")
+    if action == "note" and not note:
+        raise ValueError("The note is empty.")
+    if reason != "" and (action != "discard" or reason not in DISMISSAL_REASONS):
+        raise ValueError("Choose a valid dismissal reason.")
+    today, _ = _now()
+
+    if kind == "item":
+        path, head, match = ITEMS, ITEM_HEAD, (lambda m: m.group(1) == id_)
+    else:
+        src, _, title = id_.partition("::")
+        if not title:
+            raise ValueError("Can't find this entry. The file may have just changed; refresh and try again.")
+        path = DECISIONS if src == "memory" else _ws_file(src, "decisions.md")
+        head, match = DECISION_HEAD, (lambda m: f"{m.group(1)} · {m.group(2).strip()}" == title)
+
+    def edit(block):
+        if action != "note":
+            new = actions[action]
+            block, old = _set_field(block, "Status", new)
+            what = {"confirm": "confirmed the AI finding", "discard": DISCARD_UPDATE}.get(
+                action, f"status set to \"{new}\"")
+            block += f"\n- Update: {today} · dashboard · {what}" + (f" (was: {old})" if old and kind == "decision" else "")
+        if linked:
+            block, old = _set_field(block, "Requirement", linked["record_id"] or linked["name"])
+            block += f"\n- Update: {today} · dashboard · linked to requirement \"{linked['name']}\"" + (
+                f" (was: {old})" if old and old not in ("—", linked["record_id"], linked["name"]) else "")
+        if note:
+            block += f"\n- Supplement: {today} · dashboard · {note}{PENDING}"
+        return block
+
+    with workspace_lock():
+        linked = _active_requirement(requirement) if requirement else None
+        if action == "discard":
+            _apply_discard(id_, match, edit, reason, today)
+            return
+        if path == ITEMS:
+            _active(ITEMS, "open-items", head, match)
+        elif path == DECISIONS:
+            _active(DECISIONS, "decisions", head, match)
+        _replace_block(path, head, match, edit)
+
+
+def move(req_id, column):
+    """Drag a requirement card to another column: change Column and add an Updates line."""
+    if column not in COLUMNS:
+        raise ValueError("Unknown column.")
+    today, _ = _now()
+    with workspace_lock():
+        matches = [r for r in parse_requirements()
+                   if r["id"] == req_id or (r["folder"] and "ws:" + r["folder"] == req_id)]
+        if len(matches) != 1:
+            raise ValueError("Can't find this requirement. The file may have just changed; refresh and try again.")
+        req = matches[0]
+        if req["column"] == column:
+            return
+        if not req["folder"]:
+            raise ValueError("This requirement is archived and has no folder; it can't be moved.")
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        md, old = _set_field_text(md, "Column", column)
+        line = f"- {today} · dashboard · Column: {old} → {column}"
+        m = re.search(r"^## Updates[^\n]*\n", md, re.M)
+        if m:
+            nxt = re.search(r"^## ", md[m.end():], re.M)
+            at = m.end() + (nxt.start() if nxt else len(md) - m.end())
+            md = md[:at].rstrip("\n") + "\n" + line + "\n" + ("\n" + md[at:] if md[at:] else "")
+        else:
+            md = md.rstrip("\n") + "\n\n## Updates\n\n" + line + "\n"
+        _write(path, md.rstrip("\n") + "\n")
+
+
+def _folder_requirement(value):
+    """A requirement with a folder, by its dashboard id, fixed ID, or exact title."""
+    reqs = parse_requirements()
+    matches = [r for r in reqs if r["id"] == value or (r["folder"] and "ws:" + r["folder"] == value)]
+    if not matches:
+        found = resolve_requirement(value, reqs)
+        matches = [found] if found else []
+    if len(matches) != 1:
+        raise ValueError("Can't find this requirement. The file may have just changed; refresh and try again.")
+    if not matches[0]["folder"]:
+        raise ValueError("This requirement is archived and has no folder.")
+    return matches[0]
+
+
+def _clean_url(url):
+    url = str(url or "").strip().replace("(", "%28").replace(")", "%29")
+    if len(url) > 2000 or not re.fullmatch(r"https?://[^\s<>\[\]]+", url) or not urlsplit(url).hostname:
+        raise ValueError("Paste a full link that starts with http:// or https://.")
+    return url
+
+
+def _figma_file_key(url):
+    parts = urlsplit(url)
+    if link_kind(url) != "Figma":
+        return ""
+    segments = parts.path.strip("/").split("/")
+    if len(segments) < 2 or segments[0] not in ("design", "file", "board", "slides", "make"):
+        return ""
+    key = segments[3] if len(segments) >= 4 and segments[2] == "branch" else segments[1]
+    return key if re.fullmatch(r"[A-Za-z0-9]+", key) else ""
+
+
+def _figma_assets(requirement):
+    return [{**link, "file_key": _figma_file_key(link["url"])}
+            for link in requirement["links"] if link_kind(link["url"]) == "Figma"]
+
+
+def feedback_context(requirement):
+    """List the scoped Figma files and existing feedback for one requirement."""
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        return {"requirement": req["id"], "name": req["name"], "figma_assets": _figma_assets(req),
+                "feedback": parse_feedback(req)}
+
+
+def _feedback_input(row, file_keys):
+    if not isinstance(row, dict) or row.get("source_type") not in FEEDBACK_SOURCES:
+        raise ValueError("Choose a valid feedback source type.")
+    source_type = row["source_type"]
+    summary = _clean(row.get("summary"), 240) if isinstance(row.get("summary"), str) else ""
+    if not summary:
+        raise ValueError("Give the feedback a short summary.")
+    if source_type == "AI review":
+        source = row.get("source", "")
+        if not isinstance(source, str) or not re.fullmatch(r"review-lofi\.md#round-[1-9]\d*", source):
+            raise ValueError("Use review-lofi.md#round-N for AI review feedback.")
+    else:
+        source = _clean_url(row.get("source"))
+    if source_type == "Figma comment":
+        file_key = _figma_file_key(source)
+        thread_id = str(row.get("thread_id") or "")
+        if file_key not in file_keys or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", thread_id):
+            raise ValueError("Figma feedback must identify a thread on an attached Figma file.")
+        key = f"figma:{file_key}:{thread_id}"
+    else:
+        fingerprint = f"{source_type}\n{source}\n{summary.casefold()}"
+        key = hashlib.sha256(fingerprint.encode()).hexdigest()
+    return key, source_type, source, summary
+
+
+def _feedback_block(id_, summary, key, source_type, source, first_seen):
+    return (f"## Feedback · {id_} · {summary}\n"
+            f"- Feedback key: {key}\n- Source type: {source_type}\n- Source: {source}\n- First seen: {first_seen}")
+
+
+def import_feedback(requirement, rows):
+    """Record new feedback without revising earlier intake or the designer's outcomes."""
+    if not isinstance(rows, list):
+        raise ValueError("Expected a JSON array of feedback records.")
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        path = _feedback_path(req, FEEDBACK_FILE)
+        file_keys = {asset["file_key"] for asset in _figma_assets(req) if asset["file_key"]}
+        incoming = [_feedback_input(row, file_keys) for row in rows]
+        existing = parse_feedback(req)
+        known = {row["key"] for row in existing}
+        number = max((int(row["id"].split("-", 1)[1]) for row in existing), default=0)
+        added = []
+        blocks = []
+        today, _ = _now()
+        for key, source_type, source, summary in incoming:
+            if key in known:
+                continue
+            known.add(key)
+            number += 1
+            id_ = f"FB-{number:03d}"
+            blocks.append(_feedback_block(id_, summary, key, source_type, source, today))
+            added.append(id_)
+        if blocks:
+            header = _read(path).rstrip() or f"# Review feedback: {req['name']}"
+            _write(path, header + "\n\n" + "\n\n".join(blocks) + "\n")
+        return {"added": added, "duplicates": len(incoming) - len(added)}
+
+
+def resolve_feedback(requirement, id_, outcome, detail="", *, via="dashboard"):
+    """Confirm a finding and record the selected outcome in the requirement's decisions.md."""
+    detail = _clean(detail, 500)
+    if outcome not in FEEDBACK_OUTCOMES:
+        raise ValueError("Choose a feedback outcome.")
+    if outcome == "Changed" and not detail:
+        raise ValueError("Enter the prototype version that includes the change.")
+    if outcome == "Won't change" and not detail:
+        raise ValueError("Enter why you won't make this change.")
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        path = _feedback_path(req, "decisions.md")
+        row = next((row for row in parse_feedback(req) if row["id"] == id_), None)
+        if row is None:
+            raise ValueError("Can't find this feedback. Refresh and try again.")
+        if (row["outcome"], row["detail"]) == (outcome, detail):
+            return
+        today, _ = _now()
+        update = f"\n- Update: {today} · {via} · {outcome}" + (f" · {detail}" if detail else "")
+
+        def edit(block):
+            block, _ = _set_field(block, "Outcome", outcome)
+            block, _ = _set_field(block, "Detail", detail)
+            return block + update
+
+        md = _read(path)
+        if row["outcome"] == PROPOSED:
+            md = md.rstrip() or f"# Decisions: {req['name']}\n\nMaintained by Chief of Staff (Design Brain plugin). Format: <plugin>/rules/formats.md."
+            block = _feedback_block(id_, row["summary"], row["key"], row["source_type"], row["source"], row["first_seen"])
+            _write(path, md + "\n\n" + edit(block) + "\n")
+        else:
+            _write(path, _updated_block(md, FEEDBACK_HEAD, lambda match: match[1] == id_, edit))
+
+
+def _assets_span(md):
+    """(heading match, end of the ## Assets section) or (None, None)."""
+    m = ASSETS_HEAD.search(_strip_fences(md))
+    if not m:
+        return None, None
+    nxt = SECTION_START.search(md, m.end())
+    return m, nxt.start() if nxt else len(md)
+
+
+def add_link(requirement, url, title="", kind=""):
+    """Add a link under ## Assets in a requirement's status.md. Returns the saved link."""
+    url = _clean_url(url)
+    kind = kind or link_kind(url)
+    if kind not in LINK_KINDS:
+        raise ValueError("Unknown link type.")
+    title = re.sub(r"[\[\]]", "", _clean(title, 120)).strip()
+    if not title:
+        parts = urlsplit(url)
+        segments = [s for s in parts.path.split("/") if s]
+        title = (unquote(segments[2]).replace("-", " ") if kind == "Figma" and len(segments) >= 3 else parts.hostname)
+        title = re.sub(r"[\[\]]", "", _clean(title, 120))
+    line = f"- {kind}: [{title}]({url})"
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        if any(link["url"] == url for link in req["links"]):
+            raise ValueError("This link is already on the requirement.")
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        m, end = _assets_span(md)
+        if m:
+            body = md[m.end():end].strip()
+            section = f"{m.group(0)}\n{body + chr(10) if body else ''}{line}\n" + ("\n" if md[end:] else "")
+            md = md[:m.start()] + section + md[end:]
+        else:
+            updates = re.search(r"^## Updates", _strip_fences(md), re.M)
+            section = f"## Assets\n\n{line}\n"
+            md = (md[:updates.start()] + section + "\n" + md[updates.start():] if updates
+                  else md.rstrip("\n") + "\n\n" + section)
+        _write(path, md.rstrip("\n") + "\n")
+    return {"kind": kind, "title": title, "url": url}
+
+
+def remove_link(requirement, url):
+    """Remove a link from ## Assets; drop the section when it is empty."""
+    if not isinstance(url, str) or not url:
+        raise ValueError("Can't find this link. The file may have just changed; refresh and try again.")
+    url = url.strip().replace("(", "%28").replace(")", "%29")
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        m, end = _assets_span(md)
+        lines = md[m.end():end].strip().splitlines() if m else []
+        keep = [l for l in lines if not ((found := ASSET_LINK.match(l.strip())) and found.group(3) == url)]
+        if len(keep) == len(lines):
+            raise ValueError("Can't find this link. The file may have just changed; refresh and try again.")
+        body = "\n".join(keep).strip()
+        section = f"{m.group(0)}\n{body}\n" + ("\n" if md[end:] else "") if body else ""
+        _write(path, (md[:m.start()] + section + md[end:]).rstrip("\n") + "\n")
+
+
+def _set_field_text(md, key, value):
+    """Change only the line in the header field block (before the first ##)."""
+    cut = md.find("\n## ")
+    top, rest = (md, "") if cut < 0 else (md[:cut], md[cut:])
+    body = top.rstrip("\n")
+    changed, old = _set_field(body, key, value)
+    return changed + top[len(body):] + rest, old
+
+
+def create(kind, title, requirement="", note=""):
+    """New item from the dashboard. kind: reply (to do) / wait (waiting on others). Returns the new id."""
+    title, note, requirement = _clean(title, 200), _clean(note), _clean(requirement, 200)
+    if kind not in ("reply", "wait"):
+        raise ValueError("Unknown kind.")
+    if not title:
+        raise ValueError("The title is empty.")
+    today, _ = _now()
+    prefix = "R" if kind == "reply" else "W"
+    with workspace_lock():
+        if requirement:
+            linked = _active_requirement(requirement)
+            requirement = linked["record_id"] or linked["name"]
+        md = _read(ITEMS)
+        nums = [int(n) for p in [ITEMS] + archives("open-items")
+                for n in re.findall(rf"^## {prefix}-(\d+) · ", _strip_fences(_read(p)), re.M)]
+        new_id = f"{prefix}-{(max(nums) if nums else 0) + 1:03d}"
+        block = (f"## {new_id} · {title}\n"
+                 f"- Type: {'To do' if kind == 'reply' else 'Waiting'}\n"
+                 f"- Status: {OPEN}\n"
+                 f"- Requirement: {requirement or '—'}\n"
+                 f"- Source: added on the dashboard\n"
+                 f"- First seen: {today} (dashboard)\n"
+                 f"- Note: {note or title}\n"
+                 f"- Update: {today} · dashboard · Created")
+        os.makedirs(os.path.dirname(ITEMS), exist_ok=True)
+        _write(ITEMS, md.rstrip("\n") + "\n\n" + block + "\n")
+    return new_id
+
+
+def _requirement_ids(requirements, today):
+    prefix = f"req-{today[2:4]}{today[5:7]}-"
+    known = {r["record_id"] for r in requirements}
+    # A link to a removed card still reserves its ID.
+    paths = [ITEMS] + archives("open-items") + [path for _, path, _ in _decision_files(requirements)]
+    for path in paths:
+        known.update(REQUIREMENT_FIELD.findall(_strip_fences(_read(path))))
+    for path in archives("requirements"):
+        known.update(value.strip() for key, value in FIELD.findall(_strip_fences(_read(path))) if key == "ID")
+    used = [int(record_id[len(prefix):]) for record_id in known
+            if record_id.startswith(prefix) and REQUIREMENT_ID.fullmatch(record_id)]
+    number = max(used, default=0)
+    while True:
+        number += 1
+        yield f"{prefix}{number:02d}"
+
+
+def _backfill_links(path, head, requirements, owner=None):
+    """Replace only existing Requirement values and report links that need review."""
+    md = _read(path)
+    clean = _strip_fences(md)
+    replacements = []
+    unresolved = []
+    for _, start, end in _blocks(md, head):
+        field = REQUIREMENT_FIELD.search(clean, start, end)
+        if not field:
+            continue
+        value = field.group(1)
+        if value in ("", "—"):
+            continue
+        if owner and not REQUIREMENT_ID.fullmatch(value):
+            req = owner
+        else:
+            req = resolve_requirement(value, requirements, legacy_decision=head == DECISION_HEAD)
+        if not req or (owner and req is not owner):
+            line = md.count("\n", 0, field.start()) + 1
+            unresolved.append(f"{os.path.relpath(path, ROOT)}:{line}")
+        elif req["record_id"] and value != req["record_id"]:
+            replacements.append((*field.span(1), req["record_id"]))
+    if replacements:
+        if not os.path.realpath(path).startswith(ROOT + os.sep):
+            raise ValueError(f"Can't update a record outside the workspace: {os.path.relpath(path, ROOT)}")
+        for start, end, record_id in reversed(replacements):
+            md = md[:start] + record_id + md[end:]
+        _write(path, md)
+    return len(replacements), unresolved
+
+
+def backfill_requirement_ids():
+    """Add IDs to old status files before converting any existing references."""
+    added = updated = linked = 0
+    unresolved = []
+    with workspace_lock():
+        requirements = parse_requirements()
+        existing = [r["record_id"] for r in requirements if r["record_id"]]
+        if len(existing) != len(set(existing)):
+            raise ValueError("Duplicate requirement IDs found. Resolve them before backfilling.")
+        ids = _requirement_ids(requirements, _now()[0])
+        for req in requirements:
+            if not req["folder"] or req["record_id"]:
+                continue
+            path = _ws_file(req["folder"], "status.md")
+            if not path.startswith(ROOT + os.sep):
+                raise ValueError(f"Can't update a record outside the workspace: {req['source']}")
+            record_id = next(ids)
+            md, _ = _set_field_text(_read(path), "ID", record_id)
+            _write(path, md)
+            req["id"] = req["record_id"] = record_id
+            added += 1
+
+        for req in requirements:
+            if not req["folder"] or roadmap_row_name(req["roadmap"]):
+                continue
+            row, _, link = _roadmap_row(req["name"])
+            if not row:
+                continue
+            path = _ws_file(req["folder"], "status.md")
+            old = req["roadmap"] if req["roadmap"] not in ("", "—") else ""
+            value = f"{old} · Row: {row['name']}" if old else _roadmap_value(row, link)
+            md, _ = _set_field_text(_read(path), "Roadmap", value)
+            _write(path, md)
+            req["roadmap"] = value
+            linked += 1
+
+        files = [(path, ITEM_HEAD, None) for path in [ITEMS] + archives("open-items")]
+        files += [(path, DECISION_HEAD, owner) for _, path, owner in _decision_files(requirements)]
+        for path, head, owner in files:
+            count, review = _backfill_links(path, head, requirements, owner)
+            updated += count
+            unresolved.extend(review)
+    return added, updated, linked, unresolved
+
+
+def pending_notes():
+    """Dashboard supplements still waiting for the AI: lines ending with (pending AI)."""
+    files = [ITEMS, DECISIONS] + [p for s, p, _ in _decision_files() if s != "memory"]
+    files += [os.path.join(WORKSPACE, rel, "status.md") for rel in _walk_workspace()]
+    return sum(_read(p).count(PENDING) for p in set(files))
+
+
+# ---------- roadmap snapshot: not-started requirements ----------
+
+def parse_snapshot():
+    """records/roadmap-snapshot.md table → rows, quarter, source link."""
+    md = _read(SNAPSHOT)
+    q = re.search(r"^- Quarter: ?(\d{4}-Q[1-4])", md, re.M)
+    link = re.search(r"^- Source: ?(.+)$", md, re.M)
+    rows, head = [], None
+    for line in _strip_fences(md).splitlines():
+        if not line.startswith("|") or re.match(r"^\|[\s|:-]+\|$", line):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if head is None:
+            head = cells
+            continue
+        row = dict(zip(head, cells))
+        if not row.get("Name"):
+            continue
+        rows.append({"name": row.get("Name", ""), "section": row.get("Section", "—"),
+                     "month": row.get("Month of Delivery", ""), "owner": row.get("Owner", ""),
+                     "designer": row.get("Designer", ""), "status": row.get("Design Status", ""),
+                     "design_needed": row.get("Design needed", "")})
+    return rows, (q.group(1) if q else ""), (link.group(1).strip() if link else "")
+
+
+def roadmap_row_name(roadmap):
+    """The roadmap row a card was created from: the "· Row: <name>" part of its Roadmap line, else ""."""
+    m = ROADMAP_ROW.search(roadmap or "")
+    return m.group(1) if m else ""
+
+
+def _roadmap_value(row, link):
+    """Roadmap line for a card made from a snapshot row. The row name stays even if the card is renamed."""
+    section = f" · {row['section']}" if row.get("section") not in (None, "", "—") else ""
+    return f"{link or '—'}{section} · Row: {row['name']}"
+
+
+def norm_name(name):
+    """For comparing requirement names: drop [O421]-style tags and punctuation."""
+    s = re.sub(r"\[[^\]]*\]", " ", name).lower()
+    return re.sub(r"[^a-z0-9一-鿿]+", "", s)
+
+
+def slugify(name):
+    s = re.sub(r"\[[^\]]*\]|（[^）]*）|\([^)]*\)", " ", name).lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60]
+    if not slug or _skip_dir(slug) or re.fullmatch(r"\d{4}-q[1-4]", slug):
+        return "new-requirement"
+    return slug
+
+
+def products():
+    """Product-line folders under workspaces/."""
+    if not os.path.isdir(WORKSPACE):
+        return []
+    return sorted(d for d in os.listdir(WORKSPACE)
+                  if os.path.isdir(os.path.join(WORKSPACE, d)) and not _skip_dir(d))
+
+
+PRODUCT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 &+.-]{0,59}")
+
+
+def _roadmap_row(name):
+    """The roadmap snapshot row for this requirement name (exact, else same normalized name), the quarter, the link."""
+    rows, quarter, link = parse_snapshot()
+    row = next((r for r in rows if r["name"] == name), None) \
+        or next((r for r in rows if norm_name(r["name"]) and norm_name(r["name"]) == norm_name(name)), None)
+    return row, quarter, link
+
+
+def new_requirement(name, product, quarter=None, slug="", column=IN_PROGRESS, source="conversation",
+                    via="design-brain", *, reuse_folder=True):
+    """Create a requirement folder and status.md. A None quarter uses the roadmap default; empty skips the level.
+
+    Roadmap matches supply Delivery month, Owner, and Roadmap. An explicit slug can reuse a folder
+    without status.md when reuse_folder is enabled. Returns the path relative to workspaces/.
+    """
+    name = _clean(name, 200)
+    if not name:
+        raise ValueError("Give the requirement a name.")
+    if name.startswith("#"):
+        raise ValueError("The name can't start with #.")
+    row, snap_quarter, link = _roadmap_row(name)
+    if quarter is None:
+        quarter = snap_quarter if row else ""
+    if not isinstance(quarter, str):
+        raise ValueError("Write the quarter like 2027-Q1 or leave it blank.")
+    quarter = quarter.strip()
+    product = _clean(product, 60)
+    slug = (slug or "").strip()
+    if not PRODUCT_NAME.fullmatch(product or "") or _skip_dir(product):
+        raise ValueError("Product line: letters, numbers, spaces, and - & + . only.")
+    if quarter and not re.fullmatch(r"\d{4}-Q[1-4]", quarter):
+        raise ValueError("Write the quarter like 2027-Q1 or leave it blank.")
+    if slug and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", slug):
+        raise ValueError("Folder name: lowercase letters, numbers, and hyphens only.")
+    if slug and (_skip_dir(slug) or (not quarter and re.fullmatch(r"\d{4}-q[1-4]", slug))):
+        raise ValueError("This folder name is reserved. Pick another folder name.")
+    if column not in COLUMNS[:3]:
+        raise ValueError("Only Not started, In progress, or Waiting.")
+    source, via = _clean(source, 60) or "conversation", _clean(via, 60) or "design-brain"
+    parent = os.path.join(product, quarter) if quarter else product
+    workspace_path = os.path.realpath(WORKSPACE)
+    parent_path = os.path.realpath(os.path.join(WORKSPACE, parent))
+    if not parent_path.startswith(workspace_path + os.sep):
+        raise ValueError("This folder is outside workspaces/.")
+    roadmap = _roadmap_value(row, link) if row else "—"
+    row = row or {}
+    with workspace_lock():
+        requirements = parse_requirements()
+        existing = next((r for r in requirements if r["name"] == name), None)
+        if existing:
+            where = f"workspaces/{existing['folder']}" if existing["folder"] else existing["source"]
+            raise ValueError(f"This requirement already has a card: {where}. Use it instead of creating another.")
+        if os.path.exists(parent_path) and not os.path.isdir(parent_path):
+            raise ValueError("A file already uses the product line or quarter path.")
+        base = slug or slugify(name)
+        folder = base
+        number = 2
+        while not slug and os.path.lexists(os.path.join(parent_path, folder)):
+            suffix = f"-{number}"
+            folder = base[:60 - len(suffix)].rstrip("-") + suffix
+            number += 1
+        rel = os.path.join(parent, folder)
+        path = os.path.realpath(os.path.join(parent_path, folder))
+        if not path.startswith(workspace_path + os.sep):
+            raise ValueError("This folder is outside workspaces/.")
+        if os.path.exists(os.path.join(path, "status.md")):
+            raise ValueError("This folder already has a status.md; pick another folder name.")
+        if os.path.exists(path) and not os.path.isdir(path):
+            raise ValueError("A file with this name already exists; pick another folder name.")
+        if not reuse_folder and os.path.isdir(path):
+            raise ValueError("This folder already exists; pick another name.")
+        today, _ = _now()
+        record_id = next(_requirement_ids(requirements, today))
+        body = (f"# {name}\n\n"
+                "> Where this requirement stands. Written for people and read by the dashboard: dragging the card changes Column and adds a line under Updates.\n>\n"
+                f"> Column is one of: {', '.join(COLUMNS)}.\n\n"
+                f"- ID: {record_id}\n- Column: {column}\n"
+                f"- Delivery month: {row.get('month') or '—'}\n- Owner: {row.get('owner') or '—'}\n"
+                f"- Roadmap: {roadmap}\n- Discussion: —\n\n"
+                "## Current situation\n\n—\n\n## Updates\n\n"
+                f"- {today} · {source} · Created ({via}), column \"{column}\"\n")
+        os.makedirs(path, exist_ok=True)
+        _write(os.path.join(path, "status.md"), body)
+    return rel
+
+
+def start(name, product, quarter, slug, column=IN_PROGRESS):
+    """Start on the dashboard: create a not-yet-started roadmap requirement. Returns the relative path."""
+    rows, _, _ = parse_snapshot()
+    if not any(r["name"] == name for r in rows):
+        raise ValueError("This requirement is not in the roadmap snapshot.")
+    return new_requirement(name, product, quarter or None, slug, column, source="dashboard",
+                           via="Start on the dashboard", reuse_folder=False)
+
+
+def _cli(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog="workbench.py", description="Create requirements and backfill their IDs.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    n = sub.add_parser("new", help="create a requirement")
+    n.add_argument("--root", help="workspace folder (default: current directory)")
+    n.add_argument("--name", required=True)
+    n.add_argument("--product", required=True)
+    n.add_argument("--quarter", help="quarter like 2027-Q1 (default: matching roadmap quarter, if available)")
+    n.add_argument("--slug", default="")
+    n.add_argument("--column", default=IN_PROGRESS)
+    n.add_argument("--source", default="conversation")
+    n.add_argument("--via", default="design-brain")
+    backfill = sub.add_parser("backfill-requirement-ids", help="add missing IDs and update existing references")
+    backfill.add_argument("--root", help="workspace folder (default: current directory)")
+    link = sub.add_parser("link", help="add or remove a link under ## Assets in a requirement's status.md")
+    link.add_argument("--root", help="workspace folder (default: current directory)")
+    link.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    link.add_argument("--url", required=True)
+    link.add_argument("--title", default="")
+    link.add_argument("--kind", default="", choices=("",) + LINK_KINDS, help="default: from the domain")
+    link.add_argument("--remove", action="store_true")
+    dismissals = sub.add_parser("dismissals", help="list repeated dismissal reasons or save an approved preference")
+    dismissals.add_argument("--root", help="workspace folder (default: current directory)")
+    dismissals.add_argument("--accept", nargs="+", metavar="DISMISSAL_ID")
+    dismissals.add_argument("--preference", help="the rule approved by the designer")
+    feedback = sub.add_parser("feedback", help="list, import, or record outcomes for requirement feedback")
+    feedback.add_argument("--root", help="workspace folder (default: current directory)")
+    feedback.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    feedback_action = feedback.add_mutually_exclusive_group()
+    feedback_action.add_argument("--import", dest="ingest", action="store_true", help="read a JSON array from stdin")
+    feedback_action.add_argument("--resolve", metavar="FEEDBACK_ID", help="record the outcome confirmed by the designer")
+    feedback.add_argument("--outcome", choices=FEEDBACK_OUTCOMES)
+    feedback.add_argument("--detail", default="", help="prototype version, reason, or discussion note")
+    a = ap.parse_args(argv)
+    if not os.path.isfile(PROFILE):
+        print(f"Not a Design Brain workspace (no personal/profile.md): {ROOT}", file=sys.stderr)
+        return 1
+    try:
+        if a.cmd == "feedback":
+            if a.resolve:
+                resolve_feedback(a.requirement, a.resolve, a.outcome, a.detail, via="conversation")
+                print(f"Recorded {a.outcome} for {a.resolve}.")
+            else:
+                if a.outcome or a.detail:
+                    raise ValueError("Use --resolve with a feedback ID to record an outcome.")
+                result = import_feedback(a.requirement, json.load(sys.stdin)) if a.ingest else feedback_context(a.requirement)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "dismissals":
+            if a.accept:
+                accept_dismissal_preference(a.accept, a.preference)
+                print("Preference saved. The selected dismissals are processed.")
+            elif a.preference is not None:
+                raise ValueError("Use --accept with the dismissal IDs to save a preference.")
+            else:
+                print(json.dumps(dismissal_suggestions(), ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "backfill-requirement-ids":
+            added, updated, linked, unresolved = backfill_requirement_ids()
+            print(f"Added {added} requirement IDs. Updated {updated} references. Linked {linked} cards to roadmap rows.")
+            for entry in unresolved:
+                print(f"Needs review: {entry}")
+            return 0
+        if a.cmd == "link":
+            if a.remove:
+                remove_link(a.requirement, a.url)
+                print(f"Removed {a.url}")
+            else:
+                saved = add_link(a.requirement, a.url, a.title, a.kind)
+                print(f"Added {saved['kind']}: [{saved['title']}]({saved['url']})")
+            return 0
+        rel = new_requirement(a.name, a.product, a.quarter, a.slug, a.column, a.source, a.via)
+    except (OSError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"workspaces/{rel}/status.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_cli(sys.argv[1:]))
