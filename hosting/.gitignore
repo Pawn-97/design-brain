@@ -1,0 +1,12 @@
+.abx/
+node_modules/
+.DS_Store
+
+# Build output for AgentBox functions. SPA templates write Vite output
+# straight into functions/<slug>/dist; keep regenerated bundles out of
+# git so reviews stay focused on source.
+functions/*/dist/
+*.tsbuildinfo
+
+# Generated per release by build-release.py
+functions/*/release.ts

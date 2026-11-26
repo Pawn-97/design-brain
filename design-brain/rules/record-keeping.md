@@ -82,3 +82,4 @@ Dashboard notes are stored on the entry: `- Supplement: date · dashboard · tex
 - Mark uncertain relations "(unsure)"; never write them as fact.
 - Every change carries a date and a source.
 - When all records are written, regenerate the dashboard: `python3 "<plugin>/scripts/build-dashboard.py" --root "<workspace>"`. If it fails, say why in the conversation.
+- If the command lists unrecognized field names, change each listed line to the English field name from `formats.md` (keep the text after it), then run it again. You are done only when it lists none in the files you wrote.

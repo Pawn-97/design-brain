@@ -20,6 +20,15 @@ def main():
     data = board.write_page()
     print(f"dashboard.html generated: {len(data['requirements'])} requirements, {len(data['items'])} items, "
           f"{len(data['outputs'])} outputs ({board.PAGE})")
+    issues = data.get("field_issues") or []
+    if issues:
+        print("\nUnrecognized field names (the dashboard can't read these lines). Field names and fixed values stay "
+              "exactly in English as in <plugin>/rules/formats.md; only the text after them follows the designer's "
+              "language. Fix each line, then run this again:")
+        for issue in issues:
+            print(f"  {issue['path']}")
+            for field in issue["fields"]:
+                print(f"    line {field['line']}: {field['label']}")
 
 
 if __name__ == "__main__":

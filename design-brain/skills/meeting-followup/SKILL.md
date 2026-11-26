@@ -53,7 +53,7 @@ Entries written by this skill:
 
 ## 3. Finish
 
-- `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If it fails, say why.
+- `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If it fails, say why. If it lists unrecognized field names, fix those lines and run it again (`record-keeping.md` section 8).
 - Report briefly, in this order:
   - which meeting, summary or My Notes;
   - what is new on the dashboard: how many items (how many Open, how many To confirm), how much review feedback, how many decisions;

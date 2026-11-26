@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.window"],
+    "strict": true,
+    "types": ["./box.d.ts"]
+  },
+  "nodeModulesDir": "auto",
+  "imports": {}
+}

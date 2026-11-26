@@ -56,6 +56,7 @@ These are examples to calibrate, not a list to check one by one.
 ## Output
 
 - Use the language in `personal/profile.md`. Keep people's names, product names, and meeting names as they are.
+- In records, field names and fixed values stay exactly in English as in `formats.md` (`- Decided by:`, `- Status: Not in design yet`), whatever the designer's language. Only the text after them follows the language. Never translate a field name.
 - Times in the designer's timezone (`personal/profile.md`), 24-hour clock. Convert to UTC when calling Zoom tools.
 - Conclusion first, then details; a source link on every piece of information.
 - Mark what you are not sure of "unsure"; don't guess.
