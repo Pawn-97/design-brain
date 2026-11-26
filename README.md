@@ -11,7 +11,7 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
 
 - Claude (desktop app Code tab or Claude Code in a terminal), or Codex.
 - Python 3.9 or later (`python3 --version`; macOS usually has it).
-- Access to `git.zoom.us` over SSH: running `ssh -T git@git.zoom.us` should greet you by your GitLab username. If it doesn't, add your SSH key in GitLab (avatar → Edit profile → SSH Keys) first. The install uses SSH because an HTTPS address asks for a password the install command can't prompt for.
+- Connected to the VPN or the Zoom network.
 - Recommended:
   - **ZoomKit plugin**, for high-fidelity prototypes and content review. Without it, design stops at low fidelity.
   - **Zoom connector** in your AI tool's settings (Claude: Settings → Connectors), for the morning brief, meeting prep and follow-up, reply drafts, and internal discussion search.
@@ -19,21 +19,18 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
 
 ## Install in Claude
 
-Run these in a terminal, one at a time:
+From within a Claude session, type each line and press Enter:
 
-```sh
-claude plugin marketplace add git@git.zoom.us:rickon.kong/zoom-design-brain.git
-claude plugin install design-brain@zoom-design-brain
-```
+1. `/plugin marketplace add https://zoom-design-brain.fx.zoomdev.us/marketplace.json`
+2. `/plugin install design-brain@zoom-design-brain`
+3. If asked, choose "Install for you (user scope)".
 
-Or type the same commands in a Claude Code session with a slash: `/plugin marketplace add …` and `/plugin install …`.
+Install ZoomKit the same way:
 
-Install ZoomKit as well:
+1. `/plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/marketplace.json`
+2. `/plugin install zoomkit@zoomkit-plugins`
 
-```sh
-claude plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/marketplace.json
-claude plugin install zoomkit@zoomkit-plugins
-```
+In a terminal, the same commands work without the slash: `claude plugin marketplace add …`, `claude plugin install …`. They are the same on macOS and Windows.
 
 Then start a **new session**. Sessions that were already open don't load the plugin.
 
@@ -53,17 +50,13 @@ Use the same folder every day; it is where your requirements, notes, and dashboa
 
 ## Update
 
-When a new version is out, open Claude's plugin page, select **Design brain**, and click **Update**. Or run:
-
-```sh
-claude plugin update design-brain@zoom-design-brain
-```
+When a new version is out, open Claude's plugin page, select **Design brain**, and click **Update**. Or type `/plugin update design-brain@zoom-design-brain` in a session.
 
 Start a new session afterwards. Your workspace folder is not changed by updates.
 
 ## Codex
 
-Clone this repository and build the Codex package from its root:
+Codex doesn't install from the marketplace address yet. Clone this repository (needs SSH access to `git.zoom.us`) and build the Codex package from its root:
 
 ```sh
 git clone git@git.zoom.us:rickon.kong/zoom-design-brain.git
@@ -89,4 +82,4 @@ Questions, problems, and ideas: contact Rickon Kong. When something goes wrong, 
 
 ## For maintainers
 
-Plugin source is in `design-brain/`; see [design-brain/README.md](design-brain/README.md) for its layout and the Codex build. To publish a version, raise `version` in `design-brain/.claude-plugin/plugin.json` and push. Claude only offers an update when the version changes.
+Plugin source is in `design-brain/`; see [design-brain/README.md](design-brain/README.md) for its layout and the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes.

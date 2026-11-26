@@ -11,10 +11,10 @@ const INSTALL_HINT =
   `then /plugin install design-brain@${MARKETPLACE}`;
 
 function baseUrl(req: Request, url: URL): string {
-  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  // Always https: AgentBox forwards requests as plain http, and Claude only accepts https archive URLs.
   const host = req.headers.get("x-forwarded-host") ?? url.host;
   const dir = url.pathname.replace(/[^/]*$/, "");
-  return `${proto}://${host}${dir}`;
+  return `https://${host}${dir}`;
 }
 
 Deno.serve((req: Request) => {

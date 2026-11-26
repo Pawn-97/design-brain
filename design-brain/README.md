@@ -7,14 +7,14 @@ Design Brain and Chief of Staff in one plugin, for Zoom product designers. One s
 
 ## Claude
 
-**Install.** Add the team marketplace, then install the plugin:
+**Install.** Add the team marketplace (on the VPN or Zoom network), then install the plugin:
 
 ```
-/plugin marketplace add git@git.zoom.us:rickon.kong/zoom-design-brain.git
+/plugin marketplace add https://zoom-design-brain.fx.zoomdev.us/marketplace.json
 /plugin install design-brain@zoom-design-brain
 ```
 
-To update, raise `version` in `.claude-plugin/plugin.json` and push; designers click Update on the plugin page and start a new session. Claude only offers an update when the version changes.
+The marketplace is an AgentBox edge function in the `zoom-design-brain` repository (`hosting/`). It serves `marketplace.json` and a versioned zip of this folder. To publish, raise `version` in `.claude-plugin/plugin.json`, then follow `hosting/README.md` there; designers click Update on the plugin page and start a new session. Claude only offers an update when the version changes.
 
 To test changes before publishing, add a local checkout folder as a marketplace instead. Claude then reads the plugin straight from that folder: edits take effect in the next session, or after `/reload-plugins`.
 
