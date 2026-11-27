@@ -1,0 +1,153 @@
+design-brain/skills/principle-grounded-design-review/scripts/build_review_html.mjs
+  s_e36253d051d5d5::t_100db8b76973a2 1-573
+design-brain/scripts/dashboard-server.py
+  s_e36253d051d5d5::t_712b2a279ff1b3 1-193
+design-brain/skills/design-brain/discovery.md
+  s_e36253d051d5d5::t_e2044cde80d527 1-89
+design-brain/templates/workspace/CLAUDE.md
+  s_e36253d051d5d5::t_e94ddc454bb6c8 1-16
+design-brain/scripts/workspace.py
+  s_e36253d051d5d5::t_581b23bf1e872d 1-274
+design-brain/skills/meeting-followup/SKILL.md
+  s_e36253d051d5d5::t_65ebf53c51ad67 1-67
+design-brain/scripts/selftest.py
+  s_e36253d051d5d5::t_dec5298e6a4566 1-423
+design-brain/rules/formats.md
+  s_e36253d051d5d5::t_c9aa1211115ccf 1-297
+design-brain/skills/dashboard/SKILL.md
+  s_e36253d051d5d5::t_8fc024b2c7b895 1-52
+design-brain/skills/grilling/SOURCE.md
+  s_e36253d051d5d5::t_8ad6abafe3a743 1-5
+design-brain/shared/technical-library.md
+  s_e36253d051d5d5::t_afe179b43ccf9a 1-42
+design-brain/skills/to-questionnaire/LICENSE
+  s_e36253d051d5d5::t_e36fbf6df1d4c8 1-21
+design-brain/skills/to-questionnaire/SOURCE.md
+  s_e36253d051d5d5::t_41238cc33d6801 1-5
+design-brain/commands/prep.md
+  s_e36253d051d5d5::t_9a26fd0d9b5a80 1-6
+design-brain/skills/principle-grounded-design-review/SOURCE.md
+  s_e36253d051d5d5::t_2ab5f48bacf2a5 1-7
+design-brain/scripts/archive.py
+  s_e36253d051d5d5::t_5abc57b96ca4a3 1-104
+design-brain/scripts/build-dashboard.py
+  s_e36253d051d5d5::t_751f69225e2fe4 1-35
+design-brain/hooks/session_start.py
+  s_e36253d051d5d5::t_2bbdab70e888c5 1-43
+design-brain/skills/principle-grounded-design-review/README.md
+  s_e36253d051d5d5::t_9d2e8f809440b6 1-37
+design-brain/skills/design-brain/SKILL.md
+  s_e36253d051d5d5::t_053dfcca3d95f9 1-61
+design-brain/scripts/workbench.py
+  s_e36253d051d5d5::t_03a1d42c486d14 1-1374
+design-brain/commands/brief.md
+  s_e36253d051d5d5::t_9652b086cdf82e 1-5
+design-brain/skills/grilling/SKILL.md
+  s_e36253d051d5d5::t_46d659269bddf3 1-22
+design-brain/skills/to-questionnaire/SKILL.md
+  s_e36253d051d5d5::t_edd5271b255006 1-53
+design-brain/skills/morning-brief/SKILL.md
+  s_e36253d051d5d5::t_4677b92e153421 1-181
+design-brain/rules/record-keeping.md
+  s_e36253d051d5d5::t_7413e522a43cfa 1-85
+design-brain/skills/principle-grounded-design-review/SKILL.md
+  s_e36253d051d5d5::t_0d347d37b565a5 1-117
+design-brain/scripts/dashboard-copy.js
+  s_e36253d051d5d5::t_0d6e1cad106657 1-346
+design-brain/hooks/hooks.json
+  s_e36253d051d5d5::t_c4d8337b4bd092 1-15
+design-brain/shared/zoomkit.md
+  s_e36253d051d5d5::t_861fc83aac969d 1-27
+design-brain/skills/show-me/SKILL.md
+  s_e36253d051d5d5::t_ed19372eaeecc0 1-83
+design-brain/shared/figma.md
+  s_e36253d051d5d5::t_dcf87b1f30ece6 1-20
+design-brain/scripts/build-codex.py
+  s_e36253d051d5d5::t_4515906432dee1 1-101
+design-brain/commands/reply.md
+  s_e36253d051d5d5::t_88b69e3d28779c 1-6
+design-brain/commands/setup.md
+  s_e36253d051d5d5::t_02c2dc3ebad935 1-5
+design-brain/scripts/dashboard-template.html
+  s_e36253d051d5d5::t_47d79949a408bf 1-1482
+design-brain/README.md
+  s_e36253d051d5d5::t_3b00bd2f6fa5a5 1-86
+.gitignore
+  s_e36253d051d5d5::t_3abf8dcbbcd33a 1-2
+design-brain/skills/grilling/LICENSE
+  s_e36253d051d5d5::t_9a024fc0386a9f 1-21
+design-brain/skills/onboarding/SKILL.md
+  s_e36253d051d5d5::t_81ecd1c703922c 1-74
+design-brain/skills/principle-grounded-design-review/references/review-kernel.md
+  s_e36253d051d5d5::t_6f924a766947e5 1-217
+design-brain/codex/AGENTS.md
+  s_e36253d051d5d5::t_d4621bba1c4427 1-5
+design-brain/shared/methods/first-principles-ux.md
+  s_e36253d051d5d5::t_e9938c69e51887 1-51
+design-brain/skills/design-brain/design.md
+  s_e36253d051d5d5::t_c7acc1b64139a0 1-88
+design-brain/skills/meeting-prep/SKILL.md
+  s_e36253d051d5d5::t_ef70b91cc00842 1-95
+design-brain/rules/operating-principles.md
+  s_e36253d051d5d5::t_e1805d9b8cf0f4 1-63
+design-brain/skills/principle-grounded-design-review/references/labels.json
+  s_e36253d051d5d5::t_1b9081f03088d8 1-27
+design-brain/shared/zoom-discussions.md
+  s_e36253d051d5d5::t_e2d5d40d1156fa 1-38
+design-brain/codex/workspace-AGENTS.md
+  s_e36253d051d5d5::t_62e0720e5b3029 1-5
+design-brain/shared/review-feedback.md
+  s_e36253d051d5d5::t_f267d819e51607 1-24
+design-brain/scripts/board.py
+  s_e36253d051d5d5::t_51a3f98c98f41b 1-262
+design-brain/.claude-plugin/plugin.json
+  s_e36253d051d5d5::t_ef8a151910e38e 1-7
+design-brain/skills/message-draft/SKILL.md
+  s_e36253d051d5d5::t_d39eba1d1181d8 1-88
+design-brain/templates/workspace/.gitignore
+  s_e36253d051d5d5::t_2f11b0f754a043 1-6
+design-brain/.mcp.json
+  s_e36253d051d5d5::t_c898613cb46d36 1-12
+design-brain/scripts/read-meeting-assets.py
+  s_e36253d051d5d5::t_a5b25468b48601 1-64
+design-brain/commands/followup.md
+  s_e36253d051d5d5::t_f6f9a016ca2183 1-6
+design-brain/scripts/identity.py
+  s_e36253d051d5d5::t_2ab6eb18913033 1-76
+design-brain/templates/workspace/memory/decisions.md
+  s_e36253d051d5d5::t_8bdb88e01a4a6f 1-5
+design-brain/templates/workspace/memory/open-items.md
+  s_e36253d051d5d5::t_8a0ed5c039952d 1-5
+design-brain/templates/workspace/memory/preferences.md
+  s_e36253d051d5d5::t_c8d47fb1a15550 1-4
+design-brain/templates/workspace/personal/glossary.md
+  s_e36253d051d5d5::t_13779d5ccb18b1 1-6
+design-brain/templates/workspace/personal/profile.md
+  s_e36253d051d5d5::t_d3478efab1fc4d 1-31
+design-brain/templates/workspace/personal/sources.md
+  s_e36253d051d5d5::t_6eca4e5d3375aa 1-21
+design-brain/templates/workspace/personal/team.md
+  s_e36253d051d5d5::t_14415a99f4be1a 1-14
+design-brain/templates/workspace/records/meetings.md
+  s_e36253d051d5d5::t_2ddb29e561b548 1-6
+design-brain/templates/workspace/records/roadmap-snapshot.md
+  s_e36253d051d5d5::t_452b74645b4387 1-10
+design-brain/templates/workspace/records/watching.md
+  s_e36253d051d5d5::t_0346e3ed16d756 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "d6c8adaa25a4954ec893cfadeb5bfdc45afcb1b0",
+  "prompts": {},
+  "sessions": {
+    "s_e36253d051d5d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c3f2e9e-99bd-4ae2-8a3d-6711718c4e32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "guancheng ding <guancheng.ding@zoom.us>"
+    }
+  }
+}
