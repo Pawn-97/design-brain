@@ -56,17 +56,23 @@ Start a new session afterwards. Your workspace folder is not changed by updates.
 
 ## Codex
 
-Codex doesn't install from the marketplace address yet. Clone this repository (needs SSH access to `git.zoom.us`) and build the Codex package from its root:
+Open Terminal on macOS, or PowerShell or Windows Terminal on Windows. Codex needs Git (`git --version`).
 
 ```sh
-git clone git@git.zoom.us:rickon.kong/zoom-design-brain.git
-cd zoom-design-brain
-python3 design-brain/scripts/build-codex.py --install
+codex plugin marketplace add https://zoom-design-brain.fx.zoomdev.us/zoom-design-brain.git
+codex plugin add design-brain@zoom-design-brain
 ```
 
 Open a fresh Codex session, open an empty folder, and say "Set up this Design Brain workspace." Codex doesn't start setup from a greeting alone.
 
-To update, run `git pull` in the cloned folder, run the build command again, and start a fresh session. In Codex, open the dashboard in your browser at `http://localhost:8765` and say "morning brief" to run it; there is no scheduled run. Install ZoomKit for Codex from `git@git.zoom.us:internal/design/zoomkit-prototypes.git`.
+Codex doesn't update the plugin automatically. To get the latest version, run `codex plugin marketplace upgrade zoom-design-brain` and start a fresh session. In Codex, open the dashboard in your browser at `http://localhost:8765` and say "morning brief" to run it; there is no scheduled run.
+
+Install ZoomKit for Codex the same way:
+
+```sh
+codex plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/zoomkit-plugins.git
+codex plugin add zoomkit@zoomkit-plugins
+```
 
 ## Uninstall
 
