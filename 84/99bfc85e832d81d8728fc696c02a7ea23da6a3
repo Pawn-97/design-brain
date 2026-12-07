@@ -1,0 +1,57 @@
+README.md
+  s_0b86eed0f95a25::t_e84d4122a40a46 96
+design-brain/.claude-plugin/plugin.json
+  s_0b86eed0f95a25::t_d41b55fdf3c94e 3
+design-brain/rules/formats.md
+  s_0b86eed0f95a25::t_52ac502b18478c 1-18
+design-brain/rules/operating-principles.md
+  s_0b86eed0f95a25::t_bb46c8d00304be 1-23
+design-brain/rules/record-keeping.md
+  s_0b86eed0f95a25::t_f1d024c23aee10 1-37
+design-brain/scripts/build-codex.py
+  s_0b86eed0f95a25::t_1325d64caa8c26 30-41,79,82-87
+design-brain/scripts/check.py
+  s_0b86eed0f95a25::t_9fad87f9361b75 1-34
+design-brain/scripts/lint.py
+  s_0b86eed0f95a25::t_c21e0be8a84f2c 1-476
+design-brain/scripts/schema.py
+  s_0b86eed0f95a25::t_d851ef3b8846c8 1-222
+design-brain/scripts/selftest.py
+  s_0b86eed0f95a25::t_41290031973111 560-640
+design-brain/scripts/workbench.py
+  s_0b86eed0f95a25::t_8e8663cb3d495b 78-93
+design-brain/shared/review-feedback.md
+  s_0b86eed0f95a25::t_d4990cc0fac851 1-13
+design-brain/skills/dashboard/SKILL.md
+  s_0b86eed0f95a25::t_b331f503ad0b8a 8
+design-brain/skills/design-brain/SKILL.md
+  s_0b86eed0f95a25::t_6fd2c45047ddb4 10
+design-brain/skills/meeting-followup/SKILL.md
+  s_0b86eed0f95a25::t_18e332dea3c205 6,8,10,12-14,16-21,23-24
+design-brain/skills/meeting-prep/SKILL.md
+  s_0b86eed0f95a25::t_40cd5b670af987 10
+design-brain/skills/message-draft/SKILL.md
+  s_0b86eed0f95a25::t_9669000406c0fc 12
+design-brain/skills/morning-brief/SKILL.md
+  s_0b86eed0f95a25::t_7d1efa197727c6 12
+design-brain/skills/onboarding/SKILL.md
+  s_0b86eed0f95a25::t_bf2fa85f0e4357 12
+design-brain/templates/workspace/CLAUDE.md
+  s_0b86eed0f95a25::t_af6b58ed9f0b13 1,3-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "8499bfc85e832d81d8728fc696c02a7ea23da6a3",
+  "prompts": {},
+  "sessions": {
+    "s_0b86eed0f95a25": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "46930281-0831-492d-9e2d-0a5e050ee567",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
