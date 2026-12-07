@@ -1,0 +1,61 @@
+design-brain/.claude-plugin/plugin.json
+  s_cb8c13451578a7::t_247f59a9a6eb61 3
+design-brain/rules/formats.md
+  s_cb8c13451578a7::t_c2d2bafd1b8875 25,29,90,117,140,279-300
+design-brain/scripts/board.py
+  s_cb8c13451578a7::t_05ee9a3daf5e52 27,100-107
+design-brain/scripts/bundle-html.py
+  s_cb8c13451578a7::t_aecb8aa0f848be 1-347
+design-brain/scripts/dashboard-copy.js
+  s_cb8c13451578a7::t_8d87d01931dc9c 138-140,214,216,267-299
+design-brain/scripts/dashboard-template.html
+  s_cb8c13451578a7::t_d75c412202deeb 206-223,273,275-293,493-498,562-572,698-701,796,876,882-886,889,894-965,979-981,984,1005-1007,1012,1017-1024,1027-1035,1038,1221-1226,1229,1245-1246,1249-1251,1281-1318,1326,1657,1680-1775,1777-1783
+design-brain/scripts/selftest.py
+  s_cb8c13451578a7::t_bfbce6627c0b5a 166-169,298,302,348-349,356,358-362,384-387,389,398-426,442-559
+design-brain/scripts/workbench.py
+  s_cb8c13451578a7::t_d5b7ba9df3b7cb 27-38,53,74-84,144-145,148,879-882,931-932,940-965,968,971-1212,1214-1260,1654-1673,1679-1706
+design-brain/scripts/workspace.py
+  s_cb8c13451578a7::t_14dbc004f2ff6c 16-17,23,27,245-388,395-401
+design-brain/shared/figma.md
+  s_cb8c13451578a7::t_d0a0cf5d6e8732 7,21-27
+design-brain/shared/prototype-studio.md
+  s_cb8c13451578a7::t_c79bd98e049955 1-45
+design-brain/shared/review-feedback.md
+  s_cb8c13451578a7::t_f7f699c3eba845 18-19,23,25
+design-brain/skills/design-brain/SKILL.md
+  s_cb8c13451578a7::t_82e05ce2ecb457 3,26-28,39-49,51-55,59,61,70,73-74
+design-brain/skills/design-brain/apply-delta.md
+  s_cb8c13451578a7::t_668d46432c00c7 1-73
+design-brain/skills/design-brain/critique-first.md
+  s_cb8c13451578a7::t_7ebbf0e67977da 1-54
+design-brain/skills/design-brain/design.md
+  s_cb8c13451578a7::t_126ae5d16e6aa4 5,9,15,18,30-32,48,62,76,85,90-102
+design-brain/skills/design-brain/discovery.md
+  s_cb8c13451578a7::t_3940946bfd69df 7-11,15,64
+design-brain/skills/design-brain/handoff.md
+  s_cb8c13451578a7::t_bf1155406f2bdc 1-59
+design-brain/skills/design-brain/quick.md
+  s_cb8c13451578a7::t_ce338fb60da712 1-43
+design-brain/skills/onboarding/SKILL.md
+  s_cb8c13451578a7::t_d32f9ecf617878 66,72
+design-brain/skills/show-me/SKILL.md
+  s_cb8c13451578a7::t_290f54b7fdf650 3,79,81-95
+design-brain/templates/workspace/personal/design-taste.md
+  s_cb8c13451578a7::t_75c1bead926ee4 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "d5d09ca6946d2cf12169620a1cb99f8e0b90b79d",
+  "prompts": {},
+  "sessions": {
+    "s_cb8c13451578a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "639a70e8-35cb-4f18-89d7-4c45c2975e7f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
