@@ -72,84 +72,26 @@ PREFERENCES = os.path.join(ROOT, "memory/preferences.md")
 SNAPSHOT = os.path.join(ROOT, "records/roadmap-snapshot.md")
 PROFILE = os.path.join(ROOT, "personal/profile.md")
 DESIGN_TASTE = os.path.join(ROOT, "personal/design-taste.md")
-TASTE_THRESHOLD = 3
-TASTE_EVIDENCE_ID = r"[A-Za-z0-9_-]+/FB-\d+"
-TASTE_RECEIPTS = re.compile(rf"^- \*\*\d{{4}}-\d{{2}}-\d{{2}}\*\*: .+ <!-- feedback: ({TASTE_EVIDENCE_ID}(?: {TASTE_EVIDENCE_ID})*) -->$", re.M)
-TASTE_THEMES = (
-    ("Empty & edge states", r"\b(?:empty|blank|loading|error|fail(?:ed|ure)?|permission|unauthoriz|fallback|no data|edge state|zero state)\b|空态|空状态|加载|报错|错误|权限|无数据|边界"),
-    ("Confirmation & destructive safety", r"\b(?:confirm(?:ation)?|delete|remove|undo|destruct|warning|irreversible)\b|确认|二次确认|删除|撤销|警示"),
-    ("Filtering & search", r"\b(?:filter|search|sort|date range|time range|preset|queue)\b|筛选|搜索|排序|时间范围|队列"),
-    ("Copy & terminology", r"\b(?:copy|label|wording|sentence case|terminology|naming|phrasing|title|button text)\b|文案|术语|命名|措辞|标签"),
-    ("Hierarchy & layout", r"\b(?:clutter|dense|hierarchy|layout|spacing|fold|collapse|visible|prominent|scroll|overflow|sticky|freeze)\b|层级|布局|间距|折叠|显眼|滚动|溢出|信息密度"),
-)
-CONNECTOR_FILE = ".design-brain/connectors.json"
-CONNECTORS = ("technical-library", "zoom", "figma")
-CONNECTOR_STATUSES = ("ok", "unavailable")
 WORKSPACE = os.path.join(ROOT, "workspaces")
 ARCHIVE_DIRS = {"open-items": os.path.join(ROOT, "memory/archive"), "decisions": os.path.join(ROOT, "memory/archive"),
                 "requirements": os.path.join(ROOT, "records/archive")}
-ARCHIVE_DAYS = 3
 
-ITEM_HEAD = re.compile(r"^## ([RW]-\d+) · (.*)$", re.M)
-DECISION_HEAD = re.compile(r"^## (\d{4}-\d{2}-\d{2}) · (.*)$", re.M)
-FEEDBACK_HEAD = re.compile(r"^## Feedback · (FB-\d+) · (.+)$", re.M)
-REQ_HEAD = re.compile(r"^## (.+)$", re.M)
-FIELD = re.compile(r"^- ([A-Z][A-Za-z ]{0,30}): ?(.*)$", re.M)
-FIELD_LABEL = re.compile(r"^-[ \t]+([^\W\d_][\w \t-]{0,59})[:：]", re.M)
-MARKDOWN_FENCE = re.compile(
-    r"^ {0,3}(?P<fence>(?P<marker>[`~])(?P=marker){2,})(?:[^`\n]*|(?<=~)[^\n]*)\n"
-    r".*?(?:^ {0,3}(?P=fence)(?P=marker)*[ \t]*$|\Z)",
-    re.M | re.S,
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from schema import (  # noqa: E402
+    ADMIN_PREFIX, ARCHIVE_DAYS, ASSET_LINK, ASSETS_HEAD, CLOSED, COLUMNS,
+    CONNECTOR_FILE, CONNECTOR_STATUSES, CONNECTORS, DECISION_ACTIONS,
+    DECISION_FIELDS, DECISION_HEAD, DELIVERED, DESIGN_FILES, DISCARD_UPDATE,
+    DISMISSAL_ID, DISMISSAL_REASONS, DISMISSAL_ROW, DISMISSAL_THRESHOLD,
+    FEEDBACK_FIELDS, FEEDBACK_FILE, FEEDBACK_HEAD, FEEDBACK_OUTCOMES,
+    FEEDBACK_SOURCES, FIELD, FIELD_LABEL, IN_DESIGN, IN_PROGRESS,
+    ITEM_ACTIONS, ITEM_FIELDS, ITEM_HEAD, LINK_KINDS, MARKDOWN_FENCE,
+    NO_DISMISSAL_REASON, NOT_IN_DESIGN, NOT_STARTED, OPEN, OVERTURNED,
+    PENDING, PREFERENCE_DISMISSALS, PROCESSED, PROFILE_FIELDS, PROPOSED,
+    RECORD_FILES, REQ_HEAD, REQUIREMENT_FIELD, REQUIREMENT_ID, ROADMAP_ROW,
+    SECTION_START, SKIP_DIRS, SNAPSHOT_FIELDS, STATUS_FIELDS, TABLE_START,
+    TASTE_EVIDENCE_ID, TASTE_RECEIPTS, TASTE_THEMES, TASTE_THRESHOLD,
+    UNCONFIRMED, WAITING,
 )
-SECTION_START = re.compile(r"^## ", re.M)
-TABLE_START = re.compile(r"^\|", re.M)
-REQUIREMENT_ID = re.compile(r"req-\d{4}-\d{2,}")
-REQUIREMENT_FIELD = re.compile(r"^- Requirement:[^\S\n]*(.*?)[^\S\n]*$", re.M)
-ROADMAP_ROW = re.compile(r"· Row: (.+?)\s*$")
-
-# Fixed labels listed in rules/formats.md.
-STATUS_FIELDS = {"ID", "Column", "Delivery month", "Owner", "Roadmap", "Discussion"}
-ITEM_FIELDS = {"Type", "Status", "Requirement", "Source", "First seen", "Note", "Last checked", "Update", "Supplement"}
-DECISION_FIELDS = {"Requirement", "Decided by", "Source", "Points", "Impact", "Status", "Last checked", "Update", "Supplement"}
-FEEDBACK_FIELDS = {"Feedback key", "Source type", "Source", "First seen", "Outcome", "Detail", "Update"}
-PROFILE_FIELDS = {"Name", "Aliases", "Role", "Timezone", "Location"}
-SNAPSHOT_FIELDS = {"Source", "Quarter", "Read at"}
-
-# Board columns, in order
-NOT_STARTED, IN_PROGRESS, WAITING, DELIVERED, CLOSED = "Not started", "In progress", "Waiting", "Delivered", "Closed"
-COLUMNS = [NOT_STARTED, IN_PROGRESS, WAITING, DELIVERED, CLOSED]
-# Item statuses
-OPEN, PROPOSED = "Open", "To confirm"
-ITEM_ACTIONS = {"done": "Done", "drop": "Not needed", "replied": "Replied", "stop": "Stopped waiting",
-                "reopen": OPEN, "confirm": OPEN, "discard": "Not needed"}
-DISMISSAL_REASONS = ("Not relevant to me", "Already handled", "Just casual chat")
-NO_DISMISSAL_REASON = "No reason given"
-DISMISSAL_THRESHOLD = 3
-DISMISSAL_ID = r"[RW]-\d+/[1-9]\d*"
-DISMISSAL_ROW = re.compile(
-    rf"^- (?P<date>\d{{4}}-\d{{2}}-\d{{2}}) · (?P<id>{DISMISSAL_ID}) · (?P<reason>[^\n]+?) · "
-    r"(?P<source>[^\n]+?) · (?P<state>Pending|Processed) · (?P<summary>[^\n]+)$", re.M,
-)
-PREFERENCE_DISMISSALS = re.compile(rf"^- \*\*\d{{4}}-\d{{2}}-\d{{2}}\*\*: .+ <!-- dismissals: ({DISMISSAL_ID}(?: {DISMISSAL_ID})*) -->$", re.M)
-DISCARD_UPDATE = "discarded the AI finding"
-# Decision statuses
-IN_DESIGN, NOT_IN_DESIGN, UNCONFIRMED, OVERTURNED = "In design", "Not in design yet", "Unconfirmed", "Overturned"
-DECISION_ACTIONS = {"done": IN_DESIGN, "overturned": OVERTURNED, "reopen": NOT_IN_DESIGN}
-PENDING, PROCESSED = " (pending AI)", " (processed)"
-SKIP_DIRS = {"node_modules", ".git", "sources", "_trace", "_state", "_eval", "_output", "evidence"}
-ADMIN_PREFIX = ("Column:", "Created", "Delivery month:", "Owner:")   # bookkeeping update lines, see rules/formats.md
-# Design files in a requirement folder, in the order design-brain writes them
-DESIGN_FILES = [("discovery.md", "Discovery"), ("wireframes.html", "Wireframes"), ("ux-flow.md", "UX flow"),
-                ("prototype-lofi/index.html", "Lo-fi prototype"), ("review-lofi.md", "Lo-fi reviews"),
-                ("prototype-hifi/index.html", "Hi-fi prototype"), ("prototype-hifi-share.html", "Shareable HTML"),
-                ("walkthrough.html", "Walkthrough"), ("handoff-spec.md", "Handoff spec")]
-RECORD_FILES = {"status.md", "decisions.md"}
-FEEDBACK_FILE = "review-feedback.md"
-FEEDBACK_SOURCES = ("Figma comment", "Meeting", "Chat", "AI review", "Prototype pin")
-FEEDBACK_OUTCOMES = ("Changed", "Won't change", "To discuss")
-LINK_KINDS = ("Figma", "PRD", "Jira", "Doc", "Link")
-ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)\s*$")
-ASSETS_HEAD = re.compile(r"^## Assets[ \t]*\n", re.M)
 
 _lock = threading.Lock()
 

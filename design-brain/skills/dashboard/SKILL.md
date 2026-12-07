@@ -5,7 +5,7 @@ description: Open, refresh, or explain the designer's Chief of Staff dashboard (
 
 # Dashboard
 
-`<plugin>` is this plugin's root: two levels above this skill's base directory (also printed in the session-start note). If this session has no Design Brain session-start note (for example, an AI tool without hooks), first run `python3 "<plugin>/scripts/workspace.py" check --root .` and follow what it prints. Work from the workspace root; if the current folder is not a workspace, offer the `onboarding` skill instead.
+If no session-start note appeared, run `python3 "<plugin>/scripts/workspace.py" check --root .` first.
 
 ## Open it
 

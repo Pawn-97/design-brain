@@ -9,7 +9,7 @@ Goal: the designer opens the dashboard in the morning, glances at the top, and k
 
 All results land in the dashboard's source files; there is no separate brief file.
 
-`<plugin>` is this plugin's root: two levels above this skill's base directory (also printed in the session-start note). If this session has no Design Brain session-start note (for example, an AI tool without hooks), first run `python3 "<plugin>/scripts/workspace.py" check --root .` and follow what it prints. Run commands from the workspace root (the folder with `.design-brain/workspace.json`). If the current folder is not a workspace, stop and offer the `onboarding` skill.
+If no session-start note appeared, run `python3 "<plugin>/scripts/workspace.py" check --root .` first.
 
 Read first:
 

@@ -27,13 +27,18 @@ def build(destination):
     name = source_manifest["name"]
     plugin = destination / "plugins" / name
     for directory in CORE:
-        shutil.copytree(
-            SOURCE / directory, plugin / directory,
-            ignore=shutil.ignore_patterns(".DS_Store", "__pycache__", "*.pyc", "build-codex.py"),
-        )
-    shutil.copy2(SOURCE / "README.md", plugin / "README.md")
-    shutil.copy2(SOURCE / "codex/AGENTS.md", plugin / "AGENTS.md")
-    shutil.copy2(SOURCE / "codex/workspace-AGENTS.md", plugin / "templates/workspace/AGENTS.md")
+        src_dir = SOURCE / directory
+        if src_dir.is_dir():
+            shutil.copytree(
+                src_dir, plugin / directory,
+                ignore=shutil.ignore_patterns(".DS_Store", "__pycache__", "*.pyc", "build-codex.py"),
+            )
+    if (SOURCE / "README.md").is_file():
+        shutil.copy2(SOURCE / "README.md", plugin / "README.md")
+    if (SOURCE / "codex/AGENTS.md").is_file():
+        shutil.copy2(SOURCE / "codex/AGENTS.md", plugin / "AGENTS.md")
+    if (SOURCE / "codex/workspace-AGENTS.md").is_file():
+        shutil.copy2(SOURCE / "codex/workspace-AGENTS.md", plugin / "templates/workspace/AGENTS.md")
     shutil.copy2(SOURCE / ".mcp.json", plugin / ".mcp.json")
 
     manifest = {field: source_manifest[field] for field in ("name", "version", "description", "author", "keywords")}
@@ -71,7 +76,14 @@ def build(destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true", help="also install the new build in local Codex")
+    parser.add_argument("--check-only", action="store_true", help="build and self-test in a temp dir without writing dist/")
     args = parser.parse_args()
+
+    if args.check_only:
+        with tempfile.TemporaryDirectory(prefix="codex-check-") as temporary:
+            name, version = build(Path(temporary) / "new")
+        print(f"Verified Codex build {name} {version}")
+        return
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".codex-build-", dir=OUTPUT.parent) as temporary:

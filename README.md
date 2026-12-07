@@ -93,4 +93,4 @@ Questions, problems, and ideas: contact Rickon Kong. When something goes wrong, 
 
 ## For maintainers
 
-Plugin source is in `design-brain/`; see [design-brain/README.md](design-brain/README.md) for its layout and the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes, and only after the user refreshes the marketplace (see Update).
+Plugin source is in `design-brain/`; run `python3 design-brain/scripts/check.py` to lint it, run the self-tests, and verify the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes, and only after the user refreshes the marketplace (see Update).

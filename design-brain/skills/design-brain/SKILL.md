@@ -7,7 +7,7 @@ description: Start or continue a product design requirement — whether a full n
 
 Guide the designer from a raw requirement to a clickable prototype. The designer states the need and makes decisions; you carry the work forward.
 
-`<plugin>` is this plugin's root: two levels above this skill's base directory (also printed in the session-start note). If this session has no Design Brain session-start note (for example, an AI tool without hooks), first run `python3 "<plugin>/scripts/workspace.py" check --root .` and follow what it prints. Other paths are relative to the designer's workspace folder; if it has no `personal/profile.md`, run the `onboarding` skill first and then come back.
+If no session-start note appeared, run `python3 "<plugin>/scripts/workspace.py" check --root .` first.
 
 Before starting, read `personal/profile.md`. Its products, platform, language, design-option preferences, and habits override this skill's defaults.
 

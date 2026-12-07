@@ -557,6 +557,87 @@ def run_checks(root):
               f"Sensitive or hidden file leaked into handover zip: {sorted(names)}")
         check(board.build_data()["field_issues"] == [], "Export step caused field warnings.")
 
+    with step("Verify schema CLI and workspace lint enforcement"):
+        import lint as ws_lint
+        schema_json = json.loads(subprocess.run(
+            [sys.executable, str(SCRIPTS / "schema.py"), "--json"],
+            capture_output=True, encoding="utf-8", check=True, timeout=10,
+        ).stdout)
+        check(schema_json["columns"] == workbench.COLUMNS, "schema.py columns drifted from workbench.py.")
+        # Valid workspace passes lint cleanly
+        dashboard_data(root)
+        check(ws_lint.lint_workspace(root) == [], f"Valid workspace failed lint: {ws_lint.lint_workspace(root)}")
+        # Negative checks: invalid R- status, bad output filename, leaked PII & API key
+        bad_item_file = root / "memory/open-items.md"
+        orig_items = bad_item_file.read_text(encoding="utf-8")
+        try:
+            bad_item_file.write_text(
+                orig_items + f"\n## R-999 · Bad status test\n- Type: To do\n- Status: Replied\n- Note: leak customer@corp.com {'sk_' + 'live_1234567890ab'}\n",
+                encoding="utf-8",
+            )
+            bad_out = root / "outputs/Bad Name.md"
+            bad_out.write_text("No H1 title\n", encoding="utf-8")
+            errs = ws_lint.lint_workspace(root, check_dashboard=False)
+            check(any("invalid status 'Replied' for R-999" in e for e in errs), f"Missed invalid R- status: {errs}")
+            check(any("customer PII" in e for e in errs), f"Missed PII leak: {errs}")
+            check(any("live secret key" in e for e in errs), f"Missed secret leak: {errs}")
+            check(any("invalid outputs/ filename" in e for e in errs), f"Missed bad output filename: {errs}")
+        finally:
+            bad_item_file.write_text(orig_items, encoding="utf-8")
+            (root / "outputs/Bad Name.md").unlink(missing_ok=True)
+        check(ws_lint.lint_workspace(root) == [], "Workspace did not return to clean lint state.")
+
+    with step("Enforce recurring-failure lints and archived/read-only invariants"):
+        import lint as ws_lint
+        # 1. Verify read-only CLI commands do not modify status.md mtime
+        before_mtime = status_file.stat().st_mtime_ns
+        run_script(root, "workbench.py", "siblings", "--requirement", requirement_id)
+        run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id)
+        check(status_file.stat().st_mtime_ns == before_mtime, "Read-only workbench CLI modified status.md.")
+        # 2. Verify folderless archived requirement in records/archive/ parses cleanly without breaking board
+        arch_req = root / "records/archive/2026-01-requirements.md"
+        arch_req.write_text("## Legacy Archived Req\n- Column: Closed\n- Update: 2026-01-10 · archive · Ended\n", encoding="utf-8")
+        try:
+            bdata = board.build_data()
+            check(any(r["name"] == "Legacy Archived Req" and not r["folder"] for r in bdata["requirements"]),
+                  "Archived folderless requirement did not parse.")
+            check(ws_lint.lint_workspace(root) == [], f"Archived requirement broke workspace lint: {ws_lint.lint_workspace(root)}")
+        finally:
+            arch_req.unlink(missing_ok=True)
+        # 3. Verify L6i (>80w Current situation), L6j (owner in team.md Others), L6k (processed supplement missing dashboard note), L6l (stale closed item in today.md)
+        orig_status = status_file.read_text(encoding="utf-8")
+        orig_team = (root / "personal/team.md").read_text(encoding="utf-8")
+        orig_items = (root / "memory/open-items.md").read_text(encoding="utf-8")
+        orig_today = (root / "memory/today.md").read_text(encoding="utf-8") if (root / "memory/today.md").is_file() else None
+        try:
+            long_sit = " ".join(["word"] * 85)
+            status_file.write_text(re.sub(r"(## Current situation\n\n).*?(\n\n## )", rf"\1{long_sit}\2", orig_status, flags=re.S), encoding="utf-8")
+            owner_nm = board.owner()
+            (root / "personal/team.md").write_text(orig_team + f"\n## Others who come up\n- {owner_nm} · Designer\n", encoding="utf-8")
+            (root / "memory/open-items.md").write_text(
+                orig_items + "\n## W-888 · Test processed supplement\n- Type: Waiting\n- Status: Replied\n"
+                "- Supplement: 2026-12-06 · dashboard · Confirmed (processed)\n- Update: 2026-12-07 · meeting · Updated\n",
+                encoding="utf-8",
+            )
+            (root / "memory/today.md").write_text(
+                f"# Today\n> Generated {today} 09:00\n\n## Top items\n\n1. Still waiting on W-888.\n",
+                encoding="utf-8",
+            )
+            errs = ws_lint.lint_workspace(root, check_dashboard=False)
+            check(any("L6i" in e for e in errs), f"Missed L6i (>80w Current situation): {errs}")
+            check(any("L6j" in e for e in errs), f"Missed L6j (owner in team.md Others): {errs}")
+            check(any("L6k" in e for e in errs), f"Missed L6k (missing dashboard note Update): {errs}")
+            check(any("L6l" in e for e in errs), f"Missed L6l (stale closed item in today.md): {errs}")
+        finally:
+            status_file.write_text(orig_status, encoding="utf-8")
+            (root / "personal/team.md").write_text(orig_team, encoding="utf-8")
+            (root / "memory/open-items.md").write_text(orig_items, encoding="utf-8")
+            if orig_today is None:
+                (root / "memory/today.md").unlink(missing_ok=True)
+            else:
+                (root / "memory/today.md").write_text(orig_today, encoding="utf-8")
+        check(ws_lint.lint_workspace(root) == [], "Workspace did not return clean after L6i-L6l checks.")
+
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()

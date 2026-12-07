@@ -9,7 +9,7 @@ Goal: within five minutes of agreeing, the designer is designing their first req
 
 Ask only what the first design needs. Other skills ask the rest when they first need it: the morning brief asks for the roadmap, chats, and a schedule; meeting prep and message drafts ask about a person they can't find; recurring meetings and watched requirements accumulate from the morning brief. Don't ask about these here.
 
-`<plugin>` is this plugin's root: two levels above this skill's base directory (also printed in the session-start note, or by `workspace.py check`).
+If no session-start note appeared, run `python3 "<plugin>/scripts/workspace.py" check --root .` first.
 
 If the designer arrived with a design requirement or another request, remember it and return to it at the end.
 

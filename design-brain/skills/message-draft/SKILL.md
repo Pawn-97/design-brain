@@ -9,7 +9,7 @@ Goal: the designer opens the draft, changes a word or two, and sends it. Every f
 
 **Never send a message for the designer.** Drafts only.
 
-`<plugin>` is this plugin's root: two levels above this skill's base directory (also printed in the session-start note). If this session has no Design Brain session-start note (for example, an AI tool without hooks), first run `python3 "<plugin>/scripts/workspace.py" check --root .` and follow what it prints. Work from the workspace root; if the current folder is not a workspace, stop and offer the `onboarding` skill.
+If no session-start note appeared, run `python3 "<plugin>/scripts/workspace.py" check --root .` first.
 
 Read first:
 
