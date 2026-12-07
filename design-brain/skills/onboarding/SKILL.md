@@ -63,12 +63,12 @@ Record the results:
 
 Use the actual outcomes, with one `--set` per checked connector (`technical-library`, `zoom`, `figma`). A successful read is `ok`. Missing tools, a required sign-in, or otherwise confirmed lack of access is `unavailable`. Leave an unverified connector out.
 
-Tell them in one or two sentences: the timezone you set (they can correct it), and only the connectors that are missing with what that affects. Setup continues either way.
+Tell them in one or two sentences: the timezone you set (they can correct it), and only the connectors that are missing with what that affects. Setup continues either way. Anytime later, if something stops working or a colleague needs to troubleshoot their setup, run `python3 "<plugin>/scripts/workspace.py" doctor --root .` for a one-click environment health check (Python, workspace, records, ZoomKit, connectors, and port 8765).
 
 ## 5. Start
 
 - Regenerate the dashboard: `python3 "<plugin>/scripts/build-dashboard.py" --root .`.
 - **They want to design, or arrived with a requirement:** ask for the requirement if they haven't given it, then continue with `design-brain`. Mention once that the dashboard is ready whenever they want it.
-- **They want the dashboard:** follow the `dashboard` skill's Open it instructions for this host and check the greeting shows their name. Then tell them briefly: to design, just state a requirement; saying "morning brief" fills the dashboard from their meetings, chats, and roadmap.
+- **They want the dashboard:** follow the `dashboard` skill's Open it instructions for this host and check the greeting shows their name. Then tell them briefly: to design, state a big requirement, ask for a quick tweak, or paste an existing screenshot or Figma link for a fast gap and edge-case check; saying "morning brief" fills the dashboard from their meetings, chats, and roadmap.
 - Tell them they can ask you to remember a preference at any time; you'll update their files.
 - If they arrived with another request, continue it now.

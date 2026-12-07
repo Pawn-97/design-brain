@@ -24,6 +24,7 @@ COPY = os.path.join(workbench.PLUGIN, "scripts/dashboard-copy.js")
 PAGE = os.path.join(ROOT, "dashboard.html")
 OUTPUT_TYPES = {"meeting-prep": "Meeting prep", "message-draft": "Message drafts"}
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+STAGE_LABELS = ("Discovery", "Wireframes", "UX flow", "Lo-fi prototype", "Lo-fi reviews", "Hi-fi prototype")
 
 
 def read(path):
@@ -96,6 +97,14 @@ def build_requirements(reqs, items, decisions):
         r["closed_items"] = [i["id"] for i in linked_items if not i["open"] and not i["proposed"]]
         r["open_decisions"] = [d["id"] for d in linked_decisions if d["open"]]
         r["decisions"] = [d["id"] for d in linked_decisions]
+        file_labels = {f["label"] for f in r.get("files", []) if f.get("label")}
+        r["stages"] = [label in file_labels for label in STAGE_LABELS]
+        r["pending_feedback"] = sum(
+            1 for fb in r.get("feedback", []) if fb.get("outcome") in (workbench.PROPOSED, "To discuss")
+        )
+        r["overdue_waits"] = sum(
+            1 for i in linked_items if i["open"] and i["kind"] == "wait" and (i.get("waited") or 0) >= WAIT_ALERT
+        )
         ended_age = (today - datetime.strptime(r["last_update"], "%Y-%m-%d").date()).days if r["last_update"] else 999
         r["ended_on"] = r["last_update"] if r["column"] == workbench.CLOSED else None
         r["ended_recent"] = r["column"] != workbench.CLOSED or bool(r["open_items"]) or ended_age <= ENDED_DAYS

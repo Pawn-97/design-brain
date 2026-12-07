@@ -1,6 +1,6 @@
 {
   "name": "design-brain",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A design workspace for Zoom product designers: take a requirement from discovery to a clickable prototype, and keep a daily dashboard of meetings, follow-ups, decisions, and requirement status (Chief of Staff).",
   "author": { "name": "Rickon Kong" },
   "keywords": ["design", "ux", "prototype", "chief-of-staff", "dashboard", "zoom"]

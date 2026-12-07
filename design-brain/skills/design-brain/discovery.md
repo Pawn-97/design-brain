@@ -4,11 +4,15 @@ Goal: write `discovery.md` so a reader can see the problem as the jobs users are
 
 ## 1. Think through the requirement
 
-Read the user's original request and `product-packs/<slug>/index.md` (the product map; the slug is in Products owned in `personal/profile.md`). If the map doesn't exist yet, first tell the designer in one sentence that this is the first design for this product, so you are building its Technical Library map once (a few minutes), then build it per `<plugin>/shared/technical-library.md` → Building a map. If the product isn't in Products owned, add its row (slug from the Technical Library URL) before building. If the product isn't in the Technical Library, continue without a map. Work out which product capabilities the requirement touches and which facts could change your understanding of it.
+Read the user's original request and `product-packs/<slug>/index.md` (the product map; the slug is in Products owned in `personal/profile.md`). If `product-packs/<slug>/ux-patterns.md` also exists, read it for confirmed UI patterns and team UX conventions on this product (visual/interaction conventions only — never a substitute for Technical Library product facts). If the map doesn't exist yet, first tell the designer in one sentence that this is the first design for this product, so you are building its Technical Library map once (a few minutes), then build it per `<plugin>/shared/technical-library.md` → Building a map. If the product isn't in Products owned, add its row (slug from the Technical Library URL) before building. If the product isn't in the Technical Library, continue without a map. Work out which product capabilities the requirement touches and which facts could change your understanding of it.
+
+**Cross-requirement conflict radar:** run `python3 "<plugin>/scripts/workbench.py" siblings --root . --requirement <ID>` to inspect other active requirements in the same product line. If any sibling requirement appears to touch the same surface, navigation entry, or component, peek at its `ux-flow.md` or `decisions.md` and note potential overlaps or conflicts in **Solutions and constraints in the request** (or raise them in step 3) so two designs don't collide on the same screen.
+
+**Current UI baseline (optional):** if the designer shared a screenshot or Figma link of the existing screen (or `status.md` already has a Figma asset), inspect it (`<plugin>/shared/figma.md` for Figma links; record any new Figma link with `workbench.py link`) and note the existing layout skeleton, entry points, visible controls, and interface labels. Screenshots and Figma frames anchor the visual UI structure; they never replace Technical Library citations for product rules or limits. If the requirement modifies an existing surface and no screen was shared, you may invite an optional screenshot or Figma link in step 3 without blocking progress.
 
 Also note the search terms for internal discussions: the requirement name (and its roadmap row name in `status.md`, if different), 2–5 keywords colleagues would use, and every link in the request, `status.md` (Roadmap, Discussion), and `INPUT.md`.
 
-Done when you have 2–4 research questions whose Technical Library answers could change how you frame the requirement, plus the search terms.
+Done when you have 2–4 research questions whose Technical Library answers could change how you frame the requirement, plus the search terms (and a Current UI baseline summary if a screen was provided).
 
 ## 2. Research in parallel: product facts and internal discussions
 
@@ -57,6 +61,7 @@ Write in the language set in `personal/profile.md`. Use these sections as a guid
   When a part is not known yet, write "Unknown" and add the question under Unconfirmed; don't fill it with guesses.
   Write a separate job only when the situation or the intended outcome differs in substance; a different screen or step is not a new job.
 - **Solutions and constraints in the request:** each solution that came with the request and the outcome it is meant to achieve (which job), plus only the constraints that could rule out a design option. Proposed solutions appear only here.
+- **Current UI baseline:** *(optional; omit if greenfield or no screen was provided)* link to the existing Figma frame or reference to the supplied screenshot(s), plus a brief summary of the current entry point, layout skeleton, visible controls, and labels. Keep backend rules and limits out of this section unless verified in Technical Library.
 - **Internal discussion:** what colleagues said in Zoom, from line B. Start with the line `Internal discussion checked through: YYYY-MM-DD` (today). Three groups, each line with a source link and date:
   - *Settled constraints:* who decided what. These are written to `decisions.md` after Pause 1.
   - *Open questions:* what is still debated and how grilling resolved it, or that it stays open.

@@ -22,11 +22,11 @@ Data files hold data only. Each starts with one line pointing here.
 ├── .design-brain/connectors.json    last connector checks, when recorded
 ├── .claude/launch.json              dashboard preview entry (Claude only), kept current by the session-start hook
 ├── dashboard.html                   generated
-├── personal/   profile.md team.md sources.md glossary.md
+├── personal/   profile.md team.md sources.md glossary.md design-taste.md
 ├── memory/     open-items.md decisions.md today.md preferences.md dismissals.md archive/
 ├── records/    roadmap-snapshot.md watching.md meetings.md archive/
 ├── outputs/
-├── product-packs/<slug>/index.md
+├── product-packs/<slug>/index.md    (and optional ux-patterns.md)
 └── workspaces/<product line>/
     ├── <requirement>/           status.md decisions.md review-feedback.md + design files
     └── <quarter>/<requirement>/ status.md decisions.md review-feedback.md + design files
@@ -87,7 +87,7 @@ One or two sentences: where it is stuck, who we wait for, what is next.
 - Column values: `Not started`, `In progress`, `Waiting`, `Delivered`, `Closed`.
 - Delivery month: a month name (`Jan`, `January`), a number, or `YYYY-MM`.
 - **Assets** (optional) holds links to design work kept outside the folder, one per line: `- Kind: [title](https://…)`. Kind is `Figma`, `PRD`, `Jira`, `Doc`, or `Link`; when it is left out, the dashboard infers Figma or Jira from the domain and shows anything else as `Link`. Add and remove lines only with `python3 "<plugin>/scripts/workbench.py" link --root . --requirement <ID> --url <link> [--title "<title>"] [--kind <Kind>] [--remove]` or the dashboard's **Add link**; neither adds an Updates line. The section sits between Current situation and Updates and is left out when empty.
-- **Design files** are not listed in `status.md`. The dashboard finds them in the folder: `discovery.md`, `wireframes.html`, `ux-flow.md`, `prototype-lofi/index.html`, `review-lofi.md`, `prototype-hifi/index.html`, then any other top-level `.html` or `.md` file except the records `status.md`, `decisions.md`, and `review-feedback.md`. The local server shows them read only (`GET /files/<path under workspaces/>`): HTML opens in a new tab, Markdown in the side panel. Cards show `Lo-fi` and `Hi-fi` for the two prototypes and `Figma` and `PRD` for those links.
+- **Design files** are not listed in `status.md`. The dashboard finds them in the folder: `discovery.md`, `wireframes.html`, `ux-flow.md`, `prototype-lofi/index.html`, `review-lofi.md`, `prototype-hifi/index.html`, `prototype-hifi-share.html`, `walkthrough.html`, `handoff-spec.md`, then any other top-level `.html` or `.md` file except the records `status.md`, `decisions.md`, and `review-feedback.md`. The local server shows them read only (`GET /files/<path under workspaces/>`): HTML opens in a new tab, Markdown in the side panel. Cards show `Lo-fi` and `Hi-fi` for the two prototypes and `Figma` and `PRD` for those links.
 - **Current situation** is the state right now: one or two sentences, about 80 words at most, no history. Rewrite it whenever things change.
 - **Updates** holds the history: **one line per event**, appended in the order things happened (the dashboard shows them newest first). Never delete lines. Two events on one day are two lines.
 - Each line: `- date · source · what happened`. The date is when it happened, not when it was recorded. Source is where it was seen: a meeting name, a chat or channel name, `workspace` (progress seen in the design files; the text starts with `Design progress:`, and the morning brief uses the last such line to know what it already scanned), `conversation` (the designer said it), `dashboard note`, `dashboard` (a dashboard button). Add a link at the end when there is one; keep item ids (R-006, W-007) as they are.
@@ -114,7 +114,7 @@ A requirement's decisions go in its folder; `memory/decisions.md` holds only cro
 
 - Requirement: use the fixed ID when there is one. Old titles still work. The enclosing folder identifies the requirement for decisions stored there. For team-wide decisions without a requirement, omit the field or use `—`.
 - Status values: `In design`, `Not in design yet`, `Unconfirmed`, `Overturned`. An overturned entry adds "(overturned by the YYYY-MM-DD decision)" after the value.
-- Entries written by design-brain from Discovery use `design-brain discovery` as the source on their `Update:` line; Source links the meeting, chat, or doc where it was settled.
+- Entries written by design-brain from Discovery use `design-brain discovery` as the source on their `Update:` line; Source links the meeting, chat, or doc where it was settled. Batch updates applied through `workbench.py pending-changes` use `apply-delta` as the source and include the prototype version when provided.
 - A new requirement `decisions.md` starts with: `# Decisions: <requirement title>` and the line `Maintained by Chief of Staff (Design Brain plugin). Format: <plugin>/rules/formats.md.`
 
 ## Review feedback: `review-feedback.md` and the requirement's `decisions.md`
@@ -137,7 +137,7 @@ The outcome entry in the requirement's `decisions.md` repeats the heading and th
 - Update: YYYY-MM-DD · dashboard · Won't change · The current validation matches the confirmed rule.
 ```
 
-- Source type is `Figma comment`, `Meeting`, `Chat`, or `AI review`. Source is the direct HTTP(S) link or `review-lofi.md#round-N` for a saved AI review.
+- Source type is `Figma comment`, `Meeting`, `Chat`, `AI review`, or `Prototype pin`. Source is the direct HTTP(S) link, `review-lofi.md#round-N` for a saved AI review, or `prototype-lofi/index.html#pin-N` / `prototype-hifi/index.html#pin-N` for an inline prototype pin comment.
 - The script generates `FB-` IDs within the requirement and a key for deduplication. A Figma key includes the attached file or branch key and the root comment ID. Leave IDs and keys unchanged.
 - `Changed` requires the version of the prototype that contains the change. `Won't change` requires the reason. `To discuss` accepts an optional discussion note. Previous outcomes remain in the update lines. The dashboard shows these records under **Review feedback**. Ordinary decisions continue to use their date-headed entries.
 - Write through `workbench.py feedback` or select the outcome from the requirement detail. See `<plugin>/shared/review-feedback.md` for input fields and commands.
@@ -275,6 +275,28 @@ Requirements designed by someone else (or no one) that relate to the designer's 
 ## Recurring meetings: `records/meetings.md`
 
 Table: Meeting, What it covers, My role, Related requirements, Note (date, source). Times come from the calendar. One-off meetings are not recorded.
+
+## Design taste & review pitfalls: `personal/design-taste.md`
+
+Optional personal preferences and recurring review pitfalls confirmed by the designer. Loaded before drafting wireframes and prototypes.
+
+- `workbench.py design-taste --root .` aggregates unprocessed review feedback across requirements and proposes themes only when at least 3 distinct feedback signals match the same theme.
+- After the designer approves a rule, `workbench.py design-taste --root . --accept <EVIDENCE_IDs> --rule "<approved rule>"` saves it under `## Recurring review pitfalls` with an evidence receipt (`<!-- feedback: ... -->`) so the same signals are not proposed again.
+
+## Product UX patterns: `product-packs/<slug>/ux-patterns.md`
+
+Optional per-product memory of confirmed real UI patterns and team UX conventions (navigation layout, filter bar behavior, table/drawer structure, confirmation modals, copy conventions). Visual and interaction conventions only — product rules, permissions, and limits stay in Zoom Technical Library (`product-packs/<slug>/index.md`).
+
+```markdown
+# UX patterns: <Product name>
+
+Confirmed UI patterns and team UX conventions. Product behavior and limits come from Zoom Technical Library.
+
+## Navigation & layout
+- **YYYY-MM-DD · Pattern name:** concise description of the pattern and when to use it. Source: req-2611-01 / Figma link.
+```
+
+Only add or update entries after the designer confirms them. Never store customer PII, secrets, or unverified product limits here.
 
 ## Outputs: `outputs/`
 

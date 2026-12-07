@@ -203,6 +203,24 @@
     background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
   .discard-dialog .wb-acts { justify-content: flex-end; margin-top: 16px; }
   .discard-dialog .form-error { margin-top: 8px; font-size: 13px; }
+  .search-dialog { width: min(620px, calc(100% - 28px)); padding: 0; border: 1px solid var(--rule-2);
+    border-radius: 16px; background: var(--sheet); color: var(--ink); box-shadow: 0 24px 64px -16px rgba(20,16,10,.45); overflow: hidden; }
+  .search-dialog::backdrop { background: rgb(0 0 0 / .42); backdrop-filter: blur(2px); }
+  .search-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .search-head input { flex: 1; border: 0; background: transparent; color: var(--ink); font: 15px/1.4 var(--sans); outline: none; }
+  .search-head kbd { font: 11px var(--mono); color: var(--muted); background: color-mix(in srgb, var(--ink) 6%, transparent);
+    border: 1px solid var(--rule-2); border-radius: 6px; padding: 2px 6px; }
+  .search-results { max-height: min(60vh, 420px); overflow-y: auto; padding: 6px; }
+  .srow { display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: baseline; padding: 9px 12px;
+    border-radius: 10px; cursor: pointer; }
+  .srow:hover, .srow.sel { background: var(--accent-soft); }
+  .srow .ty { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .srow .t { font-size: 13.5px; color: var(--ink); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
+  .srow .t small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .st { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .search-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px;
+    border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--muted); background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+  .kbd-hint { font: 11px var(--mono); color: var(--muted); margin-left: 2px; }
 
   /* ---------- today ---------- */
   .today { position: relative; padding: 22px 28px 20px; margin-bottom: 18px; background: var(--ink); color: var(--paper); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
@@ -252,7 +270,27 @@
   .kc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
   .tag { font-size: 12px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); white-space: nowrap; }
   .tag.red { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.amber { background: color-mix(in srgb, #d9822b 16%, transparent); color: color-mix(in srgb, #b85d00 85%, var(--ink)); font-weight: 600; }
   .tag.faint { background: none; border: 1px dashed var(--rule-2); color: var(--muted); }
+  .stage-dots { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; }
+  .stage-dot { width: 14px; height: 4px; border-radius: 99px; background: var(--track); transition: background .15s; }
+  .stage-dot.done { background: var(--moss); }
+  .chip { font: inherit; font-size: 11.5px; line-height: 1.3; display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 9px; border-radius: 99px; cursor: pointer; border: 1px solid var(--rule-2);
+    background: var(--sheet); color: var(--ink-2); white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.pri { background: var(--accent); border-color: var(--accent); color: var(--sheet); font-weight: 500; }
+  .chip.pri:hover { filter: brightness(1.06); color: var(--sheet); }
+  .chip.copied { border-color: var(--moss); color: var(--moss); background: var(--moss-soft); }
+  .chip.pri.copied { background: var(--moss); border-color: var(--moss); color: var(--sheet); }
+  .today .chip { border-color: color-mix(in srgb, var(--paper) 28%, transparent); background: color-mix(in srgb, var(--paper) 10%, transparent); color: var(--paper); }
+  .today .chip:hover { border-color: var(--paper); background: color-mix(in srgb, var(--paper) 20%, transparent); color: var(--paper); }
+  .today .chip.copied { background: var(--moss); border-color: var(--moss); color: #fff; }
+  .today .meeting-acts { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+  .action-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 4px; padding: 10px 12px;
+    background: color-mix(in srgb, var(--ink) 3.5%, transparent); border: 1px solid var(--rule); border-radius: 12px; }
+  .action-bar-label { font-size: 11.5px; color: var(--muted); margin-right: 4px; }
+  .trow .tm .chip { margin-left: auto; }
   .kc-sit { font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 7px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .kc-foot { font-size: 12px; color: var(--faint); margin-top: 7px; display: flex; justify-content: space-between; gap: 6px; }
   .more { width: 100%; font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px dashed var(--rule-2); border-radius: 10px; padding: 7px; cursor: pointer; }
@@ -452,6 +490,12 @@
       <ul class="connectors" id="connectors" role="list"></ul>
       <div class="tools">
         <span class="stamp" title="The dashboard is a snapshot; it updates on Refresh or after a skill runs"><i></i><span id="stamp"></span></span>
+        <button class="refresh" id="open-search" title="Search workspace (⌘K)">
+          <span data-copy="Search">Search</span><span class="kbd-hint">⌘K</span>
+        </button>
+        <button class="refresh" id="weekly-digest" data-copy-prompt="">
+          <span data-copy="Weekly digest">Weekly digest</span>
+        </button>
         <button class="refresh" id="refresh" title="Re-read records, memory, outputs, and workspaces">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
           <span data-copy="Refresh">Refresh</span>
@@ -514,6 +558,17 @@
       <button class="pri" type="submit" data-copy="Discard">Discard</button>
     </div>
   </form>
+</dialog>
+<dialog id="search-dialog" class="search-dialog" aria-label="Search">
+  <div class="search-head">
+    <input id="search-input" type="search" autocomplete="off" placeholder="Search requirements, items, decisions, feedback, outputs…">
+    <kbd>Esc</kbd>
+  </div>
+  <div class="search-results" id="search-results"></div>
+  <div class="search-foot">
+    <span id="search-hint">↑↓ navigate · ↵ open · Esc close</span>
+    <span id="search-count"></span>
+  </div>
 </dialog>
 
 <script>
@@ -640,6 +695,10 @@ function renderHeader() {
   $("knight").setAttribute("aria-label", t("Sir Followup, your chief of staff"));
   $("knight").querySelector("title").textContent = t("Click for another line");
   $("stamp").parentElement.title = t("The dashboard is a snapshot; it updates on Refresh or after a skill runs");
+  $("open-search").title = t("Search workspace (⌘K)");
+  const weeklyPrompt = promptText("weekly-digest");
+  $("weekly-digest").dataset.copyPrompt = weeklyPrompt;
+  $("weekly-digest").title = weeklyPrompt;
   $("refresh").title = t("Re-read records, memory, outputs, and workspaces");
   $("close").title = t("Close (Esc)");
   renderConnectors();
@@ -734,7 +793,7 @@ $("refresh").addEventListener("click", async () => {
   }
 });
 if (sessionStorage.getItem("refreshed")) { sessionStorage.removeItem("refreshed"); toast(t("Updated to the latest data")); }
-document.addEventListener("click", e => { if (!e.target.closest(".tools") && !e.target.closest("[data-act]")) $("toast").classList.remove("show"); });
+document.addEventListener("click", e => { if (!e.target.closest(".tools") && !e.target.closest("[data-act]") && !e.target.closest("[data-copy-prompt]")) $("toast").classList.remove("show"); });
 
 /* Write-back: every change goes through here; redraw with the data the server returns */
 async function post(path, body, { showError = true } = {}) {
@@ -814,20 +873,96 @@ function renderToday() {
     `<span><b>${t(label + ":")}</b> ${esc(value === "—" ? t("None reported") : value)}</span>`).join("");
   const suggestions = brief.preference_suggestions;
   const preferencesOpen = today.querySelector('[data-brief-section="preferences"]')?.open ?? true;
+  const briefPrompt = promptText("morning-brief");
   today.innerHTML = `<div class="today"><div class="k"><div class="today-heading">
     <span>${t("Today")}${title ? ` · ${esc(title)}` : ""}</span>
     ${isToday ? "" : `<details class="brief-age" data-brief-section="freshness" ${open.has("freshness") ? "open" : ""}>
       <summary>${t(date ? "Brief from another day" : "Brief date unavailable")}</summary><p>${update}</p>
     </details>`}</div>
-    <span class="brief-written">${t(brief.generated ? "Generated {time}" : "File modified {time}",
-      { time: displayDateTime(brief.generated || brief.mtime) })}</span></div>
+    <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <button type="button" class="chip" data-copy-prompt="${attr(briefPrompt)}" title="${attr(briefPrompt)}">⌘ ${t("Morning brief")}</button>
+      <span class="brief-written">${t(brief.generated ? "Generated {time}" : "File modified {time}",
+        { time: displayDateTime(brief.generated || brief.mtime) })}</span>
+    </span></div>
     <div class="md">${top ? md(top.replace(/^Top items.*\n/, "")) : md(brief.body)}</div>
     ${meet ? `<details data-brief-section="meetings" ${open.has("meetings") ? "open" : ""}><summary>${t("Today's meetings")}</summary>
-      <div class="md">${md(meet.replace(/^Today's meetings.*\n/, ""))}</div></details>` : ""}
+      <div class="md" data-meetings-box>${md(meet.replace(/^Today's meetings.*\n/, ""))}</div></details>` : ""}
     ${suggestions.length ? `<details data-brief-section="preferences" ${preferencesOpen ? "open" : ""}>
       <summary>${t("Preference suggestions")}</summary><div class="md"><ul>${suggestions.map(line => `<li>${inline(line)}</li>`).join("")}</ul>
       <p>${t("Tell the assistant which suggestion to save as a preference.")}</p></div></details>` : ""}
     ${coverage ? `<div class="brief-coverage">${coverage}</div>` : ""}</div>`;
+  const meetingsBox = today.querySelector("[data-meetings-box] table");
+  if (meetingsBox) {
+    const rows = [...meetingsBox.querySelectorAll("tr")];
+    rows.forEach((tr, idx) => {
+      if (idx === 0) {
+        const th = document.createElement("th");
+        th.textContent = "";
+        tr.appendChild(th);
+        return;
+      }
+      const cells = [...tr.querySelectorAll("td")];
+      const meetingName = (cells[1]?.textContent || cells[0]?.textContent || "").trim();
+      const td = document.createElement("td");
+      if (meetingName) {
+        const prep = promptText("meeting-prep", { meeting: meetingName });
+        const followup = promptText("meeting-followup", { meeting: meetingName });
+        td.innerHTML = `<span class="meeting-acts"><button type="button" class="chip" data-copy-prompt="${attr(prep)}" title="${attr(prep)}">${t("Prep")}</button><button type="button" class="chip" data-copy-prompt="${attr(followup)}" title="${attr(followup)}">${t("Follow-up")}</button></span>`;
+      }
+      tr.appendChild(td);
+    });
+  }
+}
+
+/* ---------- action launcher prompts ---------- */
+function promptText(kind, ctx = {}) {
+  const zh = language === "zh";
+  const ref = ctx.ref ? (ctx.name && ctx.ref !== ctx.name ? `${ctx.ref}（${ctx.name}）` : ctx.ref) : (ctx.name || "");
+  const refEn = ctx.ref ? (ctx.name && ctx.ref !== ctx.name ? `${ctx.ref} (${ctx.name})` : ctx.ref) : (ctx.name || "");
+  const map = {
+    "morning-brief": zh ? "生成今天的早报" : "Run my morning brief",
+    "weekly-digest": zh
+      ? "汇总本周所有需求的 status.md 进展、已拍板决策与已完成事项，帮我起草一份简洁的本周设计周报草稿（不发送，仅输出草稿）"
+      : "Summarize this week's requirement updates, settled decisions, and closed items into a concise weekly design digest draft (do not send)",
+    "process-notes": zh ? "处理看板备注" : "Process the dashboard notes",
+    "meeting-prep": zh ? `帮我准备会议「${ctx.meeting}」的会前简报` : `Prep for meeting "${ctx.meeting}"`,
+    "meeting-followup": zh ? `整理会议「${ctx.meeting}」的会后纪要和待办` : `Run meeting follow-up for "${ctx.meeting}"`,
+    "draft-reply": zh ? `帮我起草 ${ctx.id}（${ctx.title}）的回复草稿` : `Draft a reply for ${ctx.id} (${ctx.title})`,
+    "draft-followup": zh ? `帮我起草 ${ctx.id}（${ctx.title}）的礼貌催办消息` : `Draft a polite follow-up for ${ctx.id} (${ctx.title})`,
+    "start-design": zh ? `用 design-brain 开始需求 ${ref}` : `Start design-brain for ${refEn}`,
+    "continue-design": zh ? `用 design-brain 继续推进需求 ${ref}` : `Continue design-brain for ${refEn}`,
+    "apply-delta": zh ? `执行 Apply Delta，把需求 ${ref} 的未进设计决策和评审反馈同步到原型` : `Apply pending changes (Apply Delta) for ${refEn}`,
+    "sync-figma": zh ? `同步需求 ${ref} 的 Figma 评论` : `Sync Figma comments for ${refEn}`,
+    "review-proto": zh ? `评审需求 ${ref} 的低保真原型` : `Review the low-fidelity prototype for ${refEn}`,
+    "build-hifi": zh ? `把需求 ${ref} 的低保真原型升级为 ZoomKit 高保真原型` : `Build the ZoomKit high-fidelity prototype for ${refEn}`,
+    "walkthrough": zh ? `为需求 ${ref} 生成设计评审讲解页（walkthrough.html）` : `Generate a critique walkthrough (walkthrough.html) for ${refEn}`,
+    "handoff-spec": zh ? `为需求 ${ref} 导出研发交付 Spec（handoff-spec.md）` : `Export an engineering handoff spec (handoff-spec.md) for ${refEn}`,
+    "drift-check": zh ? `对需求 ${ref} 的 Figma 终稿做防漏检（Figma Drift Check）` : `Run a Figma Drift Check on ${refEn} against discovery, decisions, and ux-flow`,
+    "bundle-html": zh ? `把需求 ${ref} 的高保真原型打包为可上传 Figma 的单文件 HTML` : `Bundle the prototype for ${refEn} into a single self-contained HTML file for Figma upload`,
+    "export-zip": zh ? `用 workbench.py export 把需求 ${ref} 打包成干净的离线交接 zip 包` : `Export ${refEn} as a clean offline handover zip using workbench.py export`,
+  };
+  return map[kind] || "";
+}
+async function copyPrompt(btn) {
+  const text = btn.dataset.copyPrompt || "";
+  if (!text) return;
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    const orig = btn.dataset.origText || btn.textContent;
+    btn.dataset.origText = orig;
+    btn.textContent = "✓ " + t("Copied");
+    btn.classList.add("copied");
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1400);
+    toast(t("Copied prompt — paste into Claude or Codex"));
+  } catch (err) {
+    toast(`<code>${esc(text)}</code>`, 5000);
+  }
 }
 
 /* ---------- my items ---------- */
@@ -841,9 +976,12 @@ function todoRow(i) {
   const age = i.kind === "wait" ? i.waited : daysSince(i.first_seen);
   const ta = ageText(age, i.kind === "wait");
   const old = i.kind === "wait" && age != null && age >= DATA.wait_alert;
+  const draftKind = i.kind === "wait" ? "draft-followup" : "draft-reply";
+  const draftLabel = i.kind === "wait" ? t("Draft follow-up") : t("Draft reply");
+  const draftPrompt = promptText(draftKind, { id: i.id, title: plain(i.title) });
   return `<div class="trow" data-open-item="${i.id}">
     <div class="tt"><span class="kc-id">${i.id}</span>${inline(i.title)}</div><span class="ta ${old ? "old" : ""}">${ta}</span>
-    <div class="tm">${req}${srcLink(i.source)}</div></div>`;
+    <div class="tm">${req}${srcLink(i.source)}<button type="button" class="chip" data-copy-prompt="${attr(draftPrompt)}" title="${attr(draftPrompt)}">${draftLabel}</button></div></div>`;
 }
 function renderTodo() {
   const col = (kind, name, empty) => {
@@ -864,21 +1002,40 @@ function renderTodo() {
   const notes = countText(DATA.pending_notes,
     '{count} note waiting for the AI (tell the AI "process the dashboard notes")',
     '{count} notes waiting for the AI (tell the AI "process the dashboard notes")');
-  $("todo-sub").innerHTML = DATA.pending_notes ? `<span class="note-pend">${notes}</span>` : "";
+  const notesPrompt = promptText("process-notes");
+  $("todo-sub").innerHTML = DATA.pending_notes
+    ? `<span class="note-pend">${notes} <button type="button" class="chip" data-copy-prompt="${attr(notesPrompt)}" title="${attr(notesPrompt)}">${t("Process notes")}</button></span>` : "";
 }
 
 /* ---------- requirement board ---------- */
 let backlogOpen = false;
+const STAGE_NAMES = ["Discovery", "Wireframes", "UX flow", "Lo-fi prototype", "Lo-fi reviews", "Hi-fi prototype"];
 const assetTags = r => [
   r.files.some(f => f.label === "Lo-fi prototype") && "Lo-fi", r.files.some(f => f.label === "Hi-fi prototype") && "Hi-fi",
   r.links.some(l => l.kind === "Figma") && "Figma", r.links.some(l => l.kind === "PRD") && "PRD",
 ].filter(Boolean).map(name => `<span class="tag asset-tag">${name}</span>`);
+function stageDotsHtml(r) {
+  const stages = r.stages || [];
+  if (!r.folder || !stages.some(Boolean)) return "";
+  const done = stages.filter(Boolean).length;
+  const detail = STAGE_NAMES.map((name, i) => `${t(name)}${stages[i] ? " ✓" : ""}`).join(" · ");
+  const tip = `${t("Design progress: {done}/{total}", { done, total: STAGE_NAMES.length })} — ${detail}`;
+  return `<div class="stage-dots" title="${attr(tip)}" aria-label="${attr(tip)}">${stages.map(ok => `<span class="stage-dot${ok ? " done" : ""}"></span>`).join("")}</div>`;
+}
 function reqCard(r) {
   const decisions = countText(r.open_decisions.length, "{count} decision not in design", "{count} decisions not in design");
-  const tags = [r.open_items.length ? `<span class="tag">${t("{count} open", { count: r.open_items.length })}</span>` : "",
-    r.open_decisions.length ? `<span class="tag red">${decisions}</span>` : "", ...assetTags(r)].filter(Boolean).join("");
+  const pendingFb = r.pending_feedback || 0;
+  const overdueW = r.overdue_waits || 0;
+  const tags = [
+    r.open_decisions.length ? `<span class="tag red">${decisions}</span>` : "",
+    pendingFb ? `<span class="tag amber">${t("{count} feedback pending", { count: pendingFb })}</span>` : "",
+    overdueW ? `<span class="tag red">${countText(overdueW, "{count} overdue wait", "{count} overdue waits")}</span>` : "",
+    r.open_items.length ? `<span class="tag">${t("{count} open", { count: r.open_items.length })}</span>` : "",
+    ...assetTags(r),
+  ].filter(Boolean).join("");
   return `<article class="kcard req" ${r.folder ? 'draggable="true"' : ""} data-req="${esc(r.id)}">
     <div class="kc-name">${inline(r.name)}</div>
+    ${stageDotsHtml(r)}
     ${tags ? `<div class="kc-tags">${tags}</div>` : ""}
     ${r.situation && r.situation !== "—" ? `<div class="kc-sit">${esc(plain(r.situation))}</div>` : ""}
     ${r.last_update ? `<div class="kc-foot"><span></span><span>${t("Updated {date}", { date: mmdd(r.last_update) })}</span></div>` : ""}
@@ -1061,9 +1218,15 @@ function gone(body) { body.innerHTML = `<div class="empty" style="margin-top:24p
 function renderItem(body) {
   const x = itemById(view.id); if (!x) return gone(body);
   const r = reqById(x.requirement_id);
+  const draftBtn = x.open ? (() => {
+    const kind = x.kind === "wait" ? "draft-followup" : "draft-reply";
+    const label = x.kind === "wait" ? t("Draft follow-up") : t("Draft reply");
+    const prompt = promptText(kind, { id: x.id, title: plain(x.title) });
+    return `<div class="action-bar"><span class="action-bar-label">${t("Quick actions (copy prompt)")}</span><button type="button" class="chip pri" data-copy-prompt="${attr(prompt)}" title="${attr(prompt)}">${label}</button></div>`;
+  })() : "";
   body.innerHTML = `<div class="wb-h"><h1>${t(x.kind === "wait" ? "Waiting on others" : "To do")}</h1>
     <p>${x.proposed ? t("AI finding. It counts only after you confirm it.") : x.open ? "" : t("Closed.")}
-    ${r ? ` ${t("Requirement")} · <a href="#" data-req="${esc(r.id)}">${esc(plain(r.name))}</a>` : ""}</p></div>
+    ${r ? ` ${t("Requirement")} · <a href="#" data-req="${esc(r.id)}">${esc(plain(r.name))}</a>` : ""}</p>${draftBtn}</div>
     <div class="wb-list">${itemCard(x, "item")}</div>`;
 }
 function renderDec(body) {
@@ -1079,9 +1242,13 @@ function feedbackCard(r, row) {
   const pending = row.outcome === "To confirm";
   const detailLabelId = `feedback-detail-${attr(row.id)}`;
   const source = row.source_type === "AI review" && r.files.find(file => file.label === "Lo-fi reviews");
+  const protoMatch = row.source_type === "Prototype pin" && /^(prototype-(?:lofi|hifi)\/index\.html)(#.*)?$/.exec(row.source || "");
+  const protoFile = protoMatch && r.files.find(file => file.path.endsWith("/" + protoMatch[1]));
   const sourceLink = source
     ? `<button type="button" data-asset-doc="${attr(source.path)}">${t("Review round {round}", { round: esc(row.source.split("#round-")[1] || "") })}</button>`
-    : /^https?:\/\//.test(row.source) ? `<a href="${attr(row.source)}" target="_blank" rel="noopener">${t("Open source")}</a>` : "";
+    : protoFile
+      ? `<a href="${attr(fileUrl(protoFile.path) + (protoMatch[2] || ""))}" target="_blank" rel="noopener">${t("Open prototype")}</a>`
+      : /^https?:\/\//.test(row.source) ? `<a href="${attr(row.source)}" target="_blank" rel="noopener">${t("Open source")}</a>` : "";
   return `<article class="wb-item feedback-card" data-feedback-id="${attr(row.id)}">
     <div class="feedback-top"><div class="wb-t">${esc(row.summary)}</div><span class="feedback-status">${t(row.outcome)}</span></div>
     <div class="wb-meta"><span>${esc(t(row.source_type))}</span>${sourceLink ? ` · ${sourceLink}` : ""}
@@ -1111,6 +1278,44 @@ function requirementFeedback(r) {
     <div class="feedback-list">${[...pending, ...processed].map(row => feedbackCard(r, row)).join("")
       || `<div class="empty">${t("No review feedback recorded")}</div>`}</div>`;
 }
+function reqActionBar(r) {
+  if (!r.folder) return "";
+  const ctx = { ref: r.record_id || r.name, name: plain(r.name) };
+  const hasFiles = r.files.length > 0;
+  const hasLofi = r.files.some(f => f.label === "Lo-fi prototype");
+  const hasHifi = r.files.some(f => f.label === "Hi-fi prototype");
+  const hasFigma = r.links.some(l => l.kind === "Figma");
+  const deltaCount = r.open_decisions.length + (r.pending_feedback || 0);
+  const chips = [];
+  if (deltaCount > 0) {
+    chips.push({ label: t("Apply Delta ({count})", { count: deltaCount }), prompt: promptText("apply-delta", ctx), pri: true });
+  }
+  chips.push({
+    label: t(hasFiles ? "Continue design" : "Start design"),
+    prompt: promptText(hasFiles ? "continue-design" : "start-design", ctx),
+    pri: deltaCount === 0,
+  });
+  if (hasFigma) chips.push({ label: t("Sync Figma comments"), prompt: promptText("sync-figma", ctx) });
+  if (hasLofi) chips.push({ label: t("Review prototype"), prompt: promptText("review-proto", ctx) });
+  if (hasLofi && !hasHifi) chips.push({ label: t("Build Hi-fi"), prompt: promptText("build-hifi", ctx) });
+  const hasFlow = r.files.some(f => f.label === "UX flow");
+  if (hasLofi || hasHifi || hasFlow) {
+    chips.push({ label: t("Critique walkthrough"), prompt: promptText("walkthrough", ctx) });
+    chips.push({ label: t("Export handoff spec"), prompt: promptText("handoff-spec", ctx) });
+  }
+  if (hasFigma && (hasLofi || hasHifi || hasFlow)) {
+    chips.push({ label: t("Figma drift check"), prompt: promptText("drift-check", ctx) });
+  }
+  if (hasHifi) {
+    chips.push({ label: t("Bundle for Figma"), prompt: promptText("bundle-html", ctx) });
+  }
+  if (hasFiles) {
+    chips.push({ label: t("Export handover zip"), prompt: promptText("export-zip", ctx) });
+  }
+  return `<div class="action-bar"><span class="action-bar-label">${t("Quick actions (copy prompt)")}</span>${chips.map(c =>
+    `<button type="button" class="chip${c.pri ? " pri" : ""}" data-copy-prompt="${attr(c.prompt)}" title="${attr(c.prompt)}">${esc(c.label)}</button>`
+  ).join("")}</div>`;
+}
 function renderReq(body) {
   const r = reqById(view.id); if (!r) return gone(body);
   const open = r.open_items.map(itemById).filter(Boolean), closed = r.closed_items.map(itemById).filter(Boolean);
@@ -1118,6 +1323,7 @@ function renderReq(body) {
   const decs = r.decisions.map(decById).filter(Boolean).sort((a, b) => (b.open - a.open) || b.date.localeCompare(a.date));
   const updates = r.timeline.filter(entry => !entry.admin).length;
   body.innerHTML = `<div class="wb-h"><h1>${inline(r.name)}</h1>
+    ${reqActionBar(r)}
     <div class="dt-meta">
       <span class="k">${t("Column")}</span><span>${r.folder ? `<select data-move="${esc(r.id)}">${DATA.columns.map(c => columnOption(c, r.column)).join("")}</select>` : esc(t(r.column))}</span>
       <span class="k">${t("Delivery")}</span><span>${r.month ? inline(r.month) : "—"}</span>
@@ -1448,6 +1654,7 @@ document.addEventListener("change", async e => {
 });
 document.addEventListener("click", e => {
   if (e.target.closest("select, textarea, input, label, summary")) return;
+  const cp = e.target.closest("[data-copy-prompt]"); if (cp) { e.stopPropagation(); copyPrompt(cp); return; }
   if (e.target.closest("[data-back-outputs]")) { e.preventDefault(); view = { type: "outputs" }; renderView(); return; }
   const b = e.target.closest("[data-act]"); if (b) { act(b); return; }
   const of = e.target.closest("[data-open-folder]"); if (of) { openFolder(of); return; }
@@ -1470,8 +1677,110 @@ document.addEventListener("click", e => {
   const d = e.target.closest("[data-file]"); if (d && d.dataset.file) { openView({ type: "doc", id: d.dataset.file }); }
 });
 $("close").onclick = closeView; $("mask").onclick = closeView;
+
+/* ---------- Cmd+K global search ---------- */
+const searchDialog = $("search-dialog"), searchInput = $("search-input"), searchResults = $("search-results");
+let searchMatches = [], searchIdx = 0;
+function buildSearchIndex() {
+  const rows = [];
+  for (const r of DATA.requirements) {
+    rows.push({
+      kind: "req", id: r.id, label: t("Requirement"), title: plain(r.name),
+      sub: [r.record_id, r.folder || t("No folder, archived"), plain(r.situation)].filter(Boolean).join(" · "),
+      status: t(r.column),
+      hay: `${r.record_id || ""} ${r.name} ${r.folder || ""} ${r.situation || ""} ${r.owner || ""} ${(r.files || []).map(f => f.label || f.path).join(" ")}`.toLowerCase(),
+    });
+    for (const fb of r.feedback || []) {
+      rows.push({
+        kind: "req", id: r.id, label: t("Feedback"), title: `${fb.id} · ${fb.summary}`,
+        sub: [plain(r.name), t(fb.source_type), fb.detail].filter(Boolean).join(" · "),
+        status: t(fb.outcome),
+        hay: `${fb.id} ${fb.summary} ${fb.source_type} ${fb.outcome} ${fb.detail || ""} ${r.name} ${r.record_id || ""}`.toLowerCase(),
+      });
+    }
+  }
+  for (const i of DATA.items) {
+    rows.push({
+      kind: "item", id: i.id, label: t(i.kind === "wait" ? "Wait" : "Item"), title: `${i.id} · ${plain(i.title)}`,
+      sub: [plain(reqName(i)) || t("Loose item"), plain(i.note)].filter(Boolean).join(" · "),
+      status: t(i.status),
+      hay: `${i.id} ${i.title} ${i.note || ""} ${reqName(i) || ""} ${i.status}`.toLowerCase(),
+    });
+  }
+  for (const d of DATA.decisions) {
+    rows.push({
+      kind: "dec", id: d.id, label: t("Decision"), title: plain(d.title),
+      sub: [plain(reqName(d)) || t("Cross-requirement convention"), d.points.join(" · ")].filter(Boolean).join(" · "),
+      status: recordStatus(d.status),
+      hay: `${d.title} ${d.points.join(" ")} ${d.impact || ""} ${reqName(d) || ""} ${d.status}`.toLowerCase(),
+    });
+  }
+  for (const o of DATA.outputs) {
+    rows.push({
+      kind: "doc", id: o.file, label: t("Output"), title: plain(o.title),
+      sub: `${t(o.type_name)} · ${mmdd(o.date)}`,
+      status: mmdd(o.date),
+      hay: `${o.title} ${o.type_name} ${o.date} ${o.file} ${(o.content || "").slice(0, 800)}`.toLowerCase(),
+    });
+  }
+  return rows;
+}
+function renderSearch() {
+  const q = searchInput.value.trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const all = buildSearchIndex();
+  searchMatches = (terms.length ? all.filter(r => terms.every(term => r.hay.includes(term))) : all).slice(0, 40);
+  searchIdx = Math.min(searchIdx, Math.max(0, searchMatches.length - 1));
+  $("search-count").textContent = countText(searchMatches.length, "{count} entry", "{count} entries");
+  searchResults.innerHTML = searchMatches.length
+    ? searchMatches.map((m, idx) => `<div class="srow${idx === searchIdx ? " sel" : ""}" data-sidx="${idx}">
+        <span class="ty">${esc(m.label)}</span>
+        <span class="t">${esc(m.title)}<small>${esc(m.sub)}</small></span>
+        <span class="st">${esc(m.status)}</span></div>`).join("")
+    : `<div class="empty">${t("No matching records")}</div>`;
+}
+function openSearch() {
+  searchInput.placeholder = t("Search requirements, items, decisions, feedback, outputs…");
+  $("search-hint").textContent = t("↑↓ navigate · ↵ open · Esc close");
+  searchInput.value = "";
+  searchIdx = 0;
+  renderSearch();
+  if (!searchDialog.open) searchDialog.showModal();
+  searchInput.focus();
+}
+function selectSearchResult(idx) {
+  const item = searchMatches[idx];
+  if (!item) return;
+  searchDialog.close();
+  openView({ type: item.kind, id: item.id });
+}
+$("open-search").addEventListener("click", openSearch);
+searchInput.addEventListener("input", () => { searchIdx = 0; renderSearch(); });
+searchResults.addEventListener("click", e => {
+  const row = e.target.closest("[data-sidx]");
+  if (row) selectSearchResult(+row.dataset.sidx);
+});
+searchDialog.addEventListener("click", e => { if (e.target === searchDialog) searchDialog.close(); });
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" && searchMatches.length) {
+    e.preventDefault(); searchIdx = (searchIdx + 1) % searchMatches.length; renderSearch();
+    searchResults.querySelector(".srow.sel")?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "ArrowUp" && searchMatches.length) {
+    e.preventDefault(); searchIdx = (searchIdx - 1 + searchMatches.length) % searchMatches.length; renderSearch();
+    searchResults.querySelector(".srow.sel")?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter" && searchMatches.length) {
+    e.preventDefault(); selectSearchResult(searchIdx);
+  }
+});
+
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !discardDialog.open && !e.target.closest("textarea, input")) closeView();
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if (searchDialog.open) searchDialog.close();
+    else openSearch();
+    return;
+  }
+  if (e.key === "Escape" && !discardDialog.open && !searchDialog.open && !e.target.closest("textarea, input")) closeView();
 });
 
 renderAll();

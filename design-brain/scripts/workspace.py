@@ -13,14 +13,18 @@ Commands (all take --root <folder>, default: current directory):
   check    print the start-of-session notes in plain text: whether this is a workspace, where the plugin is,
            and anything to do first (missing profile, format migration, pending dashboard notes).
            The Claude session-start hook prints the same text; skills run it when they saw no such note.
+  doctor   check Python, workspace health, field formatting, ZoomKit plugin, MCP connectors, and port 8765
+           with readable fix steps (pass --json for machine-readable output)
   skip     remember that the designer does not want this folder set up (.design-brain-skip)
 
 Connector check results can only be recorded in an initialized workspace.
 """
 import argparse
+import glob
 import json
 import os
 import shutil
+import socket
 import sys
 from datetime import datetime
 from time import monotonic
@@ -238,12 +242,163 @@ def connectors_command(argv):
     return {"root": root, "connectors": data}
 
 
+def _find_zoomkit():
+    home = os.path.expanduser("~")
+    patterns = (
+        os.path.join(home, ".claude/plugins/cache/*/zoomkit/*/skills/prototype/SKILL.md"),
+        os.path.join(home, ".claude/plugins/marketplaces/*/plugins/zoomkit/skills/prototype/SKILL.md"),
+        os.path.join(home, ".codex/plugins/cache/*/zoomkit/*/skills/prototype/SKILL.md"),
+    )
+    for pattern in patterns:
+        try:
+            matches = sorted(glob.glob(pattern))
+        except OSError:
+            matches = []
+        if matches:
+            return matches[-1]
+    return ""
+
+
+def _port_in_use(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+            return True
+    except OSError:
+        return False
+
+
+def doctor(root):
+    """Run read-only environment and workspace health checks with actionable fix steps."""
+    checks = []
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    py_ok = sys.version_info >= (3, 9)
+    checks.append({
+        "name": "python",
+        "status": "ok" if py_ok else "warn",
+        "detail": f"Python {py_ver}",
+        "fix": "" if py_ok else "Upgrade to Python 3.9+ for full compatibility.",
+    })
+
+    st = state(root)
+    if st["state"] != "workspace":
+        checks.append({
+            "name": "workspace",
+            "status": "warn",
+            "detail": f"Folder is {st['state']}: {root}",
+            "fix": f'Run `python3 "{PLUGIN}/scripts/workspace.py" init --root "{root}"` or run the onboarding skill.',
+        })
+    elif not st.get("has_profile"):
+        checks.append({
+            "name": "workspace",
+            "status": "fail",
+            "detail": "Workspace initialized, but personal/profile.md is missing.",
+            "fix": "Run the onboarding skill to restore personal/profile.md.",
+        })
+    else:
+        name = identity.profile_name(root)
+        fmt_ok = st.get("format", 0) >= FORMAT
+        checks.append({
+            "name": "workspace",
+            "status": "ok" if (name and fmt_ok) else "warn",
+            "detail": f"Workspace ready (format {st.get('format', 0)}, owner: {name or 'unset'})",
+            "fix": "" if (name and fmt_ok) else "Fill Name in personal/profile.md or complete format migration.",
+        })
+
+    if st["state"] == "workspace" and st.get("has_profile"):
+        os.environ["DESIGN_BRAIN_WORKSPACE"] = root
+        import importlib
+        import workbench as wb
+        wb = importlib.reload(wb)
+        reqs = wb.parse_requirements()
+        issues = wb.field_issues(reqs)
+        checks.append({
+            "name": "records",
+            "status": "ok" if not issues else "warn",
+            "detail": f"{len(reqs)} requirement(s), {len(issues)} file(s) with unrecognized field labels",
+            "fix": "" if not issues else "Fix field labels listed by `build-dashboard.py` to match rules/formats.md.",
+        })
+        conn = wb.connector_checks(root)
+        mcp_ok = os.path.isfile(os.path.join(PLUGIN, ".mcp.json"))
+        unavail = [k for k, v in conn.items() if v.get("status") != "ok"]
+        unchecked = [k for k in wb.CONNECTORS if k not in conn]
+        if mcp_ok and not unavail and not unchecked:
+            conn_status, conn_fix = "ok", ""
+            conn_detail = "All connectors checked OK (technical-library, zoom, figma)"
+        else:
+            conn_status = "warn"
+            parts = []
+            if unavail:
+                parts.append(f"unavailable: {', '.join(unavail)}")
+            if unchecked:
+                parts.append(f"unchecked: {', '.join(unchecked)}")
+            if not mcp_ok:
+                parts.append("plugin .mcp.json missing")
+            conn_detail = "; ".join(parts) or "Connectors not fully verified"
+            conn_fix = "Sign in to Zoom / Figma MCP connectors when prompted and record checks via `workspace.py connectors`."
+        checks.append({"name": "connectors", "status": conn_status, "detail": conn_detail, "fix": conn_fix})
+    else:
+        mcp_ok = os.path.isfile(os.path.join(PLUGIN, ".mcp.json"))
+        checks.append({
+            "name": "connectors",
+            "status": "ok" if mcp_ok else "fail",
+            "detail": "Plugin .mcp.json present" if mcp_ok else "Plugin .mcp.json missing",
+            "fix": "" if mcp_ok else "Reinstall the design-brain plugin.",
+        })
+
+    zk = _find_zoomkit()
+    zk_fix = (
+        "Optional (needed for Hi-fi prototypes and Content review). "
+        "Claude: `/plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/marketplace.json` then "
+        "`/plugin install zoomkit@zoomkit-plugins`. Codex: install `zoomkit` from ZoomKit marketplace."
+    )
+    checks.append({
+        "name": "zoomkit",
+        "status": "ok" if zk else "warn",
+        "detail": f"ZoomKit installed ({zk})" if zk else "ZoomKit plugin not detected in local cache",
+        "fix": "" if zk else zk_fix,
+    })
+
+    busy = _port_in_use(PORT)
+    checks.append({
+        "name": "dashboard_port",
+        "status": "ok",
+        "detail": (
+            f"Port {PORT} is currently listening (dashboard already running, or another local service)"
+            if busy else f"Port {PORT} is available for dashboard-server.py"
+        ),
+        "fix": (
+            f"If http://localhost:{PORT} is not your dashboard, pass `--port <other>` to dashboard-server.py."
+            if busy else ""
+        ),
+    })
+
+    ok = all(c["status"] != "fail" for c in checks)
+    return {"root": root, "plugin": PLUGIN, "host": "codex" if IS_CODEX else "claude", "ok": ok, "checks": checks}
+
+
+def format_doctor(report):
+    lines = [f"Design Brain doctor ({report['host']}) — {report['root']}"]
+    for c in report["checks"]:
+        badge = {"ok": "OK  ", "warn": "WARN", "fail": "FAIL"}.get(c["status"], c["status"].upper())
+        lines.append(f"[{badge}] {c['name']}: {c['detail']}")
+        if c["fix"]:
+            lines.append(f"       Fix: {c['fix']}")
+    return "\n".join(lines)
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "connectors":
         print(json.dumps(connectors_command(sys.argv[2:]), ensure_ascii=False, indent=2))
         return
     root = _root()
+    if cmd == "doctor":
+        report = doctor(root)
+        if "--json" in sys.argv[2:]:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(format_doctor(report))
+        sys.exit(0 if report["ok"] else 1)
     if cmd == "status":
         out = {"root": root, **state(root)}
     elif cmd == "init":

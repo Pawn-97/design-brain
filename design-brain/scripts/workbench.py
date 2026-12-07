@@ -24,6 +24,18 @@ Command line (for skills; prints the folder, exits 1 with the reason on failure)
   python3 <plugin>/scripts/workbench.py link --root <workspace> --requirement <ID or title> --url <link>
       [--title "<title>"] [--kind Figma|PRD|Jira|Doc|Link] [--remove]
   Adds the link under ## Assets in status.md (or removes it). The kind is taken from the domain when left out.
+  python3 <plugin>/scripts/workbench.py pending-changes --root <workspace> --requirement <ID or title>
+      [--apply-decisions <id> ...] [--apply-feedback <FB-id> ...] [--version "<prototype version>"]
+  Lists open decisions (Not in design yet / Unconfirmed) and unresolved feedback (To confirm / To discuss) for one
+  requirement, or batch-marks confirmed decisions as In design and feedback as Changed with the prototype version.
+  python3 <plugin>/scripts/workbench.py siblings --root <workspace> (--requirement <ID or title> | --product "<product line>")
+  Lists other active (non-Closed) requirements under the same product line for cross-requirement conflict checks.
+  python3 <plugin>/scripts/workbench.py design-taste --root <workspace> [--accept <EVIDENCE_ID> ... --rule "<approved rule>"]
+  Lists recurring review feedback themes that reached 3+ distinct signals, or saves a designer-approved rule to
+  personal/design-taste.md with its evidence receipt.
+  python3 <plugin>/scripts/workbench.py export --root <workspace> --requirement <ID or title> [--output <file.zip>]
+  Exports one requirement folder as a clean offline handover zip (with HANDOVER-README.md; excludes hidden files,
+  build junk, and all personal/memory/records workspace folders).
 - archive files in memory/archive/ (restore an entry or backfill its Requirement field)
 
 archive.py moves entries closed for more than 3 days into monthly archive files; this module reads them back.
@@ -38,6 +50,7 @@ import re
 import sys
 import tempfile
 import threading
+import zipfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from urllib.parse import unquote, urlsplit
@@ -58,6 +71,17 @@ DISMISSALS = os.path.join(ROOT, "memory/dismissals.md")
 PREFERENCES = os.path.join(ROOT, "memory/preferences.md")
 SNAPSHOT = os.path.join(ROOT, "records/roadmap-snapshot.md")
 PROFILE = os.path.join(ROOT, "personal/profile.md")
+DESIGN_TASTE = os.path.join(ROOT, "personal/design-taste.md")
+TASTE_THRESHOLD = 3
+TASTE_EVIDENCE_ID = r"[A-Za-z0-9_-]+/FB-\d+"
+TASTE_RECEIPTS = re.compile(rf"^- \*\*\d{{4}}-\d{{2}}-\d{{2}}\*\*: .+ <!-- feedback: ({TASTE_EVIDENCE_ID}(?: {TASTE_EVIDENCE_ID})*) -->$", re.M)
+TASTE_THEMES = (
+    ("Empty & edge states", r"\b(?:empty|blank|loading|error|fail(?:ed|ure)?|permission|unauthoriz|fallback|no data|edge state|zero state)\b|空态|空状态|加载|报错|错误|权限|无数据|边界"),
+    ("Confirmation & destructive safety", r"\b(?:confirm(?:ation)?|delete|remove|undo|destruct|warning|irreversible)\b|确认|二次确认|删除|撤销|警示"),
+    ("Filtering & search", r"\b(?:filter|search|sort|date range|time range|preset|queue)\b|筛选|搜索|排序|时间范围|队列"),
+    ("Copy & terminology", r"\b(?:copy|label|wording|sentence case|terminology|naming|phrasing|title|button text)\b|文案|术语|命名|措辞|标签"),
+    ("Hierarchy & layout", r"\b(?:clutter|dense|hierarchy|layout|spacing|fold|collapse|visible|prominent|scroll|overflow|sticky|freeze)\b|层级|布局|间距|折叠|显眼|滚动|溢出|信息密度"),
+)
 CONNECTOR_FILE = ".design-brain/connectors.json"
 CONNECTORS = ("technical-library", "zoom", "figma")
 CONNECTOR_STATUSES = ("ok", "unavailable")
@@ -117,10 +141,11 @@ ADMIN_PREFIX = ("Column:", "Created", "Delivery month:", "Owner:")   # bookkeepi
 # Design files in a requirement folder, in the order design-brain writes them
 DESIGN_FILES = [("discovery.md", "Discovery"), ("wireframes.html", "Wireframes"), ("ux-flow.md", "UX flow"),
                 ("prototype-lofi/index.html", "Lo-fi prototype"), ("review-lofi.md", "Lo-fi reviews"),
-                ("prototype-hifi/index.html", "Hi-fi prototype")]
+                ("prototype-hifi/index.html", "Hi-fi prototype"), ("prototype-hifi-share.html", "Shareable HTML"),
+                ("walkthrough.html", "Walkthrough"), ("handoff-spec.md", "Handoff spec")]
 RECORD_FILES = {"status.md", "decisions.md"}
 FEEDBACK_FILE = "review-feedback.md"
-FEEDBACK_SOURCES = ("Figma comment", "Meeting", "Chat", "AI review")
+FEEDBACK_SOURCES = ("Figma comment", "Meeting", "Chat", "AI review", "Prototype pin")
 FEEDBACK_OUTCOMES = ("Changed", "Won't change", "To discuss")
 LINK_KINDS = ("Figma", "PRD", "Jira", "Doc", "Link")
 ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)\s*$")
@@ -851,6 +876,10 @@ def _feedback_input(row, file_keys):
         source = row.get("source", "")
         if not isinstance(source, str) or not re.fullmatch(r"review-lofi\.md#round-[1-9]\d*", source):
             raise ValueError("Use review-lofi.md#round-N for AI review feedback.")
+    elif source_type == "Prototype pin":
+        source = row.get("source", "")
+        if not isinstance(source, str) or not re.fullmatch(r"prototype-(?:lofi|hifi)/index\.html#[A-Za-z0-9_.:-]{1,120}", source):
+            raise ValueError("Use prototype-lofi/index.html#pin-N or prototype-hifi/index.html#pin-N for prototype pin feedback.")
     else:
         source = _clean_url(row.get("source"))
     if source_type == "Figma comment":
@@ -899,8 +928,8 @@ def import_feedback(requirement, rows):
         return {"added": added, "duplicates": len(incoming) - len(added)}
 
 
-def resolve_feedback(requirement, id_, outcome, detail="", *, via="dashboard"):
-    """Confirm a finding and record the selected outcome in the requirement's decisions.md."""
+def _resolve_feedback_locked(req, id_, outcome, detail="", *, via="dashboard"):
+    """Record a feedback outcome while holding workspace_lock(). Returns True if changed."""
     detail = _clean(detail, 500)
     if outcome not in FEEDBACK_OUTCOMES:
         raise ValueError("Choose a feedback outcome.")
@@ -908,29 +937,327 @@ def resolve_feedback(requirement, id_, outcome, detail="", *, via="dashboard"):
         raise ValueError("Enter the prototype version that includes the change.")
     if outcome == "Won't change" and not detail:
         raise ValueError("Enter why you won't make this change.")
+    path = _feedback_path(req, "decisions.md")
+    row = next((row for row in parse_feedback(req) if row["id"] == id_), None)
+    if row is None:
+        raise ValueError(f"Can't find feedback {id_}. Refresh and try again.")
+    if (row["outcome"], row["detail"]) == (outcome, detail):
+        return False
+    today, _ = _now()
+    update = f"\n- Update: {today} · {via} · {outcome}" + (f" · {detail}" if detail else "")
+
+    def edit(block):
+        block, _ = _set_field(block, "Outcome", outcome)
+        block, _ = _set_field(block, "Detail", detail)
+        return block + update
+
+    md = _read(path)
+    if row["outcome"] == PROPOSED:
+        md = md.rstrip() or f"# Decisions: {req['name']}\n\nMaintained by Chief of Staff (Design Brain plugin). Format: <plugin>/rules/formats.md."
+        block = _feedback_block(id_, row["summary"], row["key"], row["source_type"], row["source"], row["first_seen"])
+        _write(path, md + "\n\n" + edit(block) + "\n")
+    else:
+        _write(path, _updated_block(md, FEEDBACK_HEAD, lambda match: match[1] == id_, edit))
+    return True
+
+
+def resolve_feedback(requirement, id_, outcome, detail="", *, via="dashboard"):
+    """Confirm a finding and record the selected outcome in the requirement's decisions.md."""
     with workspace_lock():
         req = _folder_requirement(requirement)
-        path = _feedback_path(req, "decisions.md")
-        row = next((row for row in parse_feedback(req) if row["id"] == id_), None)
-        if row is None:
-            raise ValueError("Can't find this feedback. Refresh and try again.")
-        if (row["outcome"], row["detail"]) == (outcome, detail):
-            return
+        _resolve_feedback_locked(req, id_, outcome, detail, via=via)
+
+
+def _requirement_decisions(req, requirements):
+    """All decisions belonging to one requirement (local decisions.md plus linked memory/decisions.md)."""
+    out = []
+    for decision in parse_decisions(requirements):
+        if decision["src"] == req["folder"]:
+            out.append(decision)
+            continue
+        matched = resolve_requirement(decision["requirement"], requirements, legacy_decision=True)
+        if matched and matched["id"] == req["id"]:
+            out.append(decision)
+    return out
+
+
+def pending_changes(requirement):
+    """List open decisions (Not in design yet / Unconfirmed) and unresolved feedback for one requirement."""
+    with workspace_lock():
+        requirements = parse_requirements()
+        req = _folder_requirement(requirement)
+        decisions = [
+            {
+                "id": d["id"], "date": d["date"], "title": d["title"], "status": d["status"],
+                "points": d["points"], "impact": d["impact"], "source": d["source"], "file": d["file"],
+            }
+            for d in _requirement_decisions(req, requirements) if d["open"]
+        ]
+        feedback = [
+            row for row in parse_feedback(req)
+            if row["outcome"] in (PROPOSED, "To discuss")
+        ]
+        return {
+            "requirement": req["id"],
+            "name": req["name"],
+            "folder": f"workspaces/{req['folder']}",
+            "files": [f["path"] for f in req["files"]],
+            "links": req["links"],
+            "decisions": decisions,
+            "feedback": feedback,
+        }
+
+
+def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, version="", via="apply-delta"):
+    """Batch-mark designer-confirmed decisions as In design and feedback items as Changed."""
+    decision_ids = list(decision_ids or [])
+    feedback_ids = list(feedback_ids or [])
+    version = _clean(version, 500)
+    if not decision_ids and not feedback_ids:
+        raise ValueError("Pass at least one decision ID (--apply-decisions) or feedback ID (--apply-feedback).")
+    if feedback_ids and not version:
+        raise ValueError("Enter the prototype version with --version when marking feedback as Changed.")
+    today, _ = _now()
+    decisions_updated = []
+    feedback_updated = []
+    with workspace_lock():
+        requirements = parse_requirements()
+        req = _folder_requirement(requirement)
+        req_decisions = _requirement_decisions(req, requirements)
+
+        resolved_decisions = []
+        for raw_id in decision_ids:
+            matches = [d for d in req_decisions if d["id"] == raw_id or f"{d['date']} · {d['title']}" == raw_id]
+            if len(matches) != 1:
+                raise ValueError(f"Can't find a unique decision {raw_id!r} on requirement {req['id']}.")
+            resolved_decisions.append(matches[0])
+
+        # Validate feedback IDs before mutating any file.
+        existing_fb = {row["id"] for row in parse_feedback(req)}
+        for fb_id in feedback_ids:
+            if fb_id not in existing_fb:
+                raise ValueError(f"Can't find feedback {fb_id!r} on requirement {req['id']}.")
+
+        for decision in resolved_decisions:
+            if decision["status"] == IN_DESIGN:
+                continue
+            src, _, title = decision["id"].partition("::")
+            path = DECISIONS if src == "memory" else _ws_file(src, "decisions.md")
+            head = DECISION_HEAD
+            match = (lambda m, t=title: f"{m.group(1)} · {m.group(2).strip()}" == t)
+            if path == DECISIONS:
+                _active(DECISIONS, "decisions", head, match)
+
+            def edit_decision(block, ver=version):
+                block, old = _set_field(block, "Status", IN_DESIGN)
+                suffix = f" · {ver}" if ver else ""
+                was = f" (was: {old})" if old else ""
+                block += f"\n- Update: {today} · {via} · status set to \"{IN_DESIGN}\"{was}{suffix}"
+                return block
+
+            _replace_block(path, head, match, edit_decision)
+            decisions_updated.append(decision["id"])
+
+        for fb_id in feedback_ids:
+            if _resolve_feedback_locked(req, fb_id, "Changed", version, via=via):
+                feedback_updated.append(fb_id)
+
+    return {
+        "requirement": req["id"],
+        "decisions_updated": decisions_updated,
+        "feedback_updated": feedback_updated,
+        "version": version,
+    }
+
+
+def _product_of(folder):
+    if not folder:
+        return ""
+    return folder.replace("\\", "/").split("/", 1)[0]
+
+
+def sibling_requirements(requirement=None, product=None):
+    """List other active (non-Closed) requirements under the same product line."""
+    with workspace_lock():
+        requirements = parse_requirements()
+        decisions = parse_decisions(requirements)
+        exclude_id = None
+        if requirement:
+            req = _folder_requirement(requirement)
+            exclude_id = req["id"]
+            product = product or _product_of(req["folder"])
+        product = _clean(product or "", 60)
+        if not product:
+            raise ValueError("Pass --requirement or --product to list sibling requirements.")
+        siblings = []
+        for r in requirements:
+            if not r["folder"] or r["column"] == CLOSED or r["id"] == exclude_id:
+                continue
+            if _product_of(r["folder"]).casefold() != product.casefold():
+                continue
+            open_dec_count = sum(
+                1 for d in decisions
+                if d["open"] and (
+                    d["src"] == r["folder"]
+                    or (d["src"] == "memory" and (resolve_requirement(d["requirement"], requirements, legacy_decision=True) or {}).get("id") == r["id"])
+                )
+            )
+            siblings.append({
+                "id": r["id"],
+                "name": r["name"],
+                "column": r["column"],
+                "month": r["month"],
+                "folder": f"workspaces/{r['folder']}",
+                "situation": r["situation"],
+                "files": [f["label"] or f["path"].rsplit("/", 1)[-1] for f in r["files"]],
+                "links": [{"kind": l["kind"], "title": l["title"], "url": l["url"]} for l in r["links"]],
+                "open_decisions": open_dec_count,
+            })
+        return {"product": product, "requirement": exclude_id, "siblings": siblings}
+
+
+def _taste_evidence_id(req, fb_id):
+    token = req["record_id"] or hashlib.sha1((req["folder"] or req["id"]).encode("utf-8")).hexdigest()[:8]
+    return f"{token}/{fb_id}"
+
+
+def _taste_theme(summary, source_type):
+    for theme, pattern in TASTE_THEMES:
+        if re.search(pattern, summary or "", re.I):
+            return theme
+    return f"Recurring {source_type} feedback" if source_type else "Recurring feedback"
+
+
+def _taste_groups(requirements, taste_md):
+    consumed = {eid for marker in TASTE_RECEIPTS.findall(taste_md) for eid in marker.split()}
+    buckets = {}
+    for req in requirements:
+        if not req["folder"]:
+            continue
+        for fb in parse_feedback(req):
+            eid = _taste_evidence_id(req, fb["id"])
+            if eid in consumed:
+                continue
+            theme = _taste_theme(fb["summary"], fb["source_type"])
+            buckets.setdefault(theme, []).append({
+                "id": eid,
+                "requirement": req["name"],
+                "requirement_id": req["record_id"] or req["id"],
+                "feedback_id": fb["id"],
+                "source_type": fb["source_type"],
+                "outcome": fb["outcome"],
+                "summary": fb["summary"],
+            })
+    return [
+        {"theme": theme, "count": len(rows), "records": rows}
+        for theme, rows in buckets.items()
+        if len(rows) >= TASTE_THRESHOLD
+    ]
+
+
+def taste_suggestions():
+    """Return review feedback themes with at least 3 distinct unprocessed signals."""
+    with workspace_lock():
+        requirements = parse_requirements()
+        taste_md = _read(DESIGN_TASTE)
+        return _taste_groups(requirements, taste_md)
+
+
+def accept_taste_rule(ids, rule):
+    """Save a designer-approved pitfall/taste rule to personal/design-taste.md with its evidence receipt."""
+    selected = set(ids or [])
+    rule = _clean(rule, 500)
+    if not rule or "<!-- feedback:" in rule:
+        raise ValueError("Give the exact design taste rule approved by the designer.")
+    if len(selected) < TASTE_THRESHOLD:
+        raise ValueError(f"Choose at least {TASTE_THRESHOLD} distinct feedback signals before saving a rule.")
+    with workspace_lock():
+        taste_md = _read(DESIGN_TASTE)
+        if any(set(marker.split()) == selected for marker in TASTE_RECEIPTS.findall(taste_md)):
+            return {"saved": False, "duplicate": True, "ids": sorted(selected)}
+        groups = _taste_groups(parse_requirements(), taste_md)
+        if not any(selected <= {row["id"] for row in g["records"]} for g in groups):
+            raise ValueError(f"Choose at least {TASTE_THRESHOLD} unprocessed feedback signals from the same recurring theme.")
         today, _ = _now()
-        update = f"\n- Update: {today} · {via} · {outcome}" + (f" · {detail}" if detail else "")
-
-        def edit(block):
-            block, _ = _set_field(block, "Outcome", outcome)
-            block, _ = _set_field(block, "Detail", detail)
-            return block + update
-
-        md = _read(path)
-        if row["outcome"] == PROPOSED:
-            md = md.rstrip() or f"# Decisions: {req['name']}\n\nMaintained by Chief of Staff (Design Brain plugin). Format: <plugin>/rules/formats.md."
-            block = _feedback_block(id_, row["summary"], row["key"], row["source_type"], row["source"], row["first_seen"])
-            _write(path, md + "\n\n" + edit(block) + "\n")
+        marker = " ".join(sorted(selected))
+        line = f"- **{today}**: {rule} <!-- feedback: {marker} -->"
+        if not taste_md.strip():
+            body = (
+                "# Design taste & review pitfalls\n\n"
+                "Personal design preferences and recurring review pitfalls confirmed by the designer. "
+                "Loaded before drafting wireframes and prototypes.\n\n"
+                "## Design preferences\n\n"
+                "## Recurring review pitfalls\n\n"
+                f"{line}\n"
+            )
         else:
-            _write(path, _updated_block(md, FEEDBACK_HEAD, lambda match: match[1] == id_, edit))
+            m = re.search(r"^## Recurring review pitfalls[ \t]*\n", taste_md, re.M)
+            if m:
+                body = taste_md[:m.end()] + "\n" + line + "\n" + taste_md[m.end():].lstrip("\n")
+            else:
+                body = taste_md.rstrip("\n") + "\n\n## Recurring review pitfalls\n\n" + line + "\n"
+        os.makedirs(os.path.dirname(DESIGN_TASTE), exist_ok=True)
+        _write(DESIGN_TASTE, body.rstrip("\n") + "\n")
+        return {"saved": True, "duplicate": False, "ids": sorted(selected), "path": "personal/design-taste.md"}
+
+
+def export_requirement(requirement, output_path=""):
+    """Export one requirement folder as a clean offline handover zip (no personal/memory/records files)."""
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        folder = workspace_folder_path(req["folder"])
+        slug = os.path.basename(folder)
+        today, _ = _now()
+        if output_path:
+            out = os.path.abspath(output_path) if os.path.isabs(output_path) else os.path.abspath(os.path.join(ROOT, output_path))
+        else:
+            out = os.path.join(ROOT, "outputs", f"{today}-export-{slug}.zip")
+        if not out.lower().endswith(".zip"):
+            out += ".zip"
+
+        included = []
+        for dirpath, dirnames, filenames in os.walk(folder):
+            dirnames[:] = sorted(d for d in dirnames if not _skip_dir(d) and d != "__pycache__")
+            for fn in sorted(filenames):
+                if fn.startswith(".") or fn.endswith((".pyc", ".tmp")):
+                    continue
+                full = os.path.join(dirpath, fn)
+                if os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                rel = os.path.relpath(full, folder).replace(os.sep, "/")
+                included.append((full, rel))
+
+        links_md = "\n".join(f"- {l['kind']}: [{l['title']}]({l['url']})" for l in req["links"]) or "- None recorded"
+        files_md = "\n".join(f"- `{rel}`" for _, rel in included) or "- (no files)"
+        readme = (
+            f"# Handover: {req['name']}\n\n"
+            f"- Exported: {today}\n"
+            f"- Requirement ID: {req['record_id'] or req['id']}\n"
+            f"- Column: {req['column']}\n"
+            f"- Delivery month: {req['month'] or '—'}\n"
+            f"- Owner: {req['owner'] or '—'}\n\n"
+            "## External links\n\n"
+            f"{links_md}\n\n"
+            "## Included files\n\n"
+            f"{files_md}\n\n"
+            "---\n"
+            "Generated by Design Brain (`workbench.py export`). Personal workspace folders (`personal/`, `memory/`, `records/`) are excluded.\n"
+        )
+
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        tmp = out + ".tmp"
+        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(f"{slug}/HANDOVER-README.md", readme.encode("utf-8"))
+            for full, rel in included:
+                zf.write(full, arcname=f"{slug}/{rel}")
+        os.replace(tmp, out)
+        return {
+            "requirement": req["id"],
+            "name": req["name"],
+            "output": out,
+            "files": ["HANDOVER-README.md"] + [rel for _, rel in included],
+            "bytes": os.path.getsize(out),
+        }
 
 
 def _assets_span(md):
@@ -1324,11 +1651,59 @@ def _cli(argv):
     feedback_action.add_argument("--resolve", metavar="FEEDBACK_ID", help="record the outcome confirmed by the designer")
     feedback.add_argument("--outcome", choices=FEEDBACK_OUTCOMES)
     feedback.add_argument("--detail", default="", help="prototype version, reason, or discussion note")
+    pending = sub.add_parser("pending-changes", help="list or batch-complete pending decisions and feedback for a requirement")
+    pending.add_argument("--root", help="workspace folder (default: current directory)")
+    pending.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    pending.add_argument("--apply-decisions", nargs="+", default=[], metavar="DECISION_ID",
+                         help="mark these confirmed decisions as In design")
+    pending.add_argument("--apply-feedback", nargs="+", default=[], metavar="FEEDBACK_ID",
+                         help="mark these confirmed feedback items as Changed (requires --version)")
+    pending.add_argument("--version", default="", help="prototype version containing the changes (e.g. Lo-fi v2)")
+    sib = sub.add_parser("siblings", help="list other active requirements in the same product line")
+    sib.add_argument("--root", help="workspace folder (default: current directory)")
+    sib.add_argument("--requirement", default="", help="requirement ID or exact title (infers product line and excludes self)")
+    sib.add_argument("--product", default="", help="product line folder name under workspaces/")
+    taste = sub.add_parser("design-taste", help="list recurring review feedback themes (3+ signals) or save an approved taste rule")
+    taste.add_argument("--root", help="workspace folder (default: current directory)")
+    taste.add_argument("--accept", nargs="+", metavar="EVIDENCE_ID", help="evidence IDs from design-taste output")
+    taste.add_argument("--rule", help="the designer-approved rule to save in personal/design-taste.md")
+    exp = sub.add_parser("export", help="export a requirement folder as a clean offline handover zip")
+    exp.add_argument("--root", help="workspace folder (default: current directory)")
+    exp.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    exp.add_argument("--output", default="", help="output zip path (default: outputs/YYYY-MM-DD-export-<slug>.zip)")
     a = ap.parse_args(argv)
     if not os.path.isfile(PROFILE):
         print(f"Not a Design Brain workspace (no personal/profile.md): {ROOT}", file=sys.stderr)
         return 1
     try:
+        if a.cmd == "export":
+            result = export_requirement(a.requirement, a.output)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "design-taste":
+            if a.accept:
+                result = accept_taste_rule(a.accept, a.rule)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            elif a.rule is not None:
+                raise ValueError("Use --accept with the evidence IDs to save a design taste rule.")
+            else:
+                print(json.dumps(taste_suggestions(), ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "siblings":
+            result = sibling_requirements(a.requirement or None, a.product or None)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "pending-changes":
+            if a.apply_decisions or a.apply_feedback:
+                result = apply_pending_changes(
+                    a.requirement, decision_ids=a.apply_decisions, feedback_ids=a.apply_feedback, version=a.version,
+                )
+            else:
+                if a.version:
+                    raise ValueError("Use --apply-decisions or --apply-feedback when passing --version.")
+                result = pending_changes(a.requirement)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         if a.cmd == "feedback":
             if a.resolve:
                 resolve_feedback(a.requirement, a.resolve, a.outcome, a.detail, via="conversation")

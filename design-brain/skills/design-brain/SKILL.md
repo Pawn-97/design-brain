@@ -1,6 +1,6 @@
 ---
 name: design-brain
-description: Start or continue a product design requirement, from clarifying the problem to a clickable prototype. Use when the user brings a feature, flow, or screen to design, or asks to continue one. Not for editing Design Brain skills, scripts, tests, or packaging.
+description: Start or continue a product design requirement — whether a full new feature, a quick localized tweak, an existing Figma/screenshot/PRD to diagnose and iterate on, or applying pending decisions and review feedback into an existing prototype — from clarifying the problem to a clickable prototype. Use when the user brings a feature, flow, screen, Figma link, screenshot, or PRD to design, critique and iterate, apply pending changes/delta, or continue. Not for editing Design Brain skills, scripts, tests, or packaging.
 ---
 
 # Design Brain
@@ -23,6 +23,9 @@ Use one folder per requirement. With a known quarter, use `workspaces/<product l
 | `prototype-lofi/index.html` | Design, low fidelity |
 | `review-lofi.md` | Optional reviews at Pause 2, one round per review, newest first |
 | `prototype-hifi/` | Optional high fidelity |
+| `prototype-hifi-share.html` | Optional self-contained single-file HTML bundle for Figma upload (`bundle-html.py`) |
+| `walkthrough.html` | Optional critique walkthrough deck (`show-me`) |
+| `handoff-spec.md` | Optional engineering handoff spec (`handoff.md`) |
 | `questionnaire-<topic>.md` | Optional `to-questionnaire` |
 
 Existing files show progress; do not create separate state files. The dashboard lists these files on the requirement automatically.
@@ -33,21 +36,29 @@ When the designer shares a link to this requirement's Figma file, PRD, Jira tick
 
 - **Before creating a folder:** search `workspaces/` for an existing folder whose `status.md` title matches this requirement. Chief of Staff creates such folders with only `status.md` inside. If one exists, work in it instead of creating a second folder, and read its `status.md` first for background (owner, roadmap link, current situation).
 - **Create the folder** with `python3 "<plugin>/scripts/workbench.py" new --root . --name "<requirement name>" --product "<product line>"`. Use the exact roadmap title when available. Add `--quarter <YYYY-QN>` with the quarter from the snapshot or the designer (see Requirement folder; `--quarter ""` only when they say it has none) and `--slug <short-name>` for a specific folder name. The command creates `status.md` (Column `In progress`) so the card appears on the dashboard. To add status to an older folder, pass its product line and folder name as `--slug`, and its quarter or `--quarter ""` if it sits directly under the product line. Use the command for every new `status.md`. If the command says a card already exists, use its folder. If it fails for another reason, tell the designer why and continue the design work.
-- **New requirement:** create the folder (or use the existing one above) and read [discovery.md](discovery.md).
-- **User asks to go straight to Design:** create the folder (or use the existing one above) and read [design.md](design.md), skipping Discovery.
-- **Continue a requirement:** if the folder has `decisions.md`, read it first. List the decisions whose status is `Not in design yet` or `Unconfirmed`, and ask the user whether to apply them to the design now; apply the ones they confirm in the files they affect. After the command has created `status.md`, do not edit `status.md` except through `workbench.py link`, and edit `decisions.md` only to record settled constraints from Discovery (after Pause 1, or after a new-discussion check below); Chief of Staff (the `morning-brief`, `meeting-followup`, and dashboard parts of this plugin) maintains both and notices the design change on its next check.
+- **Record shared links right away:** whenever the designer includes a Figma, PRD, Jira, or spec link, attach it to the requirement with `workbench.py link` (see Requirement folder) before starting the track.
+- **Choose the track for a new requirement (or one with no design files yet):** pick the lightest track that fits the request, state the track in one sentence, and let the designer switch tracks at any time ("full discovery", "quick prototype", or "review this first"):
+  - **Quick ([quick.md](quick.md)):** a small, well-bounded change on one surface (a toggle, modal, copy/state tweak, or localized interaction) where the direction is already clear. One short clarification round + optional Current UI baseline → concise `ux-flow.md` → clickable `prototype-lofi/index.html` (skips `discovery.md` and `wireframes.html`).
+  - **Critique-First ([critique-first.md](critique-first.md)):** the designer brings an existing Figma link, screenshot(s), prototype, or draft PRD/spec to evaluate and iterate on. Inspects the artifact first, runs a fast fact/discussion/edge-state diagnosis, confirms which gaps to fix, and goes straight to `ux-flow.md` and revised prototype (or `wireframes.html` if the core flow needs rethinking).
+  - **Standard ([discovery.md](discovery.md)):** a new feature, cross-screen flow, or ambiguous problem where framing the jobs and comparing directions matters. Runs full JTBD Discovery → `wireframes.html` → `ux-flow.md` → `prototype-lofi/index.html` → optional review and Hi-fi.
+  - **User explicitly asks to go straight to Design:** create or reuse the folder and read [design.md](design.md), skipping Discovery.
+- **Continue a requirement:** first run `python3 "<plugin>/scripts/workbench.py" pending-changes --root . --requirement <ID>` to check for open decisions (`Not in design yet` / `Unconfirmed`) and unresolved review feedback (`To confirm` / `To discuss`).
+  - If the user asked to apply pending decisions/feedback ("apply delta", "sync changes into the prototype", "address review comments") — or if `pending-changes` returns pending items and the user wants to apply them now — follow [apply-delta.md](apply-delta.md).
+  - If the user asked for a critique walkthrough (`walkthrough.html`), follow `<plugin>/skills/show-me/SKILL.md` (Critique walkthrough section).
+  - If the user asked to export an engineering handoff spec (`handoff-spec.md`) or run a Figma Drift Check before handoff, follow [handoff.md](handoff.md).
+  - After the command has created `status.md`, do not edit `status.md` except through `workbench.py link`, and edit `decisions.md` only through `workbench.py pending-changes` / `workbench.py feedback` or to record settled constraints from Discovery or Critique-First (after user confirmation, or after a new-discussion check below); Chief of Staff (the `morning-brief`, `meeting-followup`, and dashboard parts of this plugin) maintains both and notices the design change on its next check.
   - **New discussions:** if `discovery.md` exists and the Zoom tools are available, ask once: "Check Zoom for new discussions since <date>?" (the date in its `Internal discussion checked through` line, or the file's modified date if there is none). If yes, run line B of [discovery.md](discovery.md) step 2 from that date, including its feedback intake. Show what is new in the conversation, grouped as in `discovery.md`. With the designer's agreement, add it to the Internal discussion section, update the checked-through date, and ask before writing new settled constraints to `decisions.md` as in Pause 1. If a new point changes something already designed, say which file it affects. If nothing is new, say so in one sentence.
-  - Then inspect the files, tell the user in one or two sentences where the work stopped, and continue:
-    - No `discovery.md`: Discovery.
-    - `discovery.md` exists, but `ux-flow.md` does not: Design. If `wireframes.html` exists and the conversation does not show which candidate was selected, ask, then continue grilling the selected option.
-    - `ux-flow.md` exists, but the low-fidelity prototype does not: the low-fidelity part of Design.
-    - The low-fidelity prototype exists: ask whether to review it, revise it, or build the high-fidelity version. A review follows Pause 2 in [design.md](design.md).
+  - Then inspect the files from latest to earliest, tell the user in one or two sentences where the work stopped, and continue:
+    - `prototype-lofi/index.html` exists: ask whether to review it, revise it, or build the high-fidelity version. A review follows Pause 2 in [design.md](design.md).
+    - `ux-flow.md` exists, but the low-fidelity prototype does not: the low-fidelity part of [design.md](design.md) (step 4).
+    - `discovery.md` exists, but `ux-flow.md` does not: [design.md](design.md). If `wireframes.html` exists and the conversation does not show which candidate was selected, ask, then continue grilling the selected option.
+    - None of the above exists yet: choose the track above (`Quick`, `Critique-First`, or `Standard`).
 
 ## Pauses
 
-Pause for user confirmation only twice:
+Pause for user confirmation at most twice:
 
-1. After writing `discovery.md`.
+1. **Standard:** after writing `discovery.md`. **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1 (only one brief clarification round if needed, then straight to the prototype).
 2. After clicking through the low-fidelity prototype yourself.
 
 At each pause, say what you produced and what comes next. Continue directly between pauses.
@@ -56,6 +67,8 @@ Between pauses, ask the user only when the answer would change the result; other
 
 If a previously confirmed file changes, explain the change in the conversation, whether it affects later files, and whether renewed confirmation is needed.
 
-## Product facts
+## Product facts and Current UI baseline
 
 Attach a Zoom Technical Library source link to each product fact (`<plugin>/shared/technical-library.md`). Put facts you cannot verify under the unconfirmed section. Keep sourced facts and assumptions visibly distinct; general knowledge is not a substitute for a source. What colleagues said in Zoom meetings, chats, or docs is internal discussion, not a product fact (`<plugin>/shared/zoom-discussions.md`): product behavior seen only there stays unconfirmed until a Technical Library page supports it.
+
+Screenshots and Figma frames of the current product provide a **Current UI baseline** (existing layout, entry points, controls, and visible labels) so wireframes and prototypes fit the real Zoom surface. They do not verify backend behavior, permissions, or product limits — check those in the Technical Library.

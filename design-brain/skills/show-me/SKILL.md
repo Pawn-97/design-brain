@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: Create a concise visual explanation of a hard-to-understand output.
+description: Create a concise visual explanation of a hard-to-understand output, or assemble a presentation-ready critique walkthrough page (walkthrough.html) from a requirement folder.
 disable-model-invocation: true
 ---
 
@@ -76,8 +76,20 @@ What changes in a flow:
 
 When a diagram cannot show the point, write one self-contained HTML file: a screen comparison, an interactive walkthrough with buttons to switch states, an annotated layout, or a short slide sequence. It is disposable, so make it as large or interactive as the point needs. Use real labels and data, match the product's colors, type, and spacing, and support desktop and mobile.
 
-Save it as `show-me-<topic>.html` in the current requirement folder, or in the working directory when there is none, then open it for the user:
+Save it as `show-me-<topic>.html` in the current requirement folder, or in the working directory when there is none, then open it with the current host's browser tool or give the designer a clickable link.
 
-```
-Bash(open path/to/show-me-<topic>.html)
-```
+## Critique walkthrough (`walkthrough.html`)
+
+When the designer asks for a **critique walkthrough**, **review deck**, or **walkthrough page** for a requirement, assemble one self-contained HTML presentation saved directly as `walkthrough.html` in that requirement folder (the dashboard automatically lists it under Design assets as **Walkthrough**).
+
+Read the existing files in the requirement folder (`status.md`, `discovery.md`, `wireframes.html`, `ux-flow.md`, `decisions.md`, `review-feedback.md`, and check whether `prototype-lofi/index.html` / `prototype-hifi/index.html` exist). Never invent product facts or decisions that are not in the folder; mark any unconfirmed assumption clearly.
+
+Structure `walkthrough.html` as 5 clean, presentation-ready sections (with Left/Right keyboard navigation, a compact top/side section index, a `Print / PDF` stylesheet, and an optional presenter-notes toggle `P`):
+
+1. **Problem & JTBD:** requirement title, owner/delivery context from `status.md`, Must & Should jobs, success criteria, and Threats (or the concise goal & Current UI baseline from `ux-flow.md` on Quick-track requirements).
+2. **Direction & trade-offs:** why the selected direction beats the alternatives considered in `ux-flow.md` / `wireframes.html`, plus a direct relative link to `wireframes.html` when it exists. Omit or collapse if wireframes were skipped.
+3. **Interactive flow & prototype launch:** prominent launch buttons opening `./prototype-hifi/index.html` and/or `./prototype-lofi/index.html` (and attached Figma/PRD links from `status.md`), alongside a visual step-by-step summary and edge-state coverage table (empty, error, permission, dense).
+4. **Settled decisions (traceability):** table of decisions from `decisions.md` (date, decision, source, status `In design` / `Not in design yet`) so stakeholders see what is already agreed instead of re-litigating it.
+5. **Open questions & decisions needed today:** unresolved `To discuss` / `To confirm` items from `review-feedback.md`, `Unconfirmed` decisions, and `Open questions` from `ux-flow.md` / `discovery.md`, presented as scannable decision cards with interactive checkboxes for taking live notes during critique.
+
+Write prose in the language set in `personal/profile.md` (keep UI strings in their actual interface language). Open `walkthrough.html` in the host's browser tool to confirm clean layout and zero console errors, then give the designer a clickable link and rebuild the dashboard (`python3 "<plugin>/scripts/build-dashboard.py" --root .`).

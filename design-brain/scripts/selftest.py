@@ -163,6 +163,10 @@ def run_checks(root):
         item = record(data, "items", item_id)
         check(requirement["name"] == title and item["title"] == task_title and item["note"] == note,
               "The generated dashboard did not preserve the Chinese titles and note.")
+        check(requirement["stages"] == [False, False, False, False, False, False],
+              f"Unexpected initial stages: {requirement['stages']}")
+        check(requirement["pending_feedback"] == 0 and requirement["overdue_waits"] == 0,
+              "Unexpected initial feedback or overdue wait counts.")
         check(data["field_issues"] == [], "Valid records triggered a field-name warning.")
         profile = root / "personal/profile.md"
         text = profile.read_text(encoding="utf-8")
@@ -291,11 +295,11 @@ def run_checks(root):
     with step("List design files"):
         folder = status_file.parent
         (folder / "prototype-lofi").mkdir()
-        for name in ("prototype-lofi/index.html", "discovery.md", "show-me-filters.html", "notes.txt", ".draft.md"):
+        for name in ("prototype-lofi/index.html", "discovery.md", "walkthrough.html", "handoff-spec.md", "show-me-filters.html", "notes.txt", ".draft.md"):
             (folder / name).write_text("# Draft\n", encoding="utf-8")
         files = record(board.build_data(), "requirements", requirement_id)["files"]
         check([(f["label"] or f["path"].rsplit("/", 1)[1], f["type"]) for f in files]
-              == [("Discovery", "md"), ("Lo-fi prototype", "html"), ("show-me-filters.html", "html")],
+              == [("Discovery", "md"), ("Lo-fi prototype", "html"), ("Walkthrough", "html"), ("Handoff spec", "md"), ("show-me-filters.html", "html")],
               f"Unexpected design files: {files}")
         rel = files[0]["path"]
         check(Path(workbench.workspace_file_path(rel)) == (folder / "discovery.md").resolve(),
@@ -341,15 +345,21 @@ def run_checks(root):
         rows = [figma,
                 {"source_type": "Meeting", "source": "https://example.com/summary", "summary": "Default to the queue view?"},
                 {"source_type": "Chat", "source": "https://example.com/message", "summary": "Make filters more visible."},
-                {"source_type": "AI review", "source": "review-lofi.md#round-2", "summary": "Check the confirmation message."}]
+                {"source_type": "AI review", "source": "review-lofi.md#round-2", "summary": "Check the confirmation message."},
+                {"source_type": "Prototype pin", "source": "prototype-lofi/index.html#pin-1", "summary": "[Empty state] Add quick setup CTA."}]
         decision_file = folder / "decisions.md"
         decision_file.write_text(f"# Decisions: {renamed_title}\n\n## {today} · Preserve queue totals\n"
                                  "- Status: Not in design yet\n", encoding="utf-8")
         before = decision_file.read_text(encoding="utf-8")
         imported = json.loads(run_script(root, "workbench.py", "feedback", "--requirement", requirement_id,
                                          "--import", input_text=json.dumps(rows)))
-        check(imported == {"added": ["FB-001", "FB-002", "FB-003", "FB-004"], "duplicates": 0}, "Feedback was not imported.")
+        check(imported == {"added": ["FB-001", "FB-002", "FB-003", "FB-004", "FB-005"], "duplicates": 0}, "Feedback was not imported.")
         check(decision_file.read_text(encoding="utf-8") == before, "Unconfirmed feedback was added to decisions.md.")
+        try:
+            workbench.import_feedback(requirement_id, [{"source_type": "Prototype pin", "source": "../secret.md#1", "summary": "Bad pin"}])
+            raise RuntimeError("Invalid prototype pin source was accepted.")
+        except ValueError:
+            pass
         try:
             workbench.import_feedback(requirement_id, [{**figma, "source": "https://www.figma.com/file/Unlinked#1"}])
             raise RuntimeError("Feedback from an unattached Figma file was accepted.")
@@ -371,8 +381,12 @@ def run_checks(root):
         check(sync == {"added": [], "duplicates": 1}, "A repeated Figma thread was added again.")
         data = dashboard_data(root)
         requirement = record(data, "requirements", requirement_id)
+        check(requirement["stages"] == [True, False, False, True, False, False],
+              f"Unexpected stages after adding discovery + lofi: {requirement['stages']}")
+        check(requirement["pending_feedback"] == 3,
+              f"Expected 3 pending feedback items (To confirm x2 + To discuss), got {requirement['pending_feedback']}")
         check([(row["outcome"], row["detail"]) for row in requirement["feedback"]]
-              == [("Won't change", reason), ("To discuss", ""), ("Changed", "Lo-fi v2"), ("To confirm", "")],
+              == [("Won't change", reason), ("To discuss", ""), ("Changed", "Lo-fi v2"), ("To confirm", ""), ("To confirm", "")],
               "The outcomes and required details did not round-trip.")
         after = decision_file.read_text(encoding="utf-8")
         check(after.startswith(before.rstrip()) and f"- Source: {source}" in after and after.count("· Changed · Lo-fi v2") == 1,
@@ -380,6 +394,35 @@ def run_checks(root):
         check(not data["field_issues"] and "review-feedback.md" not in [p["path"].split("/")[-1] for p in requirement["files"]],
               "The feedback records appeared as artifacts or had unrecognized fields.")
         check_links(data, requirement_id, item_id, decision_id)
+
+    with step("Inspect and batch-complete pending changes (Apply Delta)"):
+        pending = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id))
+        check({d["title"] for d in pending["decisions"]} == {decision_title, "Preserve queue totals"},
+              f"Unexpected pending decisions: {pending['decisions']}")
+        check([fb["id"] for fb in pending["feedback"]] == ["FB-002", "FB-004", "FB-005"],
+              f"Unexpected pending feedback: {pending['feedback']}")
+        try:
+            workbench.apply_pending_changes(requirement_id, feedback_ids=["FB-004"])
+            raise RuntimeError("apply_pending_changes allowed feedback without a version.")
+        except ValueError:
+            pass
+        applied = json.loads(run_script(
+            root, "workbench.py", "pending-changes", "--requirement", requirement_id,
+            "--apply-decisions", decision_id, f"{today} · Preserve queue totals",
+            "--apply-feedback", "FB-002", "FB-004", "FB-005", "--version", "Lo-fi v3",
+        ))
+        check(len(applied["decisions_updated"]) == 2 and applied["feedback_updated"] == ["FB-002", "FB-004", "FB-005"],
+              f"Batch Apply Delta did not update all confirmed items: {applied}")
+        after_pending = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id))
+        check(after_pending["decisions"] == [] and after_pending["feedback"] == [],
+              f"Pending changes remained after Apply Delta: {after_pending}")
+        data = dashboard_data(root)
+        check(data["field_issues"] == [], "Apply Delta updates caused field warnings.")
+        req = record(data, "requirements", requirement_id)
+        check(req["open_decisions"] == [], "Requirement still shows open decisions after Apply Delta.")
+        fb_map = {row["id"]: (row["outcome"], row["detail"]) for row in req["feedback"]}
+        check(fb_map["FB-002"] == ("Changed", "Lo-fi v3") and fb_map["FB-004"] == ("Changed", "Lo-fi v3"),
+              f"Feedback outcomes did not update after Apply Delta: {fb_map}")
 
     with step("Renamed roadmap card stays off the not-started list"):
         row_name = "Agent idle reasons"
@@ -395,6 +438,124 @@ def run_checks(root):
         heading, _, rest = started.read_text(encoding="utf-8").partition("\n")
         started.write_text(f"# 空闲原因看板\n{rest}", encoding="utf-8")
         check(not board.build_data()["backlog"], "After renaming its card, the roadmap row is offered for Start again.")
+
+    with step("Bundle multi-file prototype into a single self-contained HTML"):
+        proto_dir = folder / "prototype-hifi"
+        (proto_dir / "zoomkit").mkdir(parents=True, exist_ok=True)
+        (proto_dir / "assets").mkdir(parents=True, exist_ok=True)
+        (proto_dir / "zoomkit/tokens.css").write_text(":root { --z: #0b5cff; }\n", encoding="utf-8")
+        (proto_dir / "zoomkit/theme.css").write_text(
+            '@import "./tokens.css";\n'
+            '@font-face { font-family: "DemoFont"; src: url("../assets/demo.woff2") format("woff2"); }\n'
+            '.icon { background: url("../assets/dot.svg"); color: var(--z); }\n',
+            encoding="utf-8",
+        )
+        (proto_dir / "assets/demo.woff2").write_bytes(b"wOF2MOCKFONT")
+        (proto_dir / "assets/dot.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="4"/></svg>', encoding="utf-8")
+        (proto_dir / "assets/logo.png").write_bytes(b"\x89PNG\r\n\x1a\nMOCKPNG")
+        (proto_dir / "zoomkit/helper.js").write_text('export const label = "ZoomKit ready";\n', encoding="utf-8")
+        (proto_dir / "zoomkit/app.js").write_text('import { label } from "./helper.js";\ndocument.body.dataset.ready = label;\n', encoding="utf-8")
+        (proto_dir / "classic.js").write_text('window.__classic = "</script>ok";\n', encoding="utf-8")
+        (proto_dir / "index.html").write_text(
+            '<!doctype html><html><head>'
+            '<link rel="stylesheet" href="./zoomkit/theme.css">'
+            '<link rel="icon" href="./assets/dot.svg">'
+            '</head><body>'
+            '<div data-proto-controls>Studio bar</div>'
+            '<img src="./assets/logo.png"><img src="../../status.md">'
+            '<script src="./classic.js"></script>'
+            '<script type="module" src="./zoomkit/app.js"></script>'
+            '</body></html>',
+            encoding="utf-8",
+        )
+        summary = json.loads(run_script(
+            root, "bundle-html.py", "--input", str(proto_dir / "index.html"), "--strip-controls",
+        ))
+        out_html = Path(summary["output"])
+        check(out_html == folder / "prototype-hifi-share.html" and out_html.is_file(),
+              f"Unexpected bundle output path: {summary}")
+        bundled = out_html.read_text(encoding="utf-8")
+        check("--z: #0b5cff" in bundled and "data:font/woff2;base64," in bundled and "data:image/svg+xml;base64," in bundled,
+              "Bundler missed CSS @import, font, or SVG data URI.")
+        check("data:image/png;base64," in bundled and "data:text/javascript;base64," in bundled,
+              "Bundler missed PNG image or ES module import data URI.")
+        check("<\\/script>ok" in bundled and "[data-proto-controls]{display:none!important;}" in bundled,
+              "Bundler did not escape </script> or inject strip-controls CSS.")
+        check(any("Blocked path outside prototype folder" in m for m in summary["missing"]),
+              f"Bundler did not block path traversal: {summary['missing']}")
+        check(any(f["label"] == "Shareable HTML" for f in record(board.build_data(), "requirements", requirement_id)["files"]),
+              "Dashboard did not recognize prototype-hifi-share.html as Shareable HTML.")
+
+    with step("Detect sibling active requirements and product UX patterns cleanly"):
+        sib_path = run_script(
+            root, "workbench.py", "new", "--name", "Queue filter preset bar", "--product", "Analytics",
+            "--quarter", "2027-Q1", "--slug", "queue-filter-preset", "--column", "In progress",
+        )
+        closed_path = run_script(
+            root, "workbench.py", "new", "--name", "Old analytics cleanup", "--product", "Analytics",
+            "--quarter", "2027-Q1", "--slug", "old-analytics-cleanup", "--column", "Not started",
+        )
+        closed_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (root / closed_path).read_text(encoding="utf-8"), re.M).group(1)
+        workbench.move(closed_id, "Closed")
+        ux_patterns = root / "product-packs/analytics/ux-patterns.md"
+        ux_patterns.parent.mkdir(parents=True, exist_ok=True)
+        ux_patterns.write_text("# UX patterns: Analytics\n\n## Filtering, tables & forms\n- **2026-12-07 · Filter bar:** Sticky top filter row.\n", encoding="utf-8")
+        sibs = json.loads(run_script(root, "workbench.py", "siblings", "--requirement", requirement_id))
+        sib_names = {s["name"] for s in sibs["siblings"]}
+        check("Queue filter preset bar" in sib_names and "空闲原因看板" in sib_names,
+              f"Missing active sibling requirements in Analytics: {sibs}")
+        check("Old analytics cleanup" not in sib_names and renamed_title not in sib_names,
+              f"Closed or self requirement leaked into siblings: {sibs}")
+        check(board.build_data()["field_issues"] == [], "ux-patterns.md or sibling cards caused field warnings.")
+
+    with step("Aggregate recurring review feedback into personal/design-taste.md (threshold 3)"):
+        sib_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (root / sib_path).read_text(encoding="utf-8"), re.M).group(1)
+        # Existing requirement already has 1 empty-state pin ("Empty state"); add 1 more (still < 3)
+        workbench.import_feedback(sib_id, [
+            {"source_type": "Meeting", "source": "https://example.com/m-empty-2", "summary": "Add loading and empty state copy."},
+        ])
+        groups_before = json.loads(run_script(root, "workbench.py", "design-taste"))
+        check(not any(g["theme"] == "Empty & edge states" for g in groups_before),
+              f"Theme triggered before 3 signals: {groups_before}")
+        # Add 3rd empty/edge-state signal
+        workbench.import_feedback(sib_id, [
+            {"source_type": "Chat", "source": "https://example.com/c-empty-3", "summary": "Handle no permission error state clearly."},
+        ])
+        groups = json.loads(run_script(root, "workbench.py", "design-taste"))
+        empty_group = next((g for g in groups if g["theme"] == "Empty & edge states"), None)
+        check(empty_group is not None and empty_group["count"] == 3,
+              f"Expected Empty & edge states theme with 3 signals: {groups}")
+        eids = [row["id"] for row in empty_group["records"]]
+        taste_rule = "Always include concrete empty, loading, and no-permission states on draft 1."
+        for _ in range(2):
+            run_script(root, "workbench.py", "design-taste", "--accept", *eids, "--rule", taste_rule)
+        taste_text = (root / "personal/design-taste.md").read_text(encoding="utf-8")
+        check(taste_text.count(taste_rule) == 1, "Retrying design-taste --accept saved a duplicate rule.")
+        groups_after = json.loads(run_script(root, "workbench.py", "design-taste"))
+        check(not any(g["theme"] == "Empty & edge states" for g in groups_after),
+              f"Consumed theme still appeared in suggestions: {groups_after}")
+        check(board.build_data()["field_issues"] == [], "personal/design-taste.md caused field warnings.")
+
+    with step("Run workspace doctor and export clean offline handover zip"):
+        doc = json.loads(run_script(root, "workspace.py", "doctor", "--json"))
+        check(doc["ok"] and {c["name"] for c in doc["checks"]} >= {"python", "workspace", "records", "connectors", "zoomkit", "dashboard_port"},
+              f"Unexpected doctor report: {doc}")
+        doc_text = run_script(root, "workspace.py", "doctor")
+        check("Design Brain doctor" in doc_text and "[OK  ] python:" in doc_text, f"Unexpected human doctor output: {doc_text}")
+        exported = json.loads(run_script(root, "workbench.py", "export", "--requirement", requirement_id))
+        zip_path = Path(exported["output"])
+        check(zip_path.is_file() and zip_path.suffix == ".zip", f"Export zip missing: {exported}")
+        import zipfile
+        with zipfile.ZipFile(zip_path) as zf:
+            names = set(zf.namelist())
+        slug = folder.name
+        check(f"{slug}/HANDOVER-README.md" in names and f"{slug}/status.md" in names
+              and f"{slug}/discovery.md" in names and f"{slug}/walkthrough.html" in names
+              and f"{slug}/handoff-spec.md" in names and f"{slug}/prototype-hifi-share.html" in names,
+              f"Missing expected files in handover zip: {sorted(names)}")
+        check(not any(n.endswith("/.draft.md") or "personal/" in n or "memory/" in n or "records/" in n for n in names),
+              f"Sensitive or hidden file leaked into handover zip: {sorted(names)}")
+        check(board.build_data()["field_issues"] == [], "Export step caused field warnings.")
 
 
 def main():
