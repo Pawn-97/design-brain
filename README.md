@@ -50,7 +50,12 @@ Use the same folder every day; it is where your requirements, notes, and dashboa
 
 ## Update
 
-When a new version is out, open Claude's plugin page, select **Design brain**, and click **Update**. Or type `/plugin update design-brain@zoom-design-brain` in a session.
+Claude doesn't check this marketplace for new versions by itself, even after a restart, so the **Update** button stays hidden until you refresh it. When a new version is out:
+
+1. In a Claude session, type `/plugin marketplace update zoom-design-brain` to fetch the latest version list.
+2. Open Claude's plugin page, select **Design brain**, and click **Update**. Or type `/plugin update design-brain@zoom-design-brain`.
+
+To skip step 1 in the future, turn on auto-update for the `zoom-design-brain` marketplace in the plugin manager (`/plugin` → Marketplaces). Claude then refreshes it each time it starts.
 
 Start a new session afterwards. Your workspace folder is not changed by updates.
 
@@ -88,4 +93,4 @@ Questions, problems, and ideas: contact Rickon Kong. When something goes wrong, 
 
 ## For maintainers
 
-Plugin source is in `design-brain/`; see [design-brain/README.md](design-brain/README.md) for its layout and the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes.
+Plugin source is in `design-brain/`; see [design-brain/README.md](design-brain/README.md) for its layout and the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes, and only after the user refreshes the marketplace (see Update).
