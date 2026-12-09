@@ -1,0 +1,45 @@
+design-brain/.claude-plugin/plugin.json
+  s_bbb382ceac5358::t_9505a1a5973bda 3
+design-brain/scripts/bundle-html.py
+  s_bbb382ceac5358::t_67f8d87dd2485b 23-38,219-220,302,346
+design-brain/scripts/lint.py
+  s_bbb382ceac5358::t_14294936818c44 30,431-437
+design-brain/scripts/proto-verify.py
+  s_bbb382ceac5358::t_23aec23e80f0fc 1-199
+design-brain/scripts/runtime/studio.css
+  s_bbb382ceac5358::t_e32b0c77b6cd12 1-64
+design-brain/scripts/runtime/studio.js
+  s_bbb382ceac5358::t_27594c108145ed 1-759
+design-brain/scripts/selftest.py
+  s_bbb382ceac5358::t_93a659ce00e847 640-813,831-832
+design-brain/scripts/studio.py
+  s_bbb382ceac5358::t_e37c103b554688 1-299
+design-brain/shared/prototype-studio.md
+  s_bbb382ceac5358::t_9a4c13d4a38363 3-58
+design-brain/shared/review-feedback.md
+  s_bbb382ceac5358::t_2bcf225b032c08 9
+design-brain/skills/design-brain/apply-delta.md
+  s_bbb382ceac5358::t_38600115308832 42-43
+design-brain/skills/design-brain/critique-first.md
+  s_bbb382ceac5358::t_c656771ea5ce49 54
+design-brain/skills/design-brain/design.md
+  s_bbb382ceac5358::t_d0ed1953cfba7f 18,30-31,49-50,53,55-59,63,90,92-93,96,98,108
+design-brain/skills/design-brain/quick.md
+  s_bbb382ceac5358::t_d9da4af90c365d 30,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "ec933c8d4d0206ad62b7021416062c68d45f9d1a",
+  "prompts": {},
+  "sessions": {
+    "s_bbb382ceac5358": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7bdf0033-d1ff-4acf-97e5-b9e8d20fc596",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
