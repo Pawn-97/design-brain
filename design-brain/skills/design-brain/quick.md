@@ -27,7 +27,7 @@ Wait for the designer's reply. If everything is already unambiguous from their i
 
 Write a short, half-page `ux-flow.md` in the language set in `personal/profile.md` (translate headings to that language). Keep it tight so later revisions and handoff can read it directly:
 
-- **Jobs:** `J1 (Must)` one-line job story, its **Threat**, and observable **Success criteria**.
+- **Jobs:** `J1 (Must)` one-line job story, its **Threat** (`J1.threat`), and observable **Success criteria**. Use the IDs from [design.md](design.md) step 3, including `` `state:empty` ``-style IDs for the states the flow covers.
 - **Current UI baseline:** *(omit if greenfield or none provided)* the Figma link or screenshot reference and a brief bullet list of the existing screen's entry point, layout, and controls being modified.
 - **Selected direction:** 2–3 sentences describing the change and why it fits.
 - **Step-by-step behavior:** entry point, user action, system feedback, and applicable empty, error, disabled, or edge states.
@@ -39,5 +39,5 @@ Write a short, half-page `ux-flow.md` in the language set in `personal/profile.m
 Follow step 4 ("Build the low-fidelity prototype") and **Pause 2** in [design.md](design.md):
 
 - Build `prototype-lofi/index.html` anchored in the Current UI baseline (when available) so surrounding navigation, labels, and entry points match the real screen.
-- Click through every step, edge state, and Threat scenario in the host's browser tool; fix every blocking finding under first-principles UX before showing it.
+- Run `proto-verify.py` and the self-check as in design.md step 4, then click through every step, edge state, and Threat scenario in the host's browser tool; fix every blocking finding under first-principles UX before showing it.
 - Pause at **Pause 2** (the single pause for Quick): give the clickable path, state what was covered and any findings worth discussing, and offer independent Design review, Content review, revision, or Hi-fi via ZoomKit.

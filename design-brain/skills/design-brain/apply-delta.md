@@ -39,8 +39,8 @@ Never apply design edits or write feedback outcomes / decision status updates be
 ## 4. Batch edit and click-verify
 
 1. **Update `ux-flow.md` first:** update the affected steps, system feedback, edge states, and **Jobs check** so `ux-flow.md` remains the single source of truth. If a confirmed decision changes a Must job or Threat, note it cleanly in `discovery.md` too (only when `discovery.md` exists).
-2. **Update the prototype:** apply all confirmed changes to `prototype-lofi/index.html` (and `prototype-hifi/index.html` if a Hi-fi prototype already exists and the designer wants it updated too). Follow first-principles UX (`<plugin>/shared/methods/first-principles-ux.md`) and fix any blocking findings introduced by the edits.
-3. **Click-verify in the browser:** open the modified prototype in the host's browser tool and click through every modified path, scenario, and edge state. Confirm zero console errors and zero dead controls. If `prototype-hifi/index.html` was modified, re-run ZoomKit's `check.mjs` until `clean`.
+2. **Update the prototype:** apply all confirmed changes to `prototype-lofi/index.html` (and `prototype-hifi/index.html` if a Hi-fi prototype already exists and the designer wants it updated too). Follow first-principles UX (`<plugin>/shared/methods/first-principles-ux.md`) and fix any blocking findings introduced by the edits. Keep `db-meta` in step with the updated `ux-flow.md` (new or removed scenarios, states, jobs), then re-run `python3 "<plugin>/scripts/studio.py" inject` on each edited prototype so the review controls match.
+3. **Verify:** run `python3 "<plugin>/scripts/proto-verify.py" --input <page>` on each modified prototype and the self-check ([design.md](design.md) step 4) until both report no errors. Then open the modified prototype in the host's browser tool and click through every modified path, scenario, and edge state. Confirm zero console errors and zero dead controls. If `prototype-hifi/index.html` was modified, re-run ZoomKit's `check.mjs` until `clean`.
 
 ## 5. Batch-settle records and rebuild dashboard
 

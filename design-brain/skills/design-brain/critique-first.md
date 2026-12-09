@@ -51,4 +51,4 @@ Once the designer selects the changes:
 2. Otherwise, grill only the unresolved interaction details needed for the chosen fixes (one short round at most), then write `ux-flow.md` per [design.md](design.md) step 3, adding two short sections when `discovery.md` was skipped:
    - **Current UI baseline:** link/reference to the supplied Figma frame or screenshot and the existing layout/controls being preserved or changed.
    - **Changes from baseline:** bullet list mapping each confirmed diagnosis item to the updated step/state in the flow.
-3. Build and click-verify `prototype-lofi/index.html` per [design.md](design.md) step 4, ensuring every newly added edge state and Threat scenario has a scenario button, then stop at **Pause 2**.
+3. Build and click-verify `prototype-lofi/index.html` per [design.md](design.md) step 4, ensuring every newly added edge state and Threat scenario is listed in `db-meta` so the review controls can switch to it, then stop at **Pause 2**.

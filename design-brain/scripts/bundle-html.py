@@ -20,6 +20,22 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import studio  # noqa: E402  (shared db-studio markers)
+
+# Replaces the injected review runtime in stripped builds: page calls to DesignBrainStudio stay harmless,
+# and the first scenario/state from db-meta is applied so CSS-driven states render their default view.
+STRIP_STUB = (
+    "<script data-bundle-strip>(function(){var m={};"
+    "try{m=JSON.parse(document.getElementById('db-meta').textContent)||{};}catch(e){}"
+    "var sc=(m.scenarios||[])[0]||{},st=String(sc.state||(m.states||[])[0]||'normal').replace(/^state:/,'');"
+    "var c=document.getElementById('product-canvas');"
+    "[c,document.documentElement].forEach(function(el){if(el&&sc.id){el.setAttribute('data-db-scenario',sc.id);"
+    "el.setAttribute('data-db-state',st);}});"
+    "var noop=function(){};window.DesignBrainStudio={kind:'stripped',scenario:sc.id||null,state:st,"
+    "setScenario:noop,setState:noop,setStep:noop,onChange:noop};})();</script>\n"
+)
+
 EXTRA_MIME = {
     ".svg": "image/svg+xml",
     ".png": "image/png",
@@ -200,6 +216,8 @@ class Bundler:
     def bundle_html(self, entry_html, *, strip_controls=False):
         html = entry_html.read_text(encoding="utf-8")
         entry_dir = entry_html.parent
+        if strip_controls:
+            html = studio.BLOCK_RE.sub(lambda _m: STRIP_STUB, html)
 
         # 1. Inline <link rel="stylesheet" href="..."> and icon links
         def replace_link(match):
@@ -281,7 +299,7 @@ class Bundler:
 
         html = INLINE_STYLE_ATTR_RE.sub(replace_inline_style, html)
 
-        # 6. Optionally hide prototype controls scaffolding cleanly without breaking script references
+        # 6. Also hide any hand-written [data-proto-controls] scaffolding (pre-runtime prototypes)
         if strip_controls:
             hide_css = "<style data-bundle-strip>[data-proto-controls]{display:none!important;}</style>"
             if re.search(r"</head\s*>", html, re.I):
@@ -325,7 +343,7 @@ def main(argv=None):
     ap.add_argument("--root", help="optional workspace root used to resolve relative paths")
     ap.add_argument("--input", required=True, help="prototype index.html or prototype directory")
     ap.add_argument("--output", default="", help="output single-file HTML path (default: <parent>/<folder>-share.html)")
-    ap.add_argument("--strip-controls", action="store_true", help="hide [data-proto-controls] scaffolding in the bundled output")
+    ap.add_argument("--strip-controls", action="store_true", help="remove the injected review runtime and hide [data-proto-controls] scaffolding in the bundled output")
     args = ap.parse_args(argv)
     base = Path(args.root).resolve() if args.root else Path.cwd()
     in_path = Path(args.input)

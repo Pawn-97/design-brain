@@ -637,6 +637,180 @@ def run_checks(root):
             else:
                 (root / "memory/today.md").write_text(orig_today, encoding="utf-8")
         check(ws_lint.lint_workspace(root) == [], "Workspace did not return clean after L6i-L6l checks.")
+        # 4. L6m: ux-flow.md IDs. A flow without IDs stays clean; misspelled IDs are reported.
+        flow = status_file.parent / "ux-flow.md"
+        flow.write_text("# Flow\n\nJobs are described in prose only.\n", encoding="utf-8")
+        check(ws_lint.lint_workspace(root, check_dashboard=False) == [], "A ux-flow.md without IDs failed lint.")
+        flow.write_text("## Jobs\n- J1 (Must) Admin sets auto replies. Threat `J1.threat`: fires internally.\n"
+                        "## States\n`state:empty` `state:emty` and J1-threat, J2.threat\n", encoding="utf-8")
+        errs = [e for e in ws_lint.lint_workspace(root, check_dashboard=False) if "L6m" in e]
+        for needle in ("state:emty", "'J1-threat'", "J2.threat refers"):
+            check(any(needle in e for e in errs), f"L6m missed {needle}: {errs}")
+        check(len(errs) == 3, f"L6m reported unexpected problems: {errs}")
+        flow.unlink()
+
+
+def check_studio(root):
+    """Prototype Review Studio: db-meta validation, idempotent inject, clean strip, runtime syntax."""
+    import shutil
+    import studio
+
+    def run_studio(*args):
+        return subprocess.run([sys.executable, str(SCRIPTS / "studio.py"), *args],
+                              cwd=root, capture_output=True, encoding="utf-8", timeout=10)
+
+    meta = {
+        "version": 1,
+        "jobs": [{"id": "J1", "priority": "Must", "story": "As an admin, I want auto replies.",
+                  "criteria": ["Creates a rule in 2 clicks"], "threat": "Rule fires for colleagues"}],
+        "states": ["state:normal", "state:empty"],
+        "scenarios": [{"id": "main", "label": "Normal flow"},
+                      {"id": "J1.threat", "label": "Threat", "state": "state:empty"}],
+    }
+    folder = root / "studio-check" / "prototype-lofi"
+    folder.mkdir(parents=True)
+    page = folder / "index.html"
+    original = ("<!doctype html><html><body><main id=\"product-canvas\">x</main>\n"
+                f'<script type="application/json" id="db-meta">{json.dumps(meta)}</script>\n</body></html>\n')
+    with step("Studio inject is idempotent and strip restores the page"):
+        page.write_text(original, encoding="utf-8")
+        for _ in range(2):
+            res = run_studio("inject", str(page))
+            check(res.returncode == 0, f"inject failed: {res.stderr}")
+        html = page.read_text(encoding="utf-8")
+        check(html.count(studio.START) == 1 and html.count(studio.END) == 1, "Re-running inject stacked a second runtime block.")
+        check('"file": "prototype-lofi/index.html"' in html, "Pin source path was not derived from the prototype folder.")
+        check(studio.default_source(Path("index.html")) == "index.html"
+              and studio.default_source(folder / "index.html") == "prototype-lofi/index.html",
+              "Pin source path derivation changed.")
+        check(html.index(studio.END) < html.lower().rindex("</body>"), "Runtime block was not placed before </body>.")
+        # Same rule as ZoomKit check.mjs: a line with a hard-coded colour fails unless it says zk-allow-color.
+        block = html[html.index(studio.START):html.index(studio.END)]
+        colour = re.compile(r"#[0-9a-fA-F]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(")
+        flagged = [ln[:80] for ln in block.split("\n")
+                   if colour.search(ln) and not re.match(r"\s*<!--", ln) and not re.search(r'href="#|url\(#', ln)
+                   and "zk-allow-color" not in ln]
+        check(not flagged, f"Injected runtime would fail ZoomKit's colour check: {flagged[:3]}")
+        check(run_studio("strip", str(page)).returncode == 0, "strip failed.")
+        check(page.read_text(encoding="utf-8") == original, "strip did not restore the original page byte-for-byte.")
+    with step("Bundle --strip-controls removes the injected runtime"):
+        check(run_studio("inject", str(page)).returncode == 0, "re-inject before bundling failed.")
+        for flag, name in (("--strip-controls", "stripped.html"), (None, "full.html")):
+            args = [sys.executable, str(SCRIPTS / "bundle-html.py"), "--input", str(page), "--output", str(folder / name)]
+            res = subprocess.run(args + ([flag] if flag else []), cwd=root, capture_output=True, encoding="utf-8", timeout=10)
+            check(res.returncode == 0, f"bundle-html.py failed: {res.stderr}")
+        stripped = (folder / "stripped.html").read_text(encoding="utf-8")
+        full = (folder / "full.html").read_text(encoding="utf-8")
+        check(studio.START not in stripped and "db-studio-runtime" not in stripped, "Stripped bundle still carries the runtime.")
+        check("data-bundle-strip>(function" in stripped and 'id="db-meta"' in stripped, "Stripped bundle lost the stub or db-meta.")
+        check("db-studio-runtime" in full and "data-bundle-strip" not in full, "Unstripped bundle changed the runtime.")
+        page.write_text(original, encoding="utf-8")
+    with step("Studio rejects malformed db-meta"):
+        bad = json.loads(json.dumps(meta))
+        bad["jobs"][0]["id"] = "j1"
+        bad["states"].append("state:emty")
+        bad["scenarios"].append({"id": "J9.threat", "label": "Ghost"})
+        page.write_text(original.replace(json.dumps(meta), json.dumps(bad)), encoding="utf-8")
+        res = run_studio("inject", str(page))
+        check(res.returncode == 2, f"Malformed db-meta was accepted: {res.stdout}")
+        for needle in ("'j1'", "state:emty", "J9.threat"):
+            check(needle in res.stderr, f"Validation did not report {needle}: {res.stderr}")
+        check(studio.START not in page.read_text(encoding="utf-8"), "A failed inject still wrote the runtime.")
+        page.write_text("<html><body>no meta</body></html>", encoding="utf-8")
+        check(run_studio("inject", str(page)).returncode == 2, "A page without db-meta was accepted.")
+    with step("Studio wireframes decision bar injects"):
+        wf = root / "studio-check" / "wireframes.html"
+        wf_meta = {"version": 1, "options": [{"id": "A", "label": "Option A", "parts": ["Entry point"]},
+                                             {"id": "B", "label": "Option B"}]}
+        wf.write_text(f'<html><body><script type="application/json" id="db-meta">{json.dumps(wf_meta)}</script></body></html>',
+                      encoding="utf-8")
+        res = run_studio("inject", str(wf))
+        check(res.returncode == 0, f"wireframes inject failed: {res.stderr}")
+        check('"kind": "wireframes"' in wf.read_text(encoding="utf-8"), "wireframes.html was not injected as wireframes.")
+        check(studio.validate_meta({"version": 1, "options": [{"id": "A", "label": "Only one"}]}, "wireframes"),
+              "A single wireframe option was accepted.")
+    node = shutil.which("node")
+    if node:
+        with step("Studio runtime JavaScript parses"):
+            res = subprocess.run([node, "--check", str(SCRIPTS / "runtime" / "studio.js")], capture_output=True, encoding="utf-8")
+            check(res.returncode == 0, f"node --check failed: {res.stderr}")
+            js = (SCRIPTS / "runtime" / "studio.js").read_text(encoding="utf-8")
+            check("audit: audit" in js and "same-as-default" in js, "Runtime lost DesignBrainStudio.audit().")
+    shutil.rmtree(root / "studio-check")
+
+
+
+def check_proto_verify(root):
+    """proto-verify.py static layer: runtime freshness, ux-flow coverage, Lo-fi -> Hi-fi parity."""
+    import shutil
+    import studio
+
+    req = root / "verify-check"
+    (req / "prototype-lofi").mkdir(parents=True)
+    (req / "prototype-hifi").mkdir()
+    lofi, hifi, flow = req / "prototype-lofi/index.html", req / "prototype-hifi/index.html", req / "ux-flow.md"
+    meta = {
+        "version": 1,
+        "jobs": [{"id": "J1", "priority": "Must", "story": "Admin sets auto replies.", "threat": "Fires for colleagues"},
+                 {"id": "J2", "priority": "Should", "story": "Admin edits rules in bulk."}],
+        "states": ["state:normal", "state:empty", "state:error"],
+        "scenarios": [{"id": "main", "label": "Main"}, {"id": "J1.threat", "label": "Threat"}],
+    }
+
+    def page(m, path):
+        html = f'<html><body><main id="product-canvas">x</main><script type="application/json" id="db-meta">{json.dumps(m)}</script></body></html>\n'
+        path.write_text(studio.inject(html, {"kind": "prototype", "file": studio.default_source(path)}), encoding="utf-8")
+
+    def verify(path, *extra):
+        res = subprocess.run([sys.executable, str(SCRIPTS / "proto-verify.py"), "--input", str(path), "--json", *extra],
+                             capture_output=True, encoding="utf-8", timeout=20)
+        check(res.returncode in (0, 1), f"proto-verify crashed: {res.stderr}")
+        out = json.loads(res.stdout)
+        return res.returncode, [f"{f['level']}:{f['check']}:{f['message']}" for f in out["findings"]]
+
+    flow.write_text("## Jobs\n- **J1 (Must)** auto replies. Threat `J1.threat`.\n- **J2（Should）** bulk edit.\n"
+                    "## States\n`state:empty`, `state:error`\n", encoding="utf-8")
+    with step("proto-verify passes a prototype that covers ux-flow.md"):
+        page(meta, lofi)
+        code, found = verify(lofi)
+        check(code == 0 and not found, f"Clean prototype did not pass: {found}")
+    with step("proto-verify reports missing jobs, threats, and states"):
+        gap = json.loads(json.dumps(meta))
+        gap["jobs"] = [{"id": "J1", "priority": "Must", "story": "Admin sets auto replies."}]
+        gap["states"] = ["state:normal", "state:empty"]
+        gap["scenarios"] = [{"id": "main", "label": "Main"}]
+        page(gap, lofi)
+        code, found = verify(lofi)
+        check(code == 1, f"Coverage gaps did not fail: {found}")
+        for needle in ("J2 (Should) is in ux-flow.md", "J1.threat is in ux-flow.md", "state:error is in ux-flow.md"):
+            check(any(needle in f for f in found), f"Coverage missed {needle!r}: {found}")
+        page(meta, lofi)
+    with step("proto-verify flags stale or missing review controls"):
+        html = lofi.read_text(encoding="utf-8")
+        lofi.write_text(html.replace("db-studio-bar", "db-studio-bar-old", 1), encoding="utf-8")
+        code, found = verify(lofi)
+        check(code == 0 and any(f.startswith("warning:runtime:") for f in found), f"Stale runtime not warned: {found}")
+        lofi.write_text(studio.strip_block(html), encoding="utf-8")
+        code, found = verify(lofi)
+        check(code == 1 and any(f.startswith("error:runtime:") for f in found), f"Missing runtime not reported: {found}")
+        page(meta, lofi)
+    with step("proto-verify catches what Hi-fi lost from Lo-fi"):
+        page(meta, hifi)
+        code, found = verify(hifi)
+        check(code == 0 and not found, f"Matching Hi-fi did not pass: {found}")
+        lost = json.loads(json.dumps(meta))
+        lost["states"].remove("state:error")
+        lost["scenarios"] = [{"id": "main", "label": "Main"}]
+        page(lost, hifi)
+        code, found = verify(hifi)
+        for needle in ("lost the scenario J1.threat", "lost the state state:error"):
+            check(any(needle in f for f in found), f"Parity missed {needle!r}: {found}")
+        check(code == 1, "Hi-fi parity loss did not fail.")
+    with step("proto-verify treats a flow without IDs as a warning"):
+        flow.write_text("# Flow\nProse only.\n", encoding="utf-8")
+        code, found = verify(lofi)
+        check(code == 0 and any("has no IDs" in f for f in found), f"ID-less flow handled wrongly: {found}")
+    shutil.rmtree(req)
 
 
 def main():
@@ -654,6 +828,8 @@ def main():
             tempfile.tempdir = str(root)
             sys.dont_write_bytecode = True
             run_checks(root)
+            check_studio(root)
+            check_proto_verify(root)
     except Exception as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1

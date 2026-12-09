@@ -27,6 +27,7 @@ REPO = PLUGIN.parent
 sys.path.insert(0, str(SCRIPTS))
 
 import schema  # noqa: E402
+import studio  # noqa: E402
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n", re.S)
@@ -426,6 +427,13 @@ def lint_workspace(root: Path, *, check_dashboard: bool = True, prefix: str = ""
                         errors.append(
                             f"{prefix}L6l memory/today.md Top items cites closed item {iid} ({closed_ids[iid]}) without noting it is resolved"
                         )
+
+    # L6m: ux-flow.md language-neutral IDs (J1 (Must), J1.threat, state:empty) are well formed
+    if ws_dir.is_dir():
+        for flow in sorted(ws_dir.rglob("ux-flow.md")):
+            rel = flow.relative_to(root)
+            for problem in studio.flow_ids(flow.read_text(encoding="utf-8", errors="replace"))["problems"]:
+                errors.append(f"{prefix}L6m {rel}: {problem}")
 
     # L6h: dashboard.html embedded JSON validity
     if check_dashboard:
