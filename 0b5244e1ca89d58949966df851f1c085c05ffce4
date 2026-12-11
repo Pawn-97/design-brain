@@ -1,0 +1,20 @@
+README.md
+  s_cb8c13451578a7::t_5ff41635dcd341 53-58
+  s_cb8c13451578a7::t_326eb095d81b00 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "0b5244e1ca89d58949966df851f1c085c05ffce4",
+  "prompts": {},
+  "sessions": {
+    "s_cb8c13451578a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "639a70e8-35cb-4f18-89d7-4c45c2975e7f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}

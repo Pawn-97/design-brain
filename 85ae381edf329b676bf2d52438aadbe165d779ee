@@ -1,0 +1,23 @@
+README.md
+  s_87dac7a568433d::t_5e04962291b846 14,22,24-26,28,30-31,33,53,59,85
+design-brain/README.md
+  s_87dac7a568433d::t_5291f80caf5d87 10,13,17
+hosting/functions/zoom-design-brain/index.ts
+  s_87dac7a568433d::t_edcf217adbd392 14,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "85ae381edf329b676bf2d52438aadbe165d779ee",
+  "prompts": {},
+  "sessions": {
+    "s_87dac7a568433d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f3ece6-5549-43d3-bf44-544a83962f8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
