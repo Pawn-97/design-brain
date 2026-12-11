@@ -1,0 +1,19 @@
+README-v2.2.md
+  s_14b51ea2752fbf::t_134d29cb06bb1d 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "60629be2d27effff00e23802857b49d360ecebda",
+  "prompts": {},
+  "sessions": {
+    "s_14b51ea2752fbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f6b7f22-826d-4481-b2c3-39d774dd6498",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "guancheng ding <guancheng.ding@zoom.us>"
+    }
+  }
+}
