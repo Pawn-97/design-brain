@@ -24,4 +24,4 @@ Report skipped links or reads that fail, including partial reads. If `get_commen
 To share a ZoomKit high-fidelity prototype (or any multi-file prototype) with PMs, engineers, or other designers without setting up separate hosting:
 1. Bundle it into one self-contained HTML file with `python3 "<plugin>/scripts/bundle-html.py" --root . --input "<folder>/prototype-hifi/index.html"` (add `--strip-controls` to hide prototype scaffolding).
 2. The designer uploads `prototype-hifi-share.html` to Figma for team preview and commenting.
-3. Attach the resulting Figma URL via `workbench.py link`, sync unresolved Figma comments via `get_comments` + `workbench.py feedback --import`, and revise the prototype through Apply Delta.
+3. Attach the resulting Figma URL via `workbench.py link`, sync unresolved Figma comments via `get_comments` + `workbench.py feedback --import`, and revise the prototype through Apply changes (`skills/design-brain/apply-changes.md`).

@@ -38,7 +38,7 @@ The command saves the preference and marks only those dismissals `Processed`. Th
 
 Use this when the designer says “check this requirement's Figma comments” or similar. Identify the requirement from the conversation or its ID or title. If there is no unique match, ask which requirement. Follow `<plugin>/shared/review-feedback.md` to list the requirement's Figma assets. If there are no supported Figma file links, say which link is missing or unsupported and direct the designer to **Add link** in the requirement details.
 
-Read unresolved root threads with the bundled remote connector per `<plugin>/shared/figma.md`. Summarize each thread in one line and import the returned roots per `<plugin>/shared/review-feedback.md`. Regenerate the dashboard and report how many new feedback entries were saved, which linked files could not be read, and the new `To confirm` entries with their links. An empty successful read means no unresolved comments were found in that file. Do this only on request. The morning brief leaves Figma comments alone.
+Read unresolved root threads with the bundled remote connector per `<plugin>/shared/figma.md`. Summarize each thread in one line and import the returned roots per `<plugin>/shared/review-feedback.md`. Regenerate the dashboard and report how many new feedback entries were saved, which linked files could not be read, and the `New` entries with their links. An empty successful read means no unresolved comments were found in that file. Do this only on request. The morning brief leaves Figma comments alone.
 
 If the designer confirms an outcome in conversation, use the acceptance command in `<plugin>/shared/review-feedback.md`. Otherwise, they can confirm or edit the outcome in the requirement's **Review feedback** section.
 

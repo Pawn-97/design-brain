@@ -22,7 +22,7 @@ DecisionStatus = Literal["In design", "Not in design yet", "Unconfirmed", "Overt
 FeedbackSource = Literal["Figma comment", "Meeting", "Chat", "AI review", "Prototype pin"]
 FeedbackOutcome = Literal["Changed", "Won't change", "To discuss"]
 LinkKind = Literal["Figma", "PRD", "Jira", "Doc", "Link"]
-ConnectorName = Literal["technical-library", "zoom", "figma"]
+ConnectorName = Literal["technical-library", "zoom", "figma", "data"]
 ConnectorStatus = Literal["ok", "unavailable"]
 DismissalReason = Literal["Not relevant to me", "Already handled", "Just casual chat"]
 
@@ -100,7 +100,10 @@ PROCESSED = " (processed)"
 
 # --- Connectors ---
 CONNECTOR_FILE = ".design-brain/connectors.json"
-CONNECTORS: tuple[ConnectorName, ...] = ("technical-library", "zoom", "figma")
+CONNECTORS: tuple[ConnectorName, ...] = ("technical-library", "zoom", "figma", "data")
+# "data" is the online-data tools (line C); it is optional, so doctor does not flag it as unchecked.
+OPTIONAL_CONNECTORS: tuple[ConnectorName, ...] = ("data",)
+DATA_TOOLS: tuple[str, ...] = ("mms-semantic-cli", "mms-dashboard-cli", "mms-telemetry-cli")
 CONNECTOR_STATUSES: tuple[ConnectorStatus, ...] = ("ok", "unavailable")
 
 # --- Workspace files, archive, design artifacts ---
@@ -111,6 +114,7 @@ SKIP_DIRS: set[str] = {
 ADMIN_PREFIX: tuple[str, ...] = ("Column:", "Created", "Delivery month:", "Owner:")
 DESIGN_FILES: list[tuple[str, str]] = [
     ("discovery.md", "Discovery"),
+    ("requirement-map.html", "Requirement map"),
     ("wireframes.html", "Wireframes"),
     ("ux-flow.md", "UX flow"),
     ("prototype-lofi/index.html", "Lo-fi prototype"),
@@ -126,6 +130,8 @@ FEEDBACK_SOURCES: tuple[FeedbackSource, ...] = (
     "Figma comment", "Meeting", "Chat", "AI review", "Prototype pin",
 )
 FEEDBACK_OUTCOMES: tuple[FeedbackOutcome, ...] = ("Changed", "Won't change", "To discuss")
+FEEDBACK_NEW = "New"  # imported, no outcome recorded yet
+FEEDBACK_UNRESOLVED: tuple[str, ...] = (FEEDBACK_NEW, "To discuss")
 LINK_KINDS: tuple[LinkKind, ...] = ("Figma", "PRD", "Jira", "Doc", "Link")
 
 # --- Design taste aggregation ---
@@ -164,6 +170,34 @@ ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)\s*
 ASSETS_HEAD = re.compile(r"^## Assets[ \t]*\n", re.M)
 
 # --- Naming & safety regexes (used by lint.py) ---
+# Capabilities (v2.2 port): workspace defaults in profile.md "## Capabilities", a requirement override as
+# "- Capability: <name> · On|Off" under "## Scope" in its status.md. A missing line means the default here.
+CAPABILITIES: dict[str, str] = {"Zoom assets": "On", "Online data": "On", "Continuous tracking": "Off",
+                                "Requirement board": "On"}
+CAPABILITY_VALUES: tuple[str, ...] = ("On", "Off")
+SCOPE_HEAD = re.compile(r"^## Scope[ \t]*\n", re.M)
+SCOPE_KINDS: tuple[str, ...] = ("Person", "Channel", "Meeting", "Doc", "Keyword")
+SCOPE_STATES: tuple[str, ...] = ("proposed", "confirmed")
+SCOPE_LINE = re.compile(r"^- (Capability|Person|Channel|Meeting|Doc|Keyword): (.+?)\s*$")
+SCOPE_NO_HITS_LIMIT = 2
+RESEARCH_FILE = "research.md"
+RESEARCH_LINES: tuple[str, ...] = ("A · Technical Library", "B · Zoom assets", "C · Online data", "Tracking")
+RESEARCH_STATUSES: tuple[str, ...] = ("OK", "No results", "Failed", "Incomplete", "Not used", "Off", "Not triggered",
+                                      "Not connected", "Not installed", "Needs sign-in", "No permission")
+RESEARCH_STATUS_HEADER = "| Date | Line | Source | Status | Results | In scope | Tokens | Note |"
+ACTIVE_FILE = ".design-brain/active-requirements.json"   # conversation -> requirement it works on (Claude only)
+ACTIVE_HOURS = 12
+# New input (v2.2 port): Updates lines in status.md that flag something that may change the design.
+#   "- date · source · New input: NI-003 · board|zoom · what changed"  then  "- date · source · Handled: NI-003 → v4|ignored"
+INPUT_SOURCES: tuple[str, ...] = ("board", "zoom")
+NEW_INPUT = re.compile(r"\bNew input: (NI-(\d{3,})) · (board|zoom) · (.*)$")
+HANDLED = re.compile(r"\bHandled: (NI-\d{3,}) → (v[1-9]\d*|ignored)\b")
+# Requirement boards (v2.2 port): optional "## Item sources" table in personal/sources.md (several boards). Without it,
+# the single "## Roadmap" section works as before. The snapshot is grouped by quarter once snapshot-write writes it.
+ITEM_SOURCE_COLUMNS: tuple[str, ...] = ("Product line", "Slug", "Board", "fileId", "Folder", "Filter")
+SNAPSHOT_QUARTERS = 4
+UNSCHEDULED = "Unscheduled"
+
 OUTPUT_FILENAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -199,10 +233,18 @@ def as_dict() -> dict:
         "link_kinds": list(LINK_KINDS),
         "dismissal_reasons": list(DISMISSAL_REASONS),
         "connectors": list(CONNECTORS),
+        "data_tools": list(DATA_TOOLS),
         "connector_statuses": list(CONNECTOR_STATUSES),
         "design_files": [{"path": p, "label": l} for p, l in DESIGN_FILES],
         "admin_prefixes": list(ADMIN_PREFIX),
         "archive_days": ARCHIVE_DAYS,
+        "capabilities": dict(CAPABILITIES),
+        "scope_kinds": list(SCOPE_KINDS),
+        "scope_states": list(SCOPE_STATES),
+        "research_lines": list(RESEARCH_LINES),
+        "input_sources": list(INPUT_SOURCES),
+        "item_source_columns": list(ITEM_SOURCE_COLUMNS),
+        "research_statuses": list(RESEARCH_STATUSES),
     }
 
 

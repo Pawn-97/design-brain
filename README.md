@@ -16,6 +16,7 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
   - **ZoomKit plugin**, for high-fidelity prototypes and content review. Without it, design stops at low fidelity.
   - **Zoom connector** in your AI tool's settings (Claude: Settings → Connectors), for the morning brief, meeting prep and follow-up, reply drafts, and internal discussion search.
   - **Figma** sign-in, asked the first time you share a Figma link.
+  - **git**, for version history of your designs (on a Mac without it, run `xcode-select --install` once). Without it, everything else still works.
 
 ## Install in Claude
 

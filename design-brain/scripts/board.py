@@ -11,8 +11,10 @@ import re
 import sys
 from datetime import date, datetime, timedelta
 
+import history
 import identity
 import workbench
+import workspace
 from workspace import IS_CODEX
 
 ROOT = workbench.ROOT
@@ -100,7 +102,7 @@ def build_requirements(reqs, items, decisions):
         file_labels = {f["label"] for f in r.get("files", []) if f.get("label")}
         r["stages"] = [label in file_labels for label in STAGE_LABELS]
         r["pending_feedback"] = sum(
-            1 for fb in r.get("feedback", []) if fb.get("outcome") in (workbench.PROPOSED, "To discuss")
+            1 for fb in r.get("feedback", []) if fb.get("outcome") in workbench.FEEDBACK_UNRESOLVED
         )
         r["overdue_waits"] = sum(
             1 for i in linked_items if i["open"] and i["kind"] == "wait" and (i.get("waited") or 0) >= WAIT_ALERT
@@ -137,7 +139,7 @@ def build_backlog(reqs, my_names):
         if name in names or name in started or (normalized and normalized in normed) \
                 or any(name in r["roadmap"] for r in reqs if not workbench.roadmap_row_name(r["roadmap"])):
             continue
-        out.append({**row, "quarter": quarter, "slug": workbench.slugify(row["name"]),
+        out.append({**row, "quarter": row["quarter"] or quarter, "slug": workbench.slugify(row["name"]),
                     "due_days": due_days(row["month"], today)})
     out.sort(key=lambda x: (x["due_days"] if x["due_days"] is not None else 9999, x["name"]))
     return out
@@ -210,6 +212,93 @@ def parse_outputs():
     return items
 
 
+_HISTORY_CACHE = {}   # (ref state, requirement ID, folder, files present) → (versions, stale); refs change on every commit
+
+
+def _history_token():
+    try:
+        return history._git(ROOT, "show-ref", "--head", ok=(0, 1))[1]
+    except (history.HistoryError, OSError):
+        return None
+
+
+def _history_of(req, token):
+    """list_versions and stale for one requirement, reused until the history repository changes."""
+    top = os.path.join(workbench.WORKSPACE, req["folder"])
+    present = tuple(os.path.exists(os.path.join(top, n.rstrip("/"))) for s_ in history.STAGES for n in history.STAGE_FILES[s_])
+    key = (token, req["record_id"], req["folder"], present)
+    if token is None or key not in _HISTORY_CACHE:
+        try:
+            value = (history.list_versions(ROOT, req["record_id"])["versions"], history.stale(ROOT, req["record_id"]))
+        except (history.HistoryError, OSError, ValueError):
+            value = ([], None)
+        if token is None:
+            return value
+        if len(_HISTORY_CACHE) > 500:
+            _HISTORY_CACHE.clear()
+        _HISTORY_CACHE[key] = value
+    return _HISTORY_CACHE[key]
+
+
+def _history_state():
+    """(usable, reason) for version history in this workspace."""
+    if not history.git_available():
+        return False, "git not found"
+    if not history._ready(ROOT):
+        return False, "no versions yet"
+    return True, ""
+
+
+def _stages(req, stale, row, mats):
+    """Flow-chart nodes. Stage states come from history.stale (formal versions only); without history, from files."""
+    inputs = len(mats) + len(req.get("links") or []) + (1 if row else 0)
+    nodes = [{"stage": "input", "state": "done" if inputs else "not_started", "files": [m["path"] for m in mats],
+              "versions": [], "reason": None, "count": inputs}]
+    if stale:
+        return nodes + stale["stages"]
+    top = os.path.join(workbench.WORKSPACE, req["folder"])
+    present = {s_: [n for n in history.STAGE_FILES[s_] if os.path.exists(os.path.join(top, n.rstrip("/")))]
+               for s_ in history.STAGES}
+    last = max((i for i, s_ in enumerate(history.STAGES) if present[s_]), default=-1)
+    for i, s_ in enumerate(history.STAGES):
+        state = "in_progress" if present[s_] else "skipped" if s_ == "direction" and i < last else "not_started"
+        nodes.append({"stage": s_, "state": state, "files": present[s_], "versions": [], "reason": None})
+    return nodes
+
+
+def requirement_detail(req, versions_ok, token=None):
+    """Detail-page data for a requirement with a folder (v2.2): scope, capabilities, research, the board row,
+    materials, formal versions, flow-chart stages, and linked conversations."""
+    md = read(os.path.join(workbench.WORKSPACE, req["folder"], "status.md"))
+    entries, _ = workbench._scope_entries(md)
+    try:
+        excluded = workbench.excluded(req)
+    except ValueError:
+        excluded = []
+    row = workbench.board_row(req)
+    mats = workbench.materials(req)
+    versions, stale = _history_of(req, token) if versions_ok and req["record_id"] else ([], None)
+    return {
+        "scope": entries, "excluded": len(excluded),
+        "capabilities": workbench.effective_capabilities(req),
+        "research": workbench.parse_research(req),
+        "sessions": workbench.sessions(req["record_id"]) if req["record_id"] else [],
+        "materials": mats, "row": row, "versions": versions,
+        "stages": _stages(req, stale, row, mats),
+    }
+
+
+def settings_data():
+    """Settings-page data (v2.2): profile fields, Item sources, capability defaults, and what can run now."""
+    try:
+        report = workspace.capability_report(ROOT, workbench)
+    except (OSError, ValueError) as e:
+        report = {"error": f"{type(e).__name__}: {e}"}
+    return {"profile": workbench.profile_settings(), "profile_fields": list(workbench.PROFILE_SETTABLE),
+            "sources": workbench.item_sources(), "capabilities": workbench.profile_capabilities(),
+            "doctor": report}
+
+
 def build_data():
     today = date.today()
     name = owner()
@@ -232,6 +321,10 @@ def build_data():
                if d["src"] == "memory" else by_folder.get(d["src"]))
         d["requirement_id"] = req["id"] if req else None
     build_requirements(reqs, items, decisions)
+    versions_ok, history_reason = _history_state()
+    token = _history_token() if versions_ok else None
+    for r in reqs:
+        r["detail"] = requirement_detail(r, versions_ok, token) if r["folder"] else None
     outputs = parse_outputs()
     rows, _, _ = workbench.parse_snapshot()
     products = sorted(set(workbench.products()) | {r["section"] for r in rows if r["section"] not in ("", "—")})
@@ -258,6 +351,9 @@ def build_data():
         "types": [[k, v] for k, v in OUTPUT_TYPES.items() if any(o["type"] == k for o in outputs)]
                  + sorted({(o["type"], o["type_name"]) for o in outputs if o["type"] not in OUTPUT_TYPES}),
         "outputs": outputs,
+        "board_read_at": workbench.snapshot_read_at(),
+        "history": {"ok": versions_ok, "reason": history_reason},
+        "settings": settings_data(),
     }
 
 

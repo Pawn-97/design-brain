@@ -14,6 +14,7 @@ Where to look and how. Use only the sources listed here; ask before adding a new
 - A requirement is assigned to me when: Designer is me (my Name or one of my Aliases in `profile.md`) and Design needed is Yes (adjust to how your roadmap marks it)
 - Column names: Name, Month of Delivery, Owner, Designer, Design needed, Design Status (read by header; table column order may differ)
 - Section: which roadmap area maps to which product-line folder under `workspaces/`: —
+- Several boards (one per product line)? Tell the AI; with your agreement it moves this into an `## Item sources` table.
 
 ## Other documents
 

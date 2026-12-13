@@ -4,7 +4,7 @@ Capture unresolved design concerns/suggestions per requirement in the designer's
 
 1. Inspect existing feedback & attached Figma files:
    `python3 "<plugin>/scripts/workbench.py" feedback --root . --requirement <ID>`
-2. Deduplicate against existing summaries/links, then batch-import new items as `To confirm` via stdin JSON array:
+2. Deduplicate against existing summaries/links, then batch-import new items (they show as `New`) via stdin JSON array:
    `python3 "<plugin>/scripts/workbench.py" feedback --root . --requirement <ID> --import`
    Row shape: `{"source_type": "Figma comment|Meeting|Chat|AI review|Prototype pin", "source": "<url or review-lofi.md#round-N or prototype-*/index.html#pin-N… as exported by the review controls>", "summary": "<short paraphrase>"}` (include `"thread_id"` for Figma comments).
 3. **Only the designer sets outcomes.** After explicit confirmation:

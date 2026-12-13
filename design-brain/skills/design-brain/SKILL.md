@@ -1,6 +1,6 @@
 ---
 name: design-brain
-description: Start or continue a product design requirement — whether a full new feature, a quick localized tweak, an existing Figma/screenshot/PRD to diagnose and iterate on, or applying pending decisions and review feedback into an existing prototype — from clarifying the problem to a clickable prototype. Use when the user brings a feature, flow, screen, Figma link, screenshot, or PRD to design, critique and iterate, apply pending changes/delta, or continue. Not for editing Design Brain skills, scripts, tests, or packaging.
+description: Start or continue a product design requirement — whether a full new feature, a quick localized tweak, an existing Figma/screenshot/PRD to diagnose and iterate on, or applying pending decisions and review feedback into an existing prototype — from clarifying the problem to a clickable prototype. Use when the user brings a feature, flow, screen, Figma link, screenshot, or PRD to design, critique and iterate, apply pending changes (Apply changes, formerly Apply Delta), or continue. Not for editing Design Brain skills, scripts, tests, or packaging.
 ---
 
 # Design Brain
@@ -18,6 +18,7 @@ Use one folder per requirement. With a known quarter, use `workspaces/<product l
 | File | Produced during |
 | --- | --- |
 | `discovery.md` | Discovery |
+| `requirement-map.html` | Discovery, visual summary (`show-me`) |
 | `wireframes.html` | Design, comparing options |
 | `ux-flow.md` | Design |
 | `prototype-lofi/index.html` | Design, low fidelity |
@@ -30,7 +31,7 @@ Use one folder per requirement. With a known quarter, use `workspaces/<product l
 
 Existing files show progress; do not create separate state files. The dashboard lists these files on the requirement automatically.
 
-When the designer shares a link to this requirement's Figma file, PRD, Jira ticket, or spec doc, record it with `python3 "<plugin>/scripts/workbench.py" link --root . --requirement <ID from status.md> --url "<link>" --title "<document title>"`. The command takes the kind from the domain; add `--kind PRD` or `--kind Doc` when the domain doesn't show it. This is the one change design-brain makes to `status.md` after creating it.
+When the designer shares a link to this requirement's Figma file, PRD, Jira ticket, or spec doc, record it with `python3 "<plugin>/scripts/workbench.py" link --root . --requirement <ID from status.md> --url "<link>" --title "<document title>"`. The command takes the kind from the domain; add `--kind PRD` or `--kind Doc` when the domain doesn't show it. Besides `workbench.py scope` and `workbench.py capability` (Capabilities and scope below), this is the only change design-brain makes to `status.md` after creating it.
 
 ## Route
 
@@ -42,12 +43,15 @@ When the designer shares a link to this requirement's Figma file, PRD, Jira tick
   - **Critique-First ([critique-first.md](critique-first.md)):** the designer brings an existing Figma link, screenshot(s), prototype, or draft PRD/spec to evaluate and iterate on. Inspects the artifact first, runs a fast fact/discussion/edge-state diagnosis, confirms which gaps to fix, and goes straight to `ux-flow.md` and revised prototype (or `wireframes.html` if the core flow needs rethinking).
   - **Standard ([discovery.md](discovery.md)):** a new feature, cross-screen flow, or ambiguous problem where framing the jobs and comparing directions matters. Runs full JTBD Discovery → `wireframes.html` → `ux-flow.md` → `prototype-lofi/index.html` → optional review and Hi-fi.
   - **User explicitly asks to go straight to Design:** create or reuse the folder and read [design.md](design.md), skipping Discovery.
-- **Continue a requirement:** first run `python3 "<plugin>/scripts/workbench.py" pending-changes --root . --requirement <ID>` to check for open decisions (`Not in design yet` / `Unconfirmed`) and unresolved review feedback (`To confirm` / `To discuss`).
-  - If the user asked to apply pending decisions/feedback ("apply delta", "sync changes into the prototype", "address review comments") — or if `pending-changes` returns pending items and the user wants to apply them now — follow [apply-delta.md](apply-delta.md).
+- **Continue a requirement:** first run `python3 "<plugin>/scripts/workbench.py" pending-changes --root . --requirement <ID>` to check for open decisions (`Not in design yet` / `Unconfirmed`) and unresolved review feedback (`New` / `To discuss`).
+  - If the user asked to apply pending decisions/feedback ("apply changes", "apply delta", "sync changes into the prototype", "address review comments") — or if `pending-changes` returns pending items and the user wants to apply them now — follow [apply-changes.md](apply-changes.md).
+  - If the user brings new information that changes the design (a PM suggestion, an engineering limit, feedback), judge where to re-enter as in [design.md](design.md) → Revisions before editing.
+  - If the user asked to go back to an earlier version or to see what changed between versions, follow Versions below.
   - If the user asked for a critique walkthrough (`walkthrough.html`), follow `<plugin>/skills/show-me/SKILL.md` (Critique walkthrough section).
   - If the user asked to export an engineering handoff spec (`handoff-spec.md`) or run a Figma Drift Check before handoff, follow [handoff.md](handoff.md).
-  - After the command has created `status.md`, do not edit `status.md` except through `workbench.py link`, and edit `decisions.md` only through `workbench.py pending-changes` / `workbench.py feedback` or to record settled constraints from Discovery or Critique-First (after user confirmation, or after a new-discussion check below); Chief of Staff (the `morning-brief`, `meeting-followup`, and dashboard parts of this plugin) maintains both and notices the design change on its next check.
-  - **New discussions:** if `discovery.md` exists and the Zoom tools are available, ask once: "Check Zoom for new discussions since <date>?" (the date in its `Internal discussion checked through` line, or the file's modified date if there is none). If yes, run line B of [discovery.md](discovery.md) step 2 from that date, including its feedback intake. Show what is new in the conversation, grouped as in `discovery.md`. With the designer's agreement, add it to the Internal discussion section, update the checked-through date, and ask before writing new settled constraints to `decisions.md` as in Pause 1. If a new point changes something already designed, say which file it affects. If nothing is new, say so in one sentence.
+  - After the command has created `status.md`, do not edit `status.md` except through `workbench.py link`, `workbench.py scope`, and `workbench.py capability`, and edit `decisions.md` only through `workbench.py pending-changes` / `workbench.py feedback` or to record settled constraints from Discovery or Critique-First (after user confirmation, or after a new-discussion check below); Chief of Staff (the `morning-brief`, `meeting-followup`, and dashboard parts of this plugin) maintains both and notices the design change on its next check.
+  - **Pending new input:** if the requirement has `New input: NI-…` lines under Updates in `status.md` without a matching `Handled:`, list them in one sentence and offer to handle them now. Handling one is a revision ([design.md](design.md) → Revisions); ignoring one is `workbench.py handle-input --root . --requirement <ID> --input NI-003 --outcome ignored`, only when the designer says so.
+  - **New discussions:** first run `python3 "<plugin>/scripts/workbench.py" scope list --root . --requirement <ID>` (capabilities and scope; it also records this conversation's requirement). If `discovery.md` exists, the Zoom assets capability is On, and the Zoom tools are available, ask once: "Check Zoom for new discussions since <date>?" (`Checked through` in `research.md`, else the `Internal discussion checked through` line in `discovery.md`, else the file's modified date). If yes, run line B of [discovery.md](discovery.md) step 2 from that date with the scope, then record it in `research.md` and update the scope as in that step, including its feedback intake. Show what is new in the conversation, grouped as in `discovery.md`. With the designer's agreement, add it to the Internal discussion section, update the checked-through date, and ask before writing new settled constraints to `decisions.md` as in Pause 1. If a new point changes something already designed, say which file it affects. If nothing is new, say so in one sentence.
   - Then inspect the files from latest to earliest, tell the user in one or two sentences where the work stopped, and continue:
     - `prototype-lofi/index.html` exists: ask whether to review it, revise it, or build the high-fidelity version. A review follows Pause 2 in [design.md](design.md).
     - `ux-flow.md` exists, but the low-fidelity prototype does not: the low-fidelity part of [design.md](design.md) (step 4).
@@ -66,6 +70,22 @@ At each pause, say what you produced and what comes next. Continue directly betw
 Between pauses, ask the user only when the answer would change the result; otherwise record the assumption under the file's unconfirmed or open-questions section and keep going.
 
 If a previously confirmed file changes, explain the change in the conversation, whether it affects later files, and whether renewed confirmation is needed.
+
+## Versions
+
+Version history keeps every state of the requirement folder so earlier designs can be read or brought back (`<plugin>/rules/formats.md`, Version history). It runs in the background; never mention version numbers unless the designer asks about versions. Without git it is off: say so once if the designer asks to go back, and carry on.
+
+- **Autosave.** In Claude the prompt hook saves changed requirement folders when each message arrives. Codex has no such hook: before you edit files in a requirement folder, run `python3 "<plugin>/scripts/workbench.py" history autosave --root .` (harmless in Claude too).
+- **Formal version** at these moments, after the files are written: Pause 1 (`--stage research`, or `flow` for Critique-First), Pause 2 (`--stage lofi`), high fidelity done (`--stage hifi --trigger "milestone hifi"`), and the end of [apply-changes.md](apply-changes.md):
+
+      python3 "<plugin>/scripts/workbench.py" history snapshot --root . --requirement <ID> --stage <research|direction|flow|lofi|review|hifi> --trigger "<milestone pause-1|milestone pause-2|milestone hifi|feedback FB-003|decision YYYY-MM-DD|new-input NI-003|designer>" --summary "<one line: what changed and why>" [--affects <files changed>] [--reentered <stage>]
+
+  It prints the version (`v3`) or `no changes`. It does not replace the prototype labels (`Lo-fi v2`, `Hi-fi v2`) used in Apply changes; both stay. If it fails, tell the designer why in one sentence and continue. A requirement without `- ID:` in `status.md` has no history; run `workbench.py backfill-requirement-ids` first.
+- **Going back to an earlier version** ("go back to v2", "回到 v2"): run `history list --requirement <ID>` to find it, then `history diff --requirement <ID> --from v2 --to current` and show the designer, in plain words, which files differ and how. Restore nothing until they confirm which files to bring back. Then write each confirmed file from `history show --requirement <ID> --version v2 --path <file in the folder>`, record a dated decision in `decisions.md` saying why (from the designer's words), click through any restored prototype as in [design.md](design.md) step 4, and save a formal version with `--trigger "revert v2"`. If the restored files no longer match later stages (for example an old `discovery.md` with the current prototype), judge where to re-enter as in [design.md](design.md) → Revisions. Records (`status.md`, `decisions.md`, `review-feedback.md`) are never rolled back.
+
+## Capabilities and scope
+
+A requirement's capabilities (`Zoom assets`, `Online data`, `Continuous tracking`, `Requirement board`) default to On, except Continuous tracking, which defaults to Off; the designer turns one off for all requirements in `personal/profile.md` or for one requirement, by asking you: `workbench.py capability --root . --scope workspace|requirement [--requirement <ID>] --name "<capability>" --value On|Off`. Continuous tracking makes the morning brief (or `/track`) search this requirement's confirmed scope and keywords for new discussions and record them as New input; turn it on when the designer asks to keep an eye on a requirement. Requirement board makes the morning brief record a change to the requirement's board row as New input (the board is read either way). When Zoom assets is Off, never search Zoom for that requirement by any route; when Online data is Off, never run a data tool for it (`<plugin>/shared/online-data.md`). In Claude a hook blocks those tools in a conversation that has run `scope list` for the requirement; when you move on to other work in the same conversation (a morning brief, another requirement), run `workbench.py active --root . --clear` or `scope list` for the other requirement. The scope (`## Scope` in `status.md`, people, channels, meetings, docs, keywords) only changes through `workbench.py scope`; how research ran goes to `research.md` (`<plugin>/shared/research.md`).
 
 ## Product facts and Current UI baseline
 

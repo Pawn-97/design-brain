@@ -17,7 +17,7 @@ Read `<plugin>/shared/methods/first-principles-ux.md` before evaluating.
 Run only the checks that could change your diagnosis, in parallel:
 
 - **Line A, product facts (Technical Library):** dispatch 1–3 targeted agents (per [discovery.md](discovery.md) step 2, line A) for any product capability, limit, permission, or system rule the supplied design assumes. Cite Technical Library pages; mark anything unsupported as `Unconfirmed`.
-- **Line B, internal discussions (Zoom, if connected):** dispatch 1 agent (per [discovery.md](discovery.md) step 2, line B) to check whether PM/engineering already settled constraints or raised review concerns about this requirement in meetings, chats, or docs. If Zoom is not connected, say so in one sentence and continue. Capture any unsettled review feedback via `<plugin>/shared/review-feedback.md`.
+- **Line B, internal discussions (Zoom, if connected and the Zoom assets capability is On):** first run `workbench.py scope list --root . --requirement <ID>` (it prints the capabilities and records this conversation's requirement so an Off switch is enforced); if Zoom assets is Off, say so in one sentence and skip this line. Otherwise dispatch 1 agent (per [discovery.md](discovery.md) step 2, line B, with the scope entries that are already confirmed; no scope extraction here) to check whether PM/engineering already settled constraints or raised review concerns about this requirement in meetings, chats, or docs. If Zoom is not connected, say so in one sentence and continue. Capture any unsettled review feedback via `<plugin>/shared/review-feedback.md`.
 
 ## 3. Diagnose gaps and edge cases
 
@@ -42,6 +42,8 @@ Present the diagnosis in the language set in `personal/profile.md` as a numbered
 - Which items to fix in the next iteration (and confirm/adjust the inferred Must job(s) and Threat)?
 - Whether to record any settled Zoom constraints found in step 2 into `decisions.md` (same rules as [discovery.md](discovery.md) Pause 1: check duplicates per `<plugin>/rules/record-keeping.md` section 6, set status `Not in design yet`, source `design-brain discovery`, then run `build-dashboard.py`).
 - Whether they want to **jump straight to revising the flow and clickable prototype**, or **compare 2–3 alternative directions (`wireframes.html`) first** (offer this when the core flow itself needs rethinking).
+
+After the designer answers, save a formal version of the folder as it stands before the revision (`--stage flow --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions).
 
 ## 5. Iterate into ux-flow.md and prototype
 

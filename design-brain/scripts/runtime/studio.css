@@ -47,8 +47,10 @@ textarea.manual { width: 100%; height: 120px; margin-top: 8px; }
 .show { position: fixed; top: 8px; right: 8px; opacity: .55; }
 .show:hover { opacity: 1; }
 
-.pin { position: fixed; transform: translate(-50%, -100%); pointer-events: auto; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px 11px 11px 2px; background: #f59e0b; color: #18181b; border: 2px solid #18181b; font-weight: 700; font-size: 11px; line-height: 18px; text-align: center; cursor: pointer; }
+.pin { position: fixed; transform: translate(-50%, -50%); pointer-events: auto; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #f59e0b; color: #18181b; border: 2px solid #18181b; font-weight: 700; font-size: 11px; line-height: 18px; text-align: center; cursor: pointer; }
 .pin.hl { background: #fde047; }
+.pin.sent, .row.sent .txt { opacity: .55; }
+.row .tag { color: #a1a1aa; font-size: 11px; padding-top: 3px; }
 .pop { position: fixed; pointer-events: auto; width: 280px; background: #18181b; border: 1px solid #f59e0b; border-radius: 10px; padding: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .pop textarea { width: 100%; height: 72px; resize: vertical; }
 .pinmode-hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #f59e0b; color: #18181b; padding: 4px 10px; border-radius: 6px; font-weight: 600; }

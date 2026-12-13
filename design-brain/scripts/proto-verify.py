@@ -8,10 +8,15 @@ Static checks (no browser):
               declares no job that ux-flow.md does not have.
   - parity:   a Hi-fi prototype keeps every job, Threat, scenario, and state of the Lo-fi prototype.
 
+Rendered check (--render, needs Chrome or Chromium):
+  - render:   opens the page in headless Chrome at 1280px and runs the Self-check
+              (window.DesignBrainStudio.audit()): layout problems and the Lo-fi quality rules in every
+              scenario and state. The page itself is not changed. Set CHROME to pick the browser.
+
 Usage:
   proto-verify.py --input <folder>/prototype-lofi/index.html [--flow <folder>/ux-flow.md]
   proto-verify.py --input <folder>/prototype-hifi/index.html [--lofi <folder>/prototype-lofi/index.html]
-  add --json for a machine-readable report.
+  add --render to also run the Self-check in headless Chrome; add --json for a machine-readable report.
 
 --flow defaults to ux-flow.md in the requirement folder; for a Hi-fi page, --lofi defaults to the sibling
 prototype-lofi/index.html. Exit code 1 when any error is found, 0 when only warnings or nothing.
@@ -19,9 +24,14 @@ prototype-lofi/index.html. Exit code 1 when any error is found, 0 when only warn
 from __future__ import annotations
 
 import argparse
+import html as htmllib
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -164,6 +174,79 @@ def verify(input_path: Path, flow_path: Path | None = None, lofi_path: Path | No
     return report
 
 
+def find_chrome() -> str | None:
+    """Chrome or Chromium for the rendered check; None when none is installed."""
+    candidates = [os.environ.get("CHROME", ""),
+                  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+                  r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                  r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"]
+    candidates += [shutil.which(n) or "" for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")]
+    return next((c for c in candidates if c and Path(c).is_file()), None)
+
+
+RESULT_RE = re.compile(r'<pre id="db-render-result">(.*?)</pre>', re.S)
+RUNNER = """<script>addEventListener("load", function () { setTimeout(function () {
+  var out = function (v) { var p = document.createElement("pre"); p.id = "db-render-result"; p.textContent = JSON.stringify(v); document.body.appendChild(p); };
+  if (!window.DesignBrainStudio || !window.DesignBrainStudio.audit) return out({ failed: "The page has no Self-check; run studio.py inject on it." });
+  window.DesignBrainStudio.audit({ settleMs: 50 }).then(out, function (e) { out({ failed: "Self-check stopped: " + (e && e.message || e) }); });
+}, 100); });</script>"""
+
+
+def run_audit(input_path: Path, chrome: str, timeout: int = 180) -> dict:
+    """Run the Self-check on a copy of the page in headless Chrome and return its result.
+
+    The copy lives in a temporary folder with a <base> pointing at the page's folder, so the page's own
+    files (zoomkit/, assets/) load and nothing is written next to the page. Virtual time runs the page's
+    timers (menu delays) instantly and the same way on every machine.
+    """
+    page = input_path.read_text(encoding="utf-8")
+    base = f'<base href="{input_path.resolve().parent.as_uri()}/">'
+    if not re.search(r"<base\b", page, re.I):
+        head = re.search(r"<head[^>]*>", page, re.I)
+        page = page[:head.end()] + base + page[head.end():] if head else base + page
+    close = page.lower().rfind("</body>")
+    page = page[:close] + RUNNER + page[close:] if close != -1 else page + RUNNER
+    with tempfile.TemporaryDirectory(prefix="db-render-") as tmp:
+        copy = Path(tmp) / "page.html"
+        copy.write_text(page, encoding="utf-8")
+        try:
+            res = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+                                  "--hide-scrollbars", "--allow-file-access-from-files", f"--user-data-dir={Path(tmp) / 'profile'}",
+                                  "--window-size=1280,800", "--virtual-time-budget=150000", "--dump-dom", copy.as_uri()],
+                                 capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"failed": f"Chrome did not finish within {timeout}s."}
+    found = RESULT_RE.search(res.stdout)
+    if not found:
+        return {"failed": "The Self-check did not finish in headless Chrome. " + res.stderr.strip()[-300:]}
+    return json.loads(htmllib.unescape(found.group(1)))
+
+
+def check_render(input_path: Path, kind: str, report: Report) -> dict | None:
+    if kind == "wireframes":
+        report.warn("render", "Wireframes have no Self-check yet; look at each frame as design.md step 2 says.")
+        return None
+    chrome = find_chrome()
+    if not chrome:
+        report.warn("render", "Chrome was not found, so the rendered check did not run. Run the Self-check in the host's "
+                              "browser tool instead (design.md, step 4), or set CHROME to the browser's path.")
+        return None
+    report.ran.append("render")
+    audit = run_audit(input_path, chrome)
+    if audit.get("failed"):
+        report.error("render", audit["failed"])
+        return audit
+    for f in audit.get("findings", []):
+        where = ", ".join(f.get("where", [])) + (f" +{f['count'] - len(f['where'])} more" if f.get("count", 0) > len(f.get("where", [])) else "")
+        message = f"[{f['type']}] {f['target']} — {f['detail']} ({f['text']}; {where})"
+        (report.error if f["level"] == "error" else report.warn)("render", message)
+    for note in audit.get("notes", []):
+        if "window is" not in note:
+            report.warn("render", note)
+    return audit
+
+
 def render(report: Report, input_path: Path) -> str:
     lines = [f"proto-verify {input_path}", f"checks run: {', '.join(report.ran) or 'none'}"]
     for level in ("error", "warning"):
@@ -180,6 +263,7 @@ def main(argv=None) -> int:
     parser.add_argument("--input", required=True, type=Path, help="prototype-lofi/index.html, prototype-hifi/index.html, or wireframes.html")
     parser.add_argument("--flow", type=Path, help="ux-flow.md (default: in the requirement folder)")
     parser.add_argument("--lofi", type=Path, help="Lo-fi page to compare a Hi-fi page against (default: sibling prototype-lofi)")
+    parser.add_argument("--render", action="store_true", help="also run the Self-check in headless Chrome at 1280px")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
     args = parser.parse_args(argv)
     for p in (args.input, args.flow, args.lofi):
@@ -187,9 +271,12 @@ def main(argv=None) -> int:
             print(f"error: {p} does not exist.", file=sys.stderr)
             return 2
     report = verify(args.input, args.flow, args.lofi)
+    audit = check_render(args.input, kind_of(args.input), report) if args.render else None
     if args.json:
-        print(json.dumps({"input": str(args.input), "checks": report.ran, "findings": report.findings,
-                          "ok": not report.errors}, ensure_ascii=False, indent=2))
+        out = {"input": str(args.input), "checks": report.ran, "findings": report.findings, "ok": not report.errors}
+        if audit is not None:
+            out["audit"] = audit
+        print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         print(render(report, args.input))
     return 1 if report.errors else 0

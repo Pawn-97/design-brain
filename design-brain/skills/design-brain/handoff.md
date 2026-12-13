@@ -21,7 +21,7 @@ Never invent backend behavior, permissions, or product limits not supported by a
 
 Write explanatory prose and headings in the language set in `personal/profile.md`. Keep the **Exact UI Copy** column strictly in the actual interface language (English unless `personal/profile.md` says otherwise).
 
-1. **Overview & Assets:** requirement ID, delivery month, owner, Must jobs solved, and clickable links to Figma, PRD, Jira, Walkthrough, and prototype files. If any decision is still `Not in design yet` or `Unconfirmed` (or feedback is `To confirm` / `To discuss`), place a short callout at the top so engineers know what is still moving.
+1. **Overview & Assets:** requirement ID, delivery month, owner, Must jobs solved, and clickable links to Figma, PRD, Jira, Walkthrough, and prototype files. If any decision is still `Not in design yet` or `Unconfirmed` (or feedback is `New` / `To discuss`), place a short callout at the top so engineers know what is still moving.
 2. **State & Edge-Case Matrix:** one Markdown table covering every key screen or component:
    `| Screen / Step | Normal | Empty | Loading | Error | No Permission | Dense / Long Text |`
    Write concrete behavior (message, fallback, disabled state, recovery action) or `N/A` when genuinely inapplicable.
@@ -56,4 +56,4 @@ Goal: inspect final Figma frames before handoff and catch any dropped Must job, 
    - **Worth checking** (missing secondary edge-state frame, subtle copy drift vs. prototype, unconfirmed technical edge case);
    - **Aligned** (brief checklist of jobs, decisions, and states verified as matching).
 
-Never modify Figma or silently edit local records. At the end, ask whether the designer wants to record any findings as `To confirm` feedback, update `handoff-spec.md`, or apply fixes back into the prototype.
+Never modify Figma or silently edit local records. At the end, ask whether the designer wants to record any findings as `New` feedback, update `handoff-spec.md`, or apply fixes back into the prototype.

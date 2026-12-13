@@ -5,6 +5,7 @@ Applies to all writes to `memory/open-items.md`, `decisions.md`, `review-feedbac
 ## 1. Ownership & Agency
 - **The designer owns status and board columns.** Dashboard edits (`Update: ... · dashboard · ...`) are final — never revert them. If new evidence contradicts them, mention it in conversation.
 - **Never change `Column` in `status.md` after creation.** Suggest card moves in conversation or Today instead.
+- **New input is a flag, not a change.** A new discussion found by continuous tracking that may change the design is written as `New input: NI-NNN` under Updates (`formats.md`). It never changes Column or the design by itself; the designer decides whether to hand it to the AI or ignore it.
 - **Treat `Delivered` and `Closed` requirements as done** even if local files stop at lo-fi. Only an explicit new change request adds a `To confirm` item.
 
 ## 2. Certainty Bar: `Open` vs `To confirm`
@@ -16,7 +17,7 @@ Record only work involving the designer (skip other designers' areas):
 - **`R-` (To do / To reply):** commitments the designer agreed to or direct unanswered questions.
 - **`W-` (Waiting):** explicit promise from someone else that the designer's work depends on (who, what, promised date if stated).
 - **Decision (settled only):** summary/notes state decided/agreed/confirmed, or an authority decided with no objection. Tentative ideas ("suggest", "could consider", "discuss next time") are NOT decisions — list them as unsettled in conversation/summary.
-- **Review feedback:** unresolved design review concern/suggestion on a requirement. Import as `To confirm` via `workbench.py feedback --import` (`<plugin>/shared/review-feedback.md`); only the designer sets outcomes (`Changed`, `Won't change`, `To discuss`).
+- **Review feedback:** unresolved design review concern/suggestion on a requirement. Import via `workbench.py feedback --import` (it shows as `New`) (`<plugin>/shared/review-feedback.md`); only the designer sets outcomes (`Changed`, `Won't change`, `To discuss`).
 
 ## 4. Placement & Creation
 - Requirement decisions go in `<req-folder>/decisions.md`; cross-requirement conventions go in `memory/decisions.md`. Match requirements by `ID` (`req-YYMM-NN`); use `—` for loose items.

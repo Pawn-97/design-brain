@@ -26,7 +26,7 @@ Command line (for skills; prints the folder, exits 1 with the reason on failure)
   Adds the link under ## Assets in status.md (or removes it). The kind is taken from the domain when left out.
   python3 <plugin>/scripts/workbench.py pending-changes --root <workspace> --requirement <ID or title>
       [--apply-decisions <id> ...] [--apply-feedback <FB-id> ...] [--version "<prototype version>"]
-  Lists open decisions (Not in design yet / Unconfirmed) and unresolved feedback (To confirm / To discuss) for one
+  Lists open decisions (Not in design yet / Unconfirmed) and unresolved feedback (New / To discuss) for one
   requirement, or batch-marks confirmed decisions as In design and feedback as Changed with the prototype version.
   python3 <plugin>/scripts/workbench.py siblings --root <workspace> (--requirement <ID or title> | --product "<product line>")
   Lists other active (non-Closed) requirements under the same product line for cross-requirement conflict checks.
@@ -36,6 +36,21 @@ Command line (for skills; prints the folder, exits 1 with the reason on failure)
   python3 <plugin>/scripts/workbench.py export --root <workspace> --requirement <ID or title> [--output <file.zip>]
   Exports one requirement folder as a clean offline handover zip (with HANDOVER-README.md; excludes hidden files,
   build junk, and all personal/memory/records workspace folders).
+  python3 <plugin>/scripts/workbench.py scope list|add|confirm|remove|resolve|miss|hit --root <workspace> --requirement <ID>
+      [--kind person|channel|meeting|doc|keyword --value "<name>" --link <url> --role PM --state proposed|confirmed]
+  Scope entries under ## Scope in status.md (removed ones go to research.md ## Excluded). `list` also prints the
+  effective capabilities and, in Claude, records that this conversation works on the requirement (hooks/capability_guard.py).
+  python3 <plugin>/scripts/workbench.py capability --root <workspace> --scope workspace|requirement [--requirement <ID>]
+      --name "Zoom assets"|"Online data"|"Continuous tracking" --value On|Off
+  python3 <plugin>/scripts/workbench.py research-log --root <workspace> --requirement <ID>   (JSON on stdin)
+  python3 <plugin>/scripts/workbench.py active --root <workspace> [--clear]
+  python3 <plugin>/scripts/workbench.py tracking-targets --root <workspace> [--requirement <ID>]
+  Requirements continuous tracking should search now (read only; does not mark the conversation like scope list).
+  python3 <plugin>/scripts/workbench.py new-input --root <workspace> --requirement <ID> --source board|zoom --text "<what changed>"
+  python3 <plugin>/scripts/workbench.py handle-input --root <workspace> --requirement <ID> --input NI-003 --outcome v4|ignored
+  New input flags something that may change the design (Updates in status.md); it never changes the design or Column.
+  python3 <plugin>/scripts/workbench.py history <command> --root <workspace> ...
+  Version history (Design Git) of requirement folders; the commands are in scripts/history.py.
 - archive files in memory/archive/ (restore an entry or backfill its Requirement field)
 
 archive.py moves entries closed for more than 3 days into monthly archive files; this module reads them back.
@@ -47,6 +62,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -70,6 +86,7 @@ DECISIONS = os.path.join(ROOT, "memory/decisions.md")
 DISMISSALS = os.path.join(ROOT, "memory/dismissals.md")
 PREFERENCES = os.path.join(ROOT, "memory/preferences.md")
 SNAPSHOT = os.path.join(ROOT, "records/roadmap-snapshot.md")
+SOURCES = os.path.join(ROOT, "personal/sources.md")
 PROFILE = os.path.join(ROOT, "personal/profile.md")
 DESIGN_TASTE = os.path.join(ROOT, "personal/design-taste.md")
 WORKSPACE = os.path.join(ROOT, "workspaces")
@@ -79,11 +96,11 @@ ARCHIVE_DIRS = {"open-items": os.path.join(ROOT, "memory/archive"), "decisions":
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from schema import (  # noqa: E402
     ADMIN_PREFIX, ARCHIVE_DAYS, ASSET_LINK, ASSETS_HEAD, CLOSED, COLUMNS,
-    CONNECTOR_FILE, CONNECTOR_STATUSES, CONNECTORS, DECISION_ACTIONS,
+    CONNECTOR_FILE, CONNECTOR_STATUSES, CONNECTORS, DATA_TOOLS, DECISION_ACTIONS, OPTIONAL_CONNECTORS,
     DECISION_FIELDS, DECISION_HEAD, DELIVERED, DESIGN_FILES, DISCARD_UPDATE,
     DISMISSAL_ID, DISMISSAL_REASONS, DISMISSAL_ROW, DISMISSAL_THRESHOLD,
     FEEDBACK_FIELDS, FEEDBACK_FILE, FEEDBACK_HEAD, FEEDBACK_OUTCOMES,
-    FEEDBACK_SOURCES, FIELD, FIELD_LABEL, IN_DESIGN, IN_PROGRESS,
+    FEEDBACK_NEW, FEEDBACK_SOURCES, FEEDBACK_UNRESOLVED, FIELD, FIELD_LABEL, IN_DESIGN, IN_PROGRESS,
     ITEM_ACTIONS, ITEM_FIELDS, ITEM_HEAD, LINK_KINDS, MARKDOWN_FENCE,
     NO_DISMISSAL_REASON, NOT_IN_DESIGN, NOT_STARTED, OPEN, OVERTURNED,
     PENDING, PREFERENCE_DISMISSALS, PROCESSED, PROFILE_FIELDS, PROPOSED,
@@ -91,6 +108,9 @@ from schema import (  # noqa: E402
     SECTION_START, SKIP_DIRS, SNAPSHOT_FIELDS, STATUS_FIELDS, TABLE_START,
     TASTE_EVIDENCE_ID, TASTE_RECEIPTS, TASTE_THEMES, TASTE_THRESHOLD,
     UNCONFIRMED, WAITING,
+    ACTIVE_FILE, ACTIVE_HOURS, CAPABILITIES, CAPABILITY_VALUES, RESEARCH_FILE, RESEARCH_LINES,
+    HANDLED, INPUT_SOURCES, NEW_INPUT, ITEM_SOURCE_COLUMNS, SNAPSHOT_QUARTERS, UNSCHEDULED,
+    RESEARCH_STATUS_HEADER, RESEARCH_STATUSES, SCOPE_HEAD, SCOPE_KINDS, SCOPE_LINE, SCOPE_NO_HITS_LIMIT, SCOPE_STATES,
 )
 
 _lock = threading.Lock()
@@ -325,7 +345,7 @@ def design_files(rel):
     """The known design files in a requirement folder, then its other top-level .html and .md files."""
     folder = os.path.join(WORKSPACE, rel)
     web = rel.replace(os.sep, "/")
-    out = [{"path": f"{web}/{name}", "label": label, "type": name.rsplit(".", 1)[1]}
+    out = [{"path": f"{web}/{name}", "label": label, "type": name.rsplit(".", 1)[1], "mtime": _mtime(os.path.join(folder, name))}
            for name, label in DESIGN_FILES if os.path.isfile(os.path.join(folder, name))]
     known = {name for name, _ in DESIGN_FILES} | RECORD_FILES | {FEEDBACK_FILE}
     try:
@@ -337,7 +357,7 @@ def design_files(rel):
             continue
         ext = name.rsplit(".", 1)[-1].lower()
         if ext in ("html", "md"):
-            out.append({"path": f"{web}/{name}", "label": "", "type": ext})
+            out.append({"path": f"{web}/{name}", "label": "", "type": ext, "mtime": _mtime(os.path.join(folder, name))})
     return out
 
 
@@ -386,6 +406,21 @@ def _timeline(updates):
     return out
 
 
+def new_inputs(updates):
+    """New input entries from Updates lines, each with how it was handled (None while pending)."""
+    handled = {}
+    for u in updates:
+        for m in HANDLED.finditer(u):
+            handled[m.group(1)] = m.group(2)
+    out = []
+    for u in updates:
+        m = NEW_INPUT.search(u)
+        if m:
+            out.append({"id": m.group(1), "source": m.group(3), "text": m.group(4).strip(),
+                        "date": u[:10] if re.match(r"\d{4}-\d{2}-\d{2}", u) else "", "handled": handled.get(m.group(1))})
+    return out
+
+
 def _req(id_, name, f, situation, updates, folder, source):
     col = f.get("Column", NOT_STARTED)
     return {
@@ -395,6 +430,8 @@ def _req(id_, name, f, situation, updates, folder, source):
         "discussion": f.get("Discussion", ""), "situation": situation, "updates": updates, "timeline": _timeline(updates),
         "folder": folder, "source": source, "last_update": _last_date(updates), "archived": False,
         "files": [], "links": [],
+        "inputs": new_inputs(updates),
+        "pending_inputs": [x["id"] for x in new_inputs(updates) if not x["handled"]],
     }
 
 
@@ -580,7 +617,7 @@ def parse_feedback(requirement):
             rows.update({id_: (title, fields) for id_, title, fields in _feedback_rows(_read(path))})
     return [{"id": id_, "summary": title, "key": fields.get("Feedback key", ""),
              "source_type": fields.get("Source type", ""), "source": fields.get("Source", ""),
-             "first_seen": fields.get("First seen", ""), "outcome": fields.get("Outcome", PROPOSED),
+             "first_seen": fields.get("First seen", ""), "outcome": fields.get("Outcome", FEEDBACK_NEW),
              "detail": fields.get("Detail", "")}
             for id_, (title, fields) in rows.items()]
 
@@ -820,7 +857,7 @@ def _feedback_input(row, file_keys):
             raise ValueError("Use review-lofi.md#round-N for AI review feedback.")
     elif source_type == "Prototype pin":
         source = row.get("source", "")
-        if not isinstance(source, str) or not re.fullmatch(r"prototype-(?:lofi|hifi)/index\.html#[A-Za-z0-9_.:-]{1,120}", source):
+        if not isinstance(source, str) or not re.fullmatch(r"prototype-(?:lofi|hifi)/index\.html#[A-Za-z0-9_.:-]{1,160}", source):
             raise ValueError("Use prototype-lofi/index.html#pin-N or prototype-hifi/index.html#pin-N for prototype pin feedback.")
     else:
         source = _clean_url(row.get("source"))
@@ -894,7 +931,7 @@ def _resolve_feedback_locked(req, id_, outcome, detail="", *, via="dashboard"):
         return block + update
 
     md = _read(path)
-    if row["outcome"] == PROPOSED:
+    if row["outcome"] == FEEDBACK_NEW:
         md = md.rstrip() or f"# Decisions: {req['name']}\n\nMaintained by Chief of Staff (Design Brain plugin). Format: <plugin>/rules/formats.md."
         block = _feedback_block(id_, row["summary"], row["key"], row["source_type"], row["source"], row["first_seen"])
         _write(path, md + "\n\n" + edit(block) + "\n")
@@ -937,7 +974,7 @@ def pending_changes(requirement):
         ]
         feedback = [
             row for row in parse_feedback(req)
-            if row["outcome"] in (PROPOSED, "To discuss")
+            if row["outcome"] in FEEDBACK_UNRESOLVED
         ]
         return {
             "requirement": req["id"],
@@ -950,7 +987,7 @@ def pending_changes(requirement):
         }
 
 
-def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, version="", via="apply-delta"):
+def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, version="", via="apply-changes"):
     """Batch-mark designer-confirmed decisions as In design and feedback items as Changed."""
     decision_ids = list(decision_ids or [])
     feedback_ids = list(feedback_ids or [])
@@ -1404,27 +1441,220 @@ def pending_notes():
 
 # ---------- roadmap snapshot: not-started requirements ----------
 
+def _snapshot_row(cells, quarter, section, link):
+    """One board row: the fields the dashboard uses, plus every column as written on the board."""
+    return {"name": cells.get("Name", ""), "section": section or cells.get("Section", "") or "—",
+            "month": cells.get("Month of Delivery", ""), "owner": cells.get("Owner", ""),
+            "designer": cells.get("Designer", ""), "status": cells.get("Design Status", ""),
+            "design_needed": cells.get("Design needed", ""), "prd": cells.get("PRD", ""),
+            "quarter": quarter, "link": link, "columns": cells}
+
+
 def parse_snapshot():
-    """records/roadmap-snapshot.md table → rows, quarter, source link."""
-    md = _read(SNAPSHOT)
+    """records/roadmap-snapshot.md → rows, quarter, source link.
+
+    The single-roadmap layout (one - Source: and - Quarter: line, one table with a Section column) returns its
+    quarter and link. The several-boards layout written by snapshot-write (## <quarter>, ### <product line> · <board
+    link>) returns "" for both; each row then carries its own "quarter" and "link"."""
+    md = _strip_fences(_read(SNAPSHOT))
     q = re.search(r"^- Quarter: ?(\d{4}-Q[1-4])", md, re.M)
-    link = re.search(r"^- Source: ?(.+)$", md, re.M)
+    src = re.search(r"^- Source: ?(.+)$", md, re.M)
+    legacy_quarter = q.group(1) if q else ""
+    legacy_link = src.group(1).strip() if src else ""
+    quarter, section, link = legacy_quarter, "", legacy_link
     rows, head = [], None
-    for line in _strip_fences(md).splitlines():
-        if not line.startswith("|") or re.match(r"^\|[\s|:-]+\|$", line):
+    for line in md.splitlines():
+        group = re.match(r"^## (\d{4}-Q[1-4]|Unscheduled)\s*$", line)
+        if group:
+            quarter, section, link, head = ("" if group.group(1) == UNSCHEDULED else group.group(1)), "", "", None
             continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        board = re.match(r"^### (.+?)(?: · (.+))?\s*$", line)
+        if board:
+            section, link, head = board.group(1).strip(), (board.group(2) or "").strip(), None
+            continue
+        if not line.startswith("|"):
+            if line.strip():
+                head = None
+            continue
+        if re.match(r"^\|[\s|:-]+\|$", line):
+            continue
+        cells = _table_cells(line)
         if head is None:
             head = cells
             continue
         row = dict(zip(head, cells))
-        if not row.get("Name"):
+        if row.get("Name"):
+            rows.append(_snapshot_row(row, quarter, section, link if link not in ("", "—") else ""))
+    return rows, legacy_quarter, legacy_link
+
+
+def snapshot_read_at():
+    m = re.search(r"^- Read at: ?(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)", _read(SNAPSHOT), re.M)
+    return m.group(1) if m else ""
+
+
+MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
+                                      "dec"), 1)}
+
+
+def _row_quarter(columns, today):
+    """Quarter column, else Month of Delivery (a month name or number in the nearest year ahead, or YYYY-MM)."""
+    q = (columns.get("Quarter") or "").strip()
+    m = re.search(r"(\d{4})\s*-?\s*Q([1-4])", q, re.I)
+    if m:
+        return f"{m.group(1)}-Q{m.group(2)}"
+    month = (columns.get("Month of Delivery") or "").strip().lower()
+    ym = re.match(r"(\d{4})-(\d{1,2})$", month)
+    if ym:
+        year, number = int(ym.group(1)), int(ym.group(2))
+    else:
+        number = MONTHS.get(month[:3]) or (int(month) if month.isdigit() and 1 <= int(month) <= 12 else None)
+        if not number:
+            return UNSCHEDULED
+        year = today.year + (1 if number < today.month - 3 else 0)
+    if not 1 <= number <= 12:
+        return UNSCHEDULED
+    return f"{year}-Q{(number - 1) // 3 + 1}"
+
+
+def write_snapshot(data, read_at=None):
+    """Overwrite the snapshot in the several-boards layout. Skills parse the boards; only this writes the file.
+
+    data: {"rows": [{"product_line": "...", "board": "[Name](link)", "quarter": "2027-Q1" (optional),
+                     "prd": "https://..." (optional), "columns": {"Name": ..., ...}}]}
+    Returns {"rows": count, "quarters": [...]}."""
+    if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
+        raise ValueError('Expected {"rows": [...]}.')
+    groups = {}
+    today = datetime.now().date()
+    for raw in data["rows"]:
+        if not isinstance(raw, dict) or not isinstance(raw.get("columns"), dict):
+            raise ValueError("Each row needs a columns object.")
+        columns = {_cell(k): _cell(v) for k, v in raw["columns"].items() if _cell(k)}
+        if not columns.get("Name"):
             continue
-        rows.append({"name": row.get("Name", ""), "section": row.get("Section", "—"),
-                     "month": row.get("Month of Delivery", ""), "owner": row.get("Owner", ""),
-                     "designer": row.get("Designer", ""), "status": row.get("Design Status", ""),
-                     "design_needed": row.get("Design needed", "")})
-    return rows, (q.group(1) if q else ""), (link.group(1).strip() if link else "")
+        if raw.get("prd"):
+            columns["PRD"] = _cell(raw["prd"])
+        quarter = _cell(raw.get("quarter")) or _row_quarter(columns, today)
+        if quarter != UNSCHEDULED and not re.fullmatch(r"\d{4}-Q[1-4]", quarter):
+            raise ValueError(f"Invalid quarter: {quarter}")
+        product = _cell(raw.get("product_line")) or "—"
+        board = _cell(raw.get("board")) or "—"
+        groups.setdefault(quarter, {}).setdefault((product, board), []).append(columns)
+    dated = sorted((q for q in groups if q != UNSCHEDULED), reverse=True)[:SNAPSHOT_QUARTERS]
+    keep = dated + ([UNSCHEDULED] if UNSCHEDULED in groups else [])
+    stamp = _cell(read_at) or datetime.now().strftime("%Y-%m-%d %H:%M")
+    out = ["# Roadmap snapshot", "",
+           "Rows on my requirement boards assigned to me, grouped by quarter. Written by `workbench.py snapshot-write`; "
+           "do not edit by hand. Format: `<plugin>/rules/formats.md`.", "", f"- Read at: {stamp}", ""]
+    count = 0
+    for quarter in keep:
+        out += [f"## {quarter}", ""]
+        for (product, board), rows in groups[quarter].items():
+            head = []
+            for row in rows:
+                head += [k for k in row if k not in head and k != "PRD"]
+            if any("PRD" in row for row in rows):
+                head.append("PRD")
+            out += [f"### {product} · {board}", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+            out += ["| " + " | ".join(row.get(k, "") for k in head) + " |" for row in rows]
+            out.append("")
+            count += len(rows)
+    with workspace_lock():
+        os.makedirs(os.path.dirname(SNAPSHOT), exist_ok=True)
+        _write(SNAPSHOT, "\n".join(out).rstrip("\n") + "\n")
+    return {"rows": count, "quarters": keep}
+
+
+def board_row(req):
+    """The snapshot row this requirement is bound to (Roadmap "· Row: <name>"), or None."""
+    name = roadmap_row_name(req.get("roadmap", ""))
+    if not name:
+        return None
+    rows, _, _ = parse_snapshot()
+    return next((r for r in rows if r["name"] == name), None)
+
+
+# ---------- requirement boards: ## Item sources in personal/sources.md (optional) ----------
+
+def item_sources(text=None):
+    """Rows of the ## Item sources table, as dicts keyed by ITEM_SOURCE_COLUMNS. [] when the table is absent."""
+    rows, head = [], None
+    for line in _section(_read(SOURCES) if text is None else text, "Item sources").splitlines():
+        if not line.startswith("|") or re.match(r"^\|[\s|:-]+\|$", line):
+            continue
+        cells = _table_cells(line)
+        if head is None:
+            head = cells
+            continue
+        row = dict(zip(head, cells))
+        if row.get("Product line"):
+            rows.append({k: row.get(k, "") or "—" for k in ITEM_SOURCE_COLUMNS})
+    return rows
+
+
+def _write_item_sources(md, rows):
+    table = ["| " + " | ".join(ITEM_SOURCE_COLUMNS) + " |", "|" + "---|" * len(ITEM_SOURCE_COLUMNS)]
+    table += ["| " + " | ".join(_cell(r.get(c)) or "—" for c in ITEM_SOURCE_COLUMNS) + " |" for r in rows]
+    m = re.search(r"^## Item sources[ \t]*\n", md, re.M)
+    if not m:
+        return md.rstrip("\n") + "\n\n## Item sources\n\n" + "\n".join(table) + "\n"
+    nxt = SECTION_START.search(md, m.end())
+    end = nxt.start() if nxt else len(md)
+    lines = md[m.end():end].split("\n")
+    first = next((i for i, l in enumerate(lines) if l.startswith("|")), None)
+    if first is None:
+        body = "\n".join(lines).rstrip("\n") + "\n\n" + "\n".join(table) + "\n\n"
+    else:
+        last = first
+        while last + 1 < len(lines) and lines[last + 1].startswith("|"):
+            last += 1
+        lines[first:last + 1] = table
+        body = "\n".join(lines)
+    return md[:m.end()] + body + md[end:]
+
+
+def change_item_source(action, product, board="", slug="", file_id=""):
+    """Add, edit (board link, slug, fileId), or remove one row of the Item sources table. Returns the rows."""
+    if action not in ("add", "set", "remove"):
+        raise ValueError("Unknown action.")
+    product = _clean(product, 60)
+    if not PRODUCT_NAME.fullmatch(product or ""):
+        raise ValueError("Product line: letters, numbers, spaces, and - & + . only.")
+    if board:
+        board = _clean_url(board)
+        host = (urlsplit(board).hostname or "").lower()
+        if urlsplit(board).scheme != "https" or not (host == "zoom.us" or host.endswith(".zoom.us")):
+            raise ValueError("A requirement board is a Zoom Doc: give its https://docs.zoom.us/... link.")
+    if slug and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}|pending", slug):
+        raise ValueError("Slug: lowercase letters, numbers, and hyphens only.")
+    if file_id and not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", file_id):
+        raise ValueError("fileId: letters, numbers, - and _ only.")
+    with workspace_lock():
+        md = _read(SOURCES)
+        if not md:
+            raise ValueError("personal/sources.md is missing; run onboarding first.")
+        rows = item_sources(md)
+        found = next((r for r in rows if r["Product line"].lower() == product.lower()), None)
+        if action == "add":
+            if found:
+                raise ValueError("This product line is already in the table.")
+            rows.append({"Product line": product, "Slug": slug or "pending",
+                         "Board": f"[{product} board]({board})" if board else "—", "fileId": file_id or "—",
+                         "Folder": product, "Filter": "default"})
+        elif not found:
+            raise ValueError("Can't find this product line in the Item sources table.")
+        elif action == "remove":
+            rows.remove(found)
+        else:
+            if board:
+                found["Board"], found["fileId"] = f"[{product} board]({board})", "—"
+            if slug:
+                found["Slug"] = slug
+            if file_id:
+                found["fileId"] = file_id
+        _write(SOURCES, _write_item_sources(md, rows).rstrip("\n") + "\n")
+        return rows
 
 
 def roadmap_row_name(roadmap):
@@ -1469,6 +1699,8 @@ def _roadmap_row(name):
     rows, quarter, link = parse_snapshot()
     row = next((r for r in rows if r["name"] == name), None) \
         or next((r for r in rows if norm_name(r["name"]) and norm_name(r["name"]) == norm_name(name)), None)
+    if row:   # the several-boards layout keeps quarter and link per row
+        quarter, link = row["quarter"] or quarter, row["link"] or link
     return row, quarter, link
 
 
@@ -1559,7 +1791,671 @@ def start(name, product, quarter, slug, column=IN_PROGRESS):
                            via="Start on the dashboard", reuse_folder=False)
 
 
+# ---------- new input (ported from v2.2) ----------
+
+def append_update(md, line):
+    """Add one "- date · source · text" line at the end of ## Updates (created when missing)."""
+    m = re.search(r"^## Updates[^\n]*\n", md, re.M)
+    if m:
+        nxt = re.search(r"^## ", md[m.end():], re.M)
+        at = m.end() + (nxt.start() if nxt else len(md) - m.end())
+        md = md[:at].rstrip("\n") + "\n" + line + "\n" + ("\n" + md[at:] if md[at:] else "")
+    else:
+        md = md.rstrip("\n") + "\n\n## Updates\n\n" + line + "\n"
+    return md.rstrip("\n") + "\n"
+
+
+def add_new_input(requirement, source, text, via="morning brief"):
+    """Append "New input: NI-xxx · board|zoom · text" under Updates. Returns the new NI id.
+
+    A board input for a requirement whose Requirement board capability is Off is not written; returns None."""
+    if source not in INPUT_SOURCES:
+        raise ValueError("Source must be board or zoom.")
+    text, via = _clean(text, 300).replace(" · ", " - "), _clean(via, 60) or "morning brief"
+    if not text:
+        raise ValueError("Say what changed.")
+    today, _ = _now()
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        if source == "board" and effective_capabilities(req)["Requirement board"]["value"] == "Off":
+            return None
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        used = [int(m.group(2)) for line in md.splitlines() for m in [NEW_INPUT.search(line)] if m]
+        ni = f"NI-{max(used, default=0) + 1:03d}"
+        _write(path, append_update(md, f"- {today} · {via} · New input: {ni} · {source} · {text}"))
+    return ni
+
+
+def handle_input(requirement, ni, outcome, via="conversation"):
+    """Append "Handled: NI-xxx → vN|ignored". Only for a pending input; never edits existing lines."""
+    if not re.fullmatch(r"NI-\d{3,}", ni or "") or not re.fullmatch(r"v[1-9]\d*|ignored", outcome or ""):
+        raise ValueError("Give an input like NI-004 and an outcome like v3 or ignored.")
+    today, _ = _now()
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        if ni not in req["pending_inputs"]:
+            raise ValueError(f"{ni} is not a pending input on this requirement.")
+        path = _ws_file(req["folder"], "status.md")
+        _write(path, append_update(_read(path), f"- {today} · {_clean(via, 60)} · Handled: {ni} → {outcome}"))
+
+
+# ---------- scope, capabilities, research.md (ported from v2.2) ----------
+
+MD_LINK = re.compile(r"^\[([^\]\n]+)\]\((https?://[^\s)]+)\)$")
+SESSION_ID = re.compile(r"[A-Za-z0-9_-]{8,80}")
+
+
+def _table_cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _cell(value):
+    return re.sub(r"\s+", " ", str(value if value is not None else "")).replace("|", "/").strip()[:500]
+
+
+def profile_capabilities(text=None):
+    """Capability defaults from ## Capabilities in profile.md; a missing section or line uses CAPABILITIES."""
+    out = dict(CAPABILITIES)
+    for line in _section(_read(PROFILE) if text is None else text, "Capabilities").splitlines():
+        m = re.match(r"^- ([A-Za-z ]+): (On|Off)\s*$", line.strip())
+        if m and m.group(1) in out:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def _scope_text(value, limit=120):
+    text = _clean(value, limit).replace(" · ", " - ")
+    if not text:
+        raise ValueError("The scope entry is empty.")
+    return text
+
+
+def _scope_entries(md):
+    """Lines under ## Scope -> (entries, capability overrides)."""
+    entries, overrides = [], {}
+    for line in _section(md, "Scope").splitlines():
+        m = SCOPE_LINE.match(line.strip())
+        if not m:
+            continue
+        kind, rest = m.group(1), m.group(2)
+        if kind == "Capability":
+            name, _, value = rest.rpartition(" · ")
+            if name in CAPABILITIES and value in CAPABILITY_VALUES:
+                overrides[name] = value
+            continue
+        if kind == "Keyword":
+            entries.append({"kind": kind, "name": rest.strip(), "link": "", "role": "", "state": "confirmed",
+                            "unresolved": "", "no_hits": 0})
+            continue
+        parts = [x.strip() for x in rest.split(" · ")]
+        first, extra = parts[0], parts[1:]
+        link = MD_LINK.match(first)
+        entry = {"kind": kind, "name": link.group(1) if link else first, "link": link.group(2) if link else "",
+                 "role": "", "state": "proposed", "unresolved": "", "no_hits": 0}
+        for x in extra:
+            if x in SCOPE_STATES:
+                entry["state"] = x
+            elif x.startswith("unresolved: "):
+                entry["unresolved"] = x[len("unresolved: "):]
+            elif re.fullmatch(r"no hits: \d+", x):
+                entry["no_hits"] = int(x.split(": ")[1])
+            elif not entry["role"]:
+                entry["role"] = x
+        entries.append(entry)
+    return entries, overrides
+
+
+def _scope_line(e):
+    if e["kind"] == "Keyword":
+        return f"- Keyword: {e['name']}"
+    label = f"[{e['name']}]({e['link']})" if e["link"] else e["name"]
+    parts = [label] + ([e["role"]] if e["role"] else []) + [e["state"]]
+    if e["unresolved"]:
+        parts.append(f"unresolved: {e['unresolved']}")
+    if e["no_hits"]:
+        parts.append(f"no hits: {e['no_hits']}")
+    return f"- {e['kind']}: " + " · ".join(parts)
+
+
+def _write_scope(md, entries, overrides):
+    """Rewrite ## Scope (placed before ## Updates); drop the section when it is empty."""
+    lines = [f"- Capability: {k} · {v}" for k, v in overrides.items()] + [_scope_line(e) for e in entries]
+    clean = _strip_fences(md)
+    m = SCOPE_HEAD.search(clean)
+    if m:
+        nxt = SECTION_START.search(md, m.end())
+        end = nxt.start() if nxt else len(md)
+        md = md[:m.start()] + md[end:]
+    if lines:
+        section = "## Scope\n\n" + "\n".join(lines) + "\n\n"
+        updates = re.search(r"^## Updates", _strip_fences(md), re.M)
+        md = md[:updates.start()] + section + md[updates.start():] if updates else md.rstrip("\n") + "\n\n" + section
+    return re.sub(r"\n{3,}", "\n\n", md).rstrip("\n") + "\n"
+
+
+def _match_scope(entry, kind, value):
+    value = (value or "").strip()
+    return entry["kind"] == kind and (entry["name"].lower() == value.lower() or (entry["link"] and entry["link"] == value))
+
+
+def _research_path(req):
+    status = _ws_file(req["folder"], "status.md")
+    path = os.path.join(os.path.dirname(status), RESEARCH_FILE)
+    if os.path.islink(path) or os.path.islink(path + ".tmp"):
+        raise ValueError("research.md must be a regular file in the requirement folder.")
+    return path
+
+
+def _research_skeleton(req):
+    return (f"# Research: {req['name']}\n\n> Written by design-brain through workbench.py. "
+            "Format: <plugin>/shared/research.md.\n\n- Checked through: —\n\n## Execution status\n\n"
+            f"{RESEARCH_STATUS_HEADER}\n|---|---|---|---|---|---|---|---|\n\n## Excluded\n")
+
+
+def _research_add(md, section, lines):
+    """Append lines at the end of a ## section (created at the end when missing)."""
+    m = re.search(rf"^## {re.escape(section)}[ \t]*\n", md, re.M)
+    if not m:
+        return md.rstrip("\n") + f"\n\n## {section}\n\n" + "\n".join(lines) + "\n"
+    nxt = SECTION_START.search(md, m.end())
+    at = nxt.start() if nxt else len(md)
+    body = md[m.end():at].rstrip("\n")
+    return md[:m.end()] + (body + "\n" if body.strip() else "\n") + "\n".join(lines) + "\n" + ("\n" + md[at:] if md[at:] else "")
+
+
+def excluded(req):
+    """[(kind, name, link)] listed under ## Excluded in research.md."""
+    out = []
+    for line in _section(_read(_research_path(req)), "Excluded").splitlines():
+        m = re.match(r"^- (Person|Channel|Meeting|Doc|Keyword): (.+?) · ", line.strip())
+        if m:
+            link = MD_LINK.match(m.group(2))
+            out.append((m.group(1), link.group(1) if link else m.group(2), link.group(2) if link else ""))
+    return out
+
+
+def _exclude(req, entry, reason, today):
+    path = _research_path(req)
+    md = _read(path) or _research_skeleton(req)
+    name = f"[{entry['name']}]({entry['link']})" if entry.get("link") else entry["name"]
+    _write(path, _research_add(md, "Excluded", [f"- {entry['kind']}: {name} · {reason} · {today}"]).rstrip("\n") + "\n")
+
+
+def scope_change(requirement, action, kind, value, *, link="", role="", state="proposed", unresolved="", via="dashboard"):
+    """Add, confirm, remove, resolve, or count a hit/miss on one ## Scope entry. Returns the entry list."""
+    if kind not in SCOPE_KINDS:
+        raise ValueError(f"Kind must be one of: {', '.join(SCOPE_KINDS)}.")
+    if action not in ("add", "confirm", "remove", "resolve", "miss", "hit"):
+        raise ValueError("Unknown scope action.")
+    if state not in SCOPE_STATES:
+        raise ValueError("State must be proposed or confirmed.")
+    value = _scope_text(value)
+    link = _clean_url(link) if link else ""
+    role, unresolved = (_clean(role, 40).replace(" · ", " - ") if role else ""), _clean(unresolved, 60).replace(" · ", " - ")
+    today, _ = _now()
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        entries, overrides = _scope_entries(md)
+        found = next((e for e in entries if _match_scope(e, kind, value) or (link and _match_scope(e, kind, link))), None)
+        if action == "add":
+            if found:
+                if state == "confirmed" and found["state"] != "confirmed":
+                    found["state"] = "confirmed"
+                else:
+                    return entries
+            else:
+                if state == "proposed" and any(k == kind and (n.lower() == value.lower() or (link and l == link))
+                                               for k, n, l in excluded(req)):
+                    raise ValueError("This entry was excluded earlier; it is not proposed again.")
+                entries.append({"kind": kind, "name": value, "link": link, "role": role,
+                                "state": "confirmed" if kind == "Keyword" else state,
+                                "unresolved": "" if link or kind == "Keyword" else (unresolved or ""), "no_hits": 0})
+        else:
+            if not found:
+                raise ValueError("Can't find this scope entry. The file may have just changed; refresh and try again.")
+            if action == "confirm":
+                found["state"] = "confirmed"
+            elif action == "resolve":
+                if link:
+                    found["link"], found["unresolved"] = link, ""
+                elif unresolved:
+                    found["unresolved"] = unresolved
+                else:
+                    raise ValueError("Give a link, or the reason it could not be resolved.")
+            elif action == "hit":
+                found["no_hits"] = 0
+            elif action == "miss":
+                if found["state"] != "proposed" or found["kind"] == "Keyword":
+                    return entries
+                found["no_hits"] += 1
+                if found["no_hits"] >= SCOPE_NO_HITS_LIMIT:
+                    entries.remove(found)
+                    _exclude(req, found, f"no hits ×{SCOPE_NO_HITS_LIMIT}", today)
+            else:
+                entries.remove(found)
+                _exclude(req, found, f"removed by the designer ({_clean(via, 40)})", today)
+        _write(path, _write_scope(md, entries, overrides))
+        return entries
+
+
+def effective_capabilities(req, profile_text=None):
+    """{name: {"value": On|Off, "default": On|Off, "overridden": bool}} for one requirement."""
+    defaults = profile_capabilities(profile_text)
+    _, overrides = _scope_entries(_read(_ws_file(req["folder"], "status.md")))
+    return {k: {"value": overrides.get(k, v), "default": v, "overridden": k in overrides} for k, v in defaults.items()}
+
+
+def data_tools(root=ROOT):
+    """Whether line C (online data) can run here: which data tools are on PATH and the last recorded sign-in check."""
+    installed = [t for t in DATA_TOOLS if shutil.which(t)]
+    ready = "mms-dashboard-cli" in installed and "mms-semantic-cli" in installed
+    check = connector_checks(root).get("data")
+    return {"installed": installed, "ready": ready, "last_check": check,
+            "status": "Not installed" if not ready else ("OK" if check and check["status"] == "ok" else "Check sign-in")}
+
+
+def set_capability(name, value, requirement=""):
+    """Workspace default (profile ## Capabilities) or a requirement override (## Scope Capability line)."""
+    if name not in CAPABILITIES or value not in CAPABILITY_VALUES:
+        raise ValueError(f"Capability must be one of: {', '.join(CAPABILITIES)}; value On or Off.")
+    with workspace_lock():
+        if not requirement:
+            md = _read(PROFILE)
+            if not re.search(r"^## Capabilities", md, re.M):
+                md = (md.rstrip("\n") + "\n\n## Capabilities\n\nWorkspace defaults for requirements. A requirement can "
+                      "override them in its status.md (## Scope). A missing line means the default (On, except Continuous tracking: Off).\n\n")
+            m = re.search(rf"^- {re.escape(name)}: (On|Off)[ \t]*$", md, re.M)
+            if m:
+                md = md[:m.start()] + f"- {name}: {value}" + md[m.end():]
+            else:
+                md = _research_add(md, "Capabilities", [f"- {name}: {value}"])
+            _write(PROFILE, md.rstrip("\n") + "\n")
+            return
+        req = _folder_requirement(requirement)
+        path = _ws_file(req["folder"], "status.md")
+        md = _read(path)
+        entries, overrides = _scope_entries(md)
+        if profile_capabilities().get(name) == value:
+            overrides.pop(name, None)
+        else:
+            overrides[name] = value
+        _write(path, _write_scope(md, entries, overrides))
+
+
+def research_log(requirement, data):
+    """Append Execution status rows and Tracking log lines to research.md and move Checked through.
+
+    data: {"status": [{"line", "source", "status", "results", "in_scope", "tokens", "estimated", "note"}],
+           "checked_through": "YYYY-MM-DD HH:MM", "tracking": ["- YYYY-MM-DD · Chat · … · [source](link)"]}"""
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object.")
+    today, _ = _now()
+    rows = []
+    for row in data.get("status") or []:
+        if not isinstance(row, dict) or row.get("line") not in RESEARCH_LINES or row.get("status") not in RESEARCH_STATUSES:
+            raise ValueError(f"Each status row needs line ({', '.join(RESEARCH_LINES)}) and status ({', '.join(RESEARCH_STATUSES)}).")
+
+        def num(key):
+            value = row.get(key, "")
+            if value in ("", None):
+                return "—"
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError(f"{key} must be a whole number.")
+            return str(value)
+        tokens = num("tokens")
+        if tokens != "—" and row.get("estimated"):
+            tokens = "~" + tokens
+        rows.append("| " + " | ".join([today, row["line"], _cell(row.get("source")) or "—", row["status"], num("results"),
+                                       num("in_scope"), tokens, _cell(row.get("note")) or ""]) + " |")
+    tracking = [_clean(x, 600) for x in data.get("tracking") or []]
+    if any(not x.startswith("- ") for x in tracking):
+        raise ValueError("Tracking lines start with '- '.")
+    checked = data.get("checked_through")
+    if checked and not re.fullmatch(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?", str(checked)):
+        raise ValueError("checked_through is YYYY-MM-DD HH:MM.")
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        path = _research_path(req)
+        md = _read(path) or _research_skeleton(req)
+        if rows:
+            if RESEARCH_STATUS_HEADER not in md:
+                md = _research_add(md, "Execution status", [RESEARCH_STATUS_HEADER, "|---|---|---|---|---|---|---|---|"])
+            md = _research_add(md, "Execution status", rows)
+        if tracking:
+            md = _research_add(md, "Tracking log", [f"### {today}", ""] + tracking)
+        if checked:
+            md = re.sub(r"^- Checked through: .*$", f"- Checked through: {checked}", md, count=1, flags=re.M)
+        _write(path, md.rstrip("\n") + "\n")
+
+
+def parse_research(req):
+    """Checked through, the latest status row per (line, source), all rows, and the token total for one requirement."""
+    md = _read(os.path.join(WORKSPACE, req["folder"], RESEARCH_FILE)) if req.get("folder") else ""
+    checked = re.search(r"^- Checked through: (.+)$", md, re.M)
+    rows = []
+    for line in _section(md, "Execution status").splitlines():
+        if not line.startswith("| 20"):
+            continue
+        cells = _table_cells(line)
+        if len(cells) < 8:
+            continue
+        tokens = cells[6]
+        rows.append({"date": cells[0], "line": cells[1], "source": cells[2], "status": cells[3],
+                     "results": int(cells[4]) if cells[4].isdigit() else None,
+                     "in_scope": int(cells[5]) if cells[5].isdigit() else None,
+                     "tokens": int(tokens.lstrip("~")) if tokens.lstrip("~").isdigit() else None,
+                     "estimated": tokens.startswith("~"), "note": cells[7]})
+    latest = {}
+    for r in rows:
+        latest[(r["line"], r["source"])] = r
+    return {"checked_through": checked.group(1).strip() if checked and checked.group(1).strip() != "—" else "",
+            "latest": list(latest.values()), "rows": rows, "tokens": sum(r["tokens"] or 0 for r in rows),
+            "estimated": any(r["estimated"] for r in rows)}
+
+
+TRACKING_LIMIT = 5
+
+
+def tracking_targets(requirement="", limit=TRACKING_LIMIT):
+    """Requirements continuous tracking should search now, oldest Checked through first, and the ones skipped.
+
+    Read only: unlike `scope list`, it does not mark the conversation, so the morning brief's other Zoom reads are
+    never blocked by one requirement's switch. Without --requirement: Continuous tracking On, Zoom assets On, Column
+    not Delivered or Closed, at most `limit`. With --requirement: that one, whatever its switches (reported)."""
+    reqs = [r for r in parse_requirements() if r["folder"] and r["record_id"]]
+    if requirement:
+        reqs = [_folder_requirement(requirement)]
+    picked, skipped = [], []
+    for r in reqs:
+        caps = {k: v["value"] for k, v in effective_capabilities(r).items()}
+        entries, _ = _scope_entries(_read(_ws_file(r["folder"], "status.md")))
+        item = {"requirement": r["record_id"], "name": r["name"], "column": r["column"],
+                "checked_through": parse_research(r)["checked_through"], "tracking": caps["Continuous tracking"],
+                "zoom_assets": caps["Zoom assets"], "pending_inputs": r["pending_inputs"],
+                "scope": [e for e in entries if e["kind"] == "Keyword" or e["state"] == "confirmed"],
+                "excluded": [{"kind": k, "name": n, "link": l} for k, n, l in excluded(r)]}
+        if requirement:
+            picked.append(item)
+        elif caps["Continuous tracking"] != "On" or r["column"] in (DELIVERED, CLOSED):
+            continue
+        elif caps["Zoom assets"] != "On":
+            skipped.append({**item, "reason": "Zoom assets Off"})
+        else:
+            picked.append(item)
+    picked.sort(key=lambda x: x["checked_through"] or "0000")
+    if not requirement and len(picked) > limit:
+        skipped += [{**x, "reason": f"over the limit of {limit} this run"} for x in picked[limit:]]
+        picked = picked[:limit]
+    return {"track": picked, "skipped": skipped}
+
+
+# ---------- which requirement a Claude conversation works on (for hooks/capability_guard.py) ----------
+
+def _active_path(root=ROOT):
+    return os.path.join(root, ACTIVE_FILE)
+
+
+def _active_load(root=ROOT):
+    try:
+        data = json.loads(_read(_active_path(root)) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _active_fresh(entry, now=None):
+    try:
+        at = datetime.strptime(entry["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return False
+    now = now or datetime.now(timezone.utc)
+    return 0 <= (now - at).total_seconds() <= ACTIVE_HOURS * 3600
+
+
+def set_active(session, requirement_id, root=ROOT):
+    """Record that this conversation works on this requirement (or clear it with requirement_id="")."""
+    if not SESSION_ID.fullmatch(session or ""):
+        return False
+    path = _active_path(root)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with workspace_lock(root):
+        data = {k: v for k, v in _active_load(root).items() if isinstance(v, dict) and _active_fresh(v)}
+        if requirement_id:
+            data[session] = {"requirement": requirement_id,
+                             "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        else:
+            data.pop(session, None)
+        _write(path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    import history
+    history._ignore_in_designer_git(root)
+    return True
+
+
+def active_requirement(session, root=ROOT):
+    """The requirement ID this conversation works on, or "" (none recorded, or older than ACTIVE_HOURS)."""
+    entry = _active_load(root).get(session or "")
+    return entry["requirement"] if isinstance(entry, dict) and _active_fresh(entry) else ""
+
+
+# ---------- materials (uploads), settings page, linked conversations (ported from v2.2) ----------
+
+MATERIALS = "materials"
+MATERIAL_TYPES = {".pdf": (b"%PDF",), ".docx": (b"PK\x03\x04",), ".png": (b"\x89PNG",), ".jpg": (b"\xff\xd8\xff",),
+                  ".jpeg": (b"\xff\xd8\xff",), ".md": (), ".txt": ()}
+MATERIAL_MAX = 25 * 1024 * 1024
+MATERIALS_TOTAL_MAX = 200 * 1024 * 1024
+SESSIONS_FILE = ".design-brain/sessions.json"
+MAX_LINKED = 200   # conversations kept per requirement
+
+
+def _mtime(path):
+    """Modified time as 'YYYY-MM-DD HH:MM' (local), or '' when it can't be read."""
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+    except OSError:
+        return ""
+
+
+def _material_name(name):
+    base = os.path.basename(str(name or "").replace("\\", "/")).lower()
+    stem, ext = os.path.splitext(base)
+    stem = re.sub(r"[^a-z0-9]+", "-", stem).strip("-")[:70].rstrip("-") or "file"
+    if ext not in MATERIAL_TYPES:
+        raise ValueError("Only PDF, DOCX, Markdown, text, PNG, and JPG files can be uploaded.")
+    return stem, ext
+
+
+def _materials_dir(req):
+    folder = os.path.dirname(_ws_file(req["folder"], "status.md"))
+    target = os.path.join(folder, MATERIALS)
+    if os.path.islink(target) or (os.path.exists(target) and not os.path.isdir(target)):
+        raise ValueError("materials/ must be a plain folder inside the requirement folder.")
+    return target
+
+
+def materials(req):
+    """Files in the requirement's materials/ folder: [{name, path, size, mtime}]."""
+    if not req.get("folder"):
+        return []
+    target = os.path.join(WORKSPACE, req["folder"], MATERIALS)
+    if os.path.islink(target) or not os.path.isdir(target):
+        return []
+    out = []
+    for name in sorted(os.listdir(target), key=str.lower):
+        p = os.path.join(target, name)
+        if name.startswith(".") or os.path.islink(p) or not os.path.isfile(p):
+            continue
+        out.append({"name": name, "path": f"{req['folder'].replace(os.sep, '/')}/{MATERIALS}/{name}",
+                    "size": os.path.getsize(p), "mtime": _mtime(p)})
+    return out
+
+
+def save_material(requirement, name, data):
+    """Save an uploaded file under the requirement's materials/ (new files only). Returns the saved name."""
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise ValueError("The file is empty.")
+    if len(data) > MATERIAL_MAX:
+        raise ValueError("Files can be at most 25 MB.")
+    stem, ext = _material_name(name)
+    magic = MATERIAL_TYPES[ext]
+    if magic and not any(data.startswith(m) for m in magic):
+        raise ValueError("The file's contents don't match its extension.")
+    if not magic:
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("Text files must be UTF-8.") from None
+    today, _ = _now()
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        target = _materials_dir(req)
+        used = sum(m["size"] for m in materials(req))
+        if used + len(data) > MATERIALS_TOTAL_MAX:
+            raise ValueError("materials/ can hold at most 200 MB per requirement.")
+        os.makedirs(target, exist_ok=True)
+        real = os.path.realpath(target)
+        if not real.startswith(os.path.realpath(WORKSPACE) + os.sep):
+            raise ValueError("materials/ is outside workspaces/.")
+        saved, n = stem + ext, 2
+        while os.path.lexists(os.path.join(real, saved)):
+            saved, n = f"{stem}-{n}{ext}", n + 1
+        fd = os.open(os.path.join(real, saved), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "wb") as f:
+            f.write(bytes(data))
+        path = _ws_file(req["folder"], "status.md")
+        _write(path, append_update(_read(path), f"- {today} · dashboard · Material added: {saved}"))
+    return saved
+
+
+PROFILE_TOP = ("Name", "Aliases", "Role", "Timezone", "Location")
+PROFILE_LANGUAGES = {"Document language": "Conversation and documents", "Prototype language": "Prototype interface copy"}
+PROFILE_SECTIONS = ("Platform", "Design options")
+PROFILE_SETTABLE = PROFILE_TOP + tuple(PROFILE_LANGUAGES) + PROFILE_SECTIONS
+
+
+def profile_settings(text=None):
+    """The fields the settings page shows, from personal/profile.md ("—" when missing)."""
+    md = _read(PROFILE) if text is None else text
+    top = md.split("\n## ", 1)[0]
+    out = {}
+    for key in PROFILE_TOP:
+        m = re.search(rf"^- {key}:[ \t]*(.*)$", top, re.M)
+        out[key] = m.group(1).strip() if m else "—"
+    languages = _section(md, "Languages")
+    for key, label in PROFILE_LANGUAGES.items():
+        m = re.search(rf"^- {re.escape(label)}(?: \([^\n]*\))?:[ \t]*(.*)$", languages, re.M)
+        out[key] = m.group(1).strip() if m else "—"
+    for key in PROFILE_SECTIONS:
+        out[key] = _section(md, key).strip() or "—"
+    return out
+
+
+def set_profile(field, value):
+    """Change one settings-page field in personal/profile.md, keeping every other line."""
+    if field not in PROFILE_SETTABLE:
+        raise ValueError(f"Field must be one of: {', '.join(PROFILE_SETTABLE)}.")
+    value = _clean(value, 500 if field in PROFILE_SECTIONS else 120) or "—"
+    if field in PROFILE_TOP + tuple(PROFILE_LANGUAGES) and value.startswith("#"):
+        raise ValueError("The value can't start with #.")
+    if field in PROFILE_SECTIONS and re.search(r"^#", value, re.M):
+        raise ValueError("Lines can't start with #.")
+    with workspace_lock():
+        md = _read(PROFILE)
+        if not md:
+            raise ValueError("personal/profile.md is missing; run onboarding first.")
+        if field in PROFILE_TOP:
+            md, _ = _set_field_text(md, field, value)
+        elif field in PROFILE_LANGUAGES:
+            label = PROFILE_LANGUAGES[field]
+            m = re.search(rf"^- {re.escape(label)}((?: \([^\n]*\))?):[ \t]*.*$", md, re.M)
+            if m:
+                md = md[:m.start()] + f"- {label}{m.group(1)}: {value}" + md[m.end():]
+            else:
+                md = _research_add(md, "Languages", [f"- {label}: {value}"])
+        else:
+            m = re.search(rf"^## {re.escape(field)}[ \t]*\n", md, re.M)
+            if m:
+                nxt = SECTION_START.search(md, m.end())
+                end = nxt.start() if nxt else len(md)
+                md = md[:m.end()] + "\n" + value + "\n\n" + md[end:].lstrip("\n")
+            else:
+                md = md.rstrip("\n") + f"\n\n## {field}\n\n{value}\n"
+        _write(PROFILE, re.sub(r"\n{3,}", "\n\n", md).rstrip("\n") + "\n")
+
+
+def _sessions_load(path):
+    try:
+        data = json.loads(_read(path) or "{}")
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def sessions(req_id, root=ROOT, include_hidden=False):
+    """Conversations linked to a requirement, most recently active first. Only ids and times are stored:
+    nothing the designer typed is kept in the workspace."""
+    entries = _sessions_load(os.path.join(root, SESSIONS_FILE)).get(req_id)
+    out = [e for e in entries or [] if isinstance(e, dict) and isinstance(e.get("session"), str)
+           and (include_hidden or not e.get("hidden"))]
+    return sorted(out, key=lambda e: str(e.get("last_at", "")), reverse=True)
+
+
+def link_session(req_id, session=None, root=ROOT, unhide=False):
+    """Link a Claude conversation to a requirement in sessions.json. The conversation is the current one
+    (CLAUDE_CODE_SESSION_ID) unless given. Returns True when linked; quietly False without a session id.
+    unhide: linked again on purpose (/req), so a conversation the designer unlinked shows again."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID", "") if session is None else session
+    if not REQUIREMENT_ID.fullmatch(req_id or "") or not SESSION_ID.fullmatch(session or ""):
+        return False
+    path = os.path.join(root, SESSIONS_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with workspace_lock(root):
+        data = _sessions_load(path)
+        entries = data.get(req_id) if isinstance(data.get(req_id), list) else []
+        entry = next((e for e in entries if isinstance(e, dict) and e.get("session") == session), None)
+        if entry:
+            entry["last_at"] = now
+            if unhide:
+                entry["hidden"] = False
+        else:
+            entries.append({"session": session, "first_at": now, "last_at": now, "hidden": False})
+        data[req_id] = entries[-MAX_LINKED:]
+        _write(path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    import history
+    history._ignore_in_designer_git(root)
+    return True
+
+
+def hide_session(req_id, session, root=ROOT):
+    """Unlink a conversation from a requirement on the dashboard (hidden: true; it stays in the file)."""
+    if not REQUIREMENT_ID.fullmatch(req_id or "") or not SESSION_ID.fullmatch(session or ""):
+        raise ValueError("Give a requirement ID and a conversation id.")
+    path = os.path.join(root, SESSIONS_FILE)
+    with workspace_lock(root):
+        data = _sessions_load(path)
+        entry = next((e for e in (data.get(req_id) or []) if isinstance(e, dict) and e.get("session") == session), None)
+        if not entry:
+            raise ValueError("This conversation is not linked to the requirement. Refresh and try again.")
+        entry["hidden"] = True
+        _write(path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+
+
+def requirement_choices():
+    """Requirements with a folder and an ID, for /req: In progress first, then Waiting, Not started, the rest."""
+    order = {IN_PROGRESS: 0, WAITING: 1, NOT_STARTED: 2}
+    return sorted((r for r in parse_requirements() if r["folder"] and r["record_id"]),
+                  key=lambda r: (order.get(r["column"], 3), r["name"].lower()))
+
+
 def _cli(argv):
+    if argv[:1] == ["history"]:     # version history (Design Git); the commands are in scripts/history.py
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import history
+        return history.main(argv[1:])
     import argparse
     ap = argparse.ArgumentParser(prog="workbench.py", description="Create requirements and backfill their IDs.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1613,11 +2509,154 @@ def _cli(argv):
     exp.add_argument("--root", help="workspace folder (default: current directory)")
     exp.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
     exp.add_argument("--output", default="", help="output zip path (default: outputs/YYYY-MM-DD-export-<slug>.zip)")
+    sc = sub.add_parser("scope", help="list, add, confirm, remove, resolve, or count hit/miss on ## Scope entries")
+    sc.add_argument("action", choices=("list", "add", "confirm", "remove", "resolve", "miss", "hit"))
+    sc.add_argument("--root", help="workspace folder (default: current directory)")
+    sc.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    sc.add_argument("--kind", choices=tuple(k.lower() for k in SCOPE_KINDS))
+    sc.add_argument("--value", default="", help="name (or the link for an existing entry)")
+    sc.add_argument("--link", default="")
+    sc.add_argument("--role", default="")
+    sc.add_argument("--state", default="proposed", choices=SCOPE_STATES)
+    sc.add_argument("--unresolved", default="", help="why only a name is known: pending, not found, 2 matches")
+    cap = sub.add_parser("capability", help="set a capability default (workspace) or a requirement override")
+    cap.add_argument("--root", help="workspace folder (default: current directory)")
+    cap.add_argument("--scope", required=True, choices=("workspace", "requirement"))
+    cap.add_argument("--requirement", default="")
+    cap.add_argument("--name", required=True, choices=tuple(CAPABILITIES))
+    cap.add_argument("--value", required=True, choices=CAPABILITY_VALUES)
+    rl = sub.add_parser("research-log", help="append status rows and tracking lines to research.md (JSON on stdin)")
+    rl.add_argument("--root", help="workspace folder (default: current directory)")
+    rl.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    ni = sub.add_parser("new-input", help="flag something that may change a requirement's design (New input: NI-xxx)")
+    ni.add_argument("--root", help="workspace folder (default: current directory)")
+    ni.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    ni.add_argument("--source", required=True, choices=INPUT_SOURCES)
+    ni.add_argument("--text", required=True, help="who · what changed, one line")
+    ni.add_argument("--via", default="morning brief", help="where it was seen (Updates source)")
+    hi = sub.add_parser("handle-input", help="record how a new input was handled")
+    hi.add_argument("--root", help="workspace folder (default: current directory)")
+    hi.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    hi.add_argument("--input", required=True, help="NI-xxx")
+    hi.add_argument("--outcome", required=True, help="vN (the version that took it in) or ignored")
+    tt = sub.add_parser("tracking-targets", help="requirements continuous tracking should search now (read only)")
+    tt.add_argument("--root", help="workspace folder (default: current directory)")
+    tt.add_argument("--requirement", default="", help="only this requirement, whatever its switches")
+    snap = sub.add_parser("snapshot-write", help="overwrite records/roadmap-snapshot.md from board rows (JSON on stdin)")
+    snap.add_argument("--root", help="workspace folder (default: current directory)")
+    snap.add_argument("--json", default="-", help="- (stdin)")
+    srcs = sub.add_parser("sources", help="list or change the ## Item sources table (requirement boards)")
+    srcs.add_argument("action", choices=("list", "add", "set", "remove"))
+    srcs.add_argument("--root", help="workspace folder (default: current directory)")
+    srcs.add_argument("--product", default="", help="product line")
+    srcs.add_argument("--board", default="", help="https://docs.zoom.us/... link")
+    srcs.add_argument("--slug", default="")
+    srcs.add_argument("--file-id", default="")
+    act = sub.add_parser("active", help="show or clear the requirement this conversation works on")
+    act.add_argument("--root", help="workspace folder (default: current directory)")
+    act.add_argument("--clear", action="store_true")
+    ls = sub.add_parser("link-session", help="link this Claude conversation to a requirement (sessions.json)")
+    ls.add_argument("--root", help="workspace folder (default: current directory)")
+    ls.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    ls.add_argument("--session", default=None, help="conversation id (default: CLAUDE_CODE_SESSION_ID)")
+    rq = sub.add_parser("requirements", help="numbered list of requirements with a folder, In progress first (for /req)")
+    rq.add_argument("--root", help="workspace folder (default: current directory)")
+    prof = sub.add_parser("profile", help="show or change a settings field in personal/profile.md")
+    prof.add_argument("action", choices=("show", "set"))
+    prof.add_argument("--root", help="workspace folder (default: current directory)")
+    prof.add_argument("--field", default="", help=", ".join(PROFILE_SETTABLE))
+    prof.add_argument("--value", default="")
     a = ap.parse_args(argv)
     if not os.path.isfile(PROFILE):
         print(f"Not a Design Brain workspace (no personal/profile.md): {ROOT}", file=sys.stderr)
         return 1
     try:
+        if a.cmd == "scope":
+            if a.action == "list":
+                req = _folder_requirement(a.requirement)
+                entries, _ = _scope_entries(_read(_ws_file(req["folder"], "status.md")))
+                session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+                if req["record_id"]:
+                    set_active(session, req["record_id"])   # the capability guard now applies this requirement's switches
+                    link_session(req["record_id"], session)  # shows on the dashboard's Conversations tab
+                print(json.dumps({"requirement": req["record_id"] or req["name"], "entries": entries,
+                                  "capabilities": effective_capabilities(req),
+                                  "data_tools": data_tools(),
+                                  "excluded": [{"kind": k, "name": n, "link": l} for k, n, l in excluded(req)]},
+                                 ensure_ascii=False, indent=2))
+                return 0
+            if not a.kind or not (a.value or a.link):
+                raise ValueError("Give --kind and --value.")
+            entries = scope_change(a.requirement, a.action, a.kind.capitalize(), a.value or a.link, link=a.link,
+                                   role=a.role, state=a.state, unresolved=a.unresolved, via="conversation")
+            print(json.dumps(entries, ensure_ascii=False))
+            return 0
+        if a.cmd == "capability":
+            if (a.scope == "requirement") != bool(a.requirement):
+                raise ValueError("Use --requirement with --scope requirement only.")
+            set_capability(a.name, a.value, a.requirement)
+            print(f"{a.name}: {a.value}")
+            return 0
+        if a.cmd == "research-log":
+            research_log(a.requirement, json.load(sys.stdin))
+            print("research.md updated")
+            return 0
+        if a.cmd == "snapshot-write":
+            if a.json != "-":
+                raise ValueError("Pass the rows as JSON on stdin with --json -.")
+            print(json.dumps(write_snapshot(json.load(sys.stdin)), ensure_ascii=False))
+            return 0
+        if a.cmd == "sources":
+            if a.action == "list":
+                rows = item_sources()
+            elif not a.product:
+                raise ValueError("Give --product.")
+            else:
+                rows = change_item_source(a.action, a.product, a.board, a.slug, a.file_id)
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "tracking-targets":
+            print(json.dumps(tracking_targets(a.requirement), ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "new-input":
+            ni = add_new_input(a.requirement, a.source, a.text, a.via)
+            print(ni or "Not recorded: Requirement board is Off for this requirement.")
+            return 0
+        if a.cmd == "handle-input":
+            handle_input(a.requirement, a.input, a.outcome)
+            print(f"{a.input} → {a.outcome}")
+            return 0
+        if a.cmd == "link-session":
+            req = _folder_requirement(a.requirement)
+            if not req["record_id"]:
+                raise ValueError("This requirement has no ID yet, so a conversation can't be linked to it.")
+            if not link_session(req["record_id"], a.session, unhide=True):
+                print("No conversation id: run this inside a Claude Code conversation, or pass --session.", file=sys.stderr)
+                return 1
+            print(f"Linked this conversation to {req['record_id']} · {req['name']}.")
+            return 0
+        if a.cmd == "requirements":
+            reqs = requirement_choices()
+            for i, r in enumerate(reqs, 1):
+                print(f"{i}. {r['record_id']} · {r['name']} · {r['column']}")
+            if not reqs:
+                print("No requirements with a folder yet.")
+            return 0
+        if a.cmd == "profile":
+            if a.action == "show":
+                print(json.dumps(profile_settings(), ensure_ascii=False, indent=2))
+            else:
+                set_profile(a.field, a.value)
+                print(f"Saved {a.field}.")
+            return 0
+        if a.cmd == "active":
+            session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+            if a.clear:
+                set_active(session, "")
+                print("Cleared: this conversation no longer works on a requirement.")
+            else:
+                print(active_requirement(session) or "No requirement recorded for this conversation.")
+            return 0
         if a.cmd == "export":
             result = export_requirement(a.requirement, a.output)
             print(json.dumps(result, ensure_ascii=False, indent=2))

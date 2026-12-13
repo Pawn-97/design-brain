@@ -13,7 +13,7 @@ Look at Zoom activity and requirement folders together like a colleague. Raise s
 - **Writing to Zoom** (meetings, Zoom Docs, sharing): show content and get explicit approval every time.
 - **Messages:** never send on the designer's behalf; produce drafts only.
 - **Product facts:** cite a Zoom Technical Library page (`<plugin>/shared/technical-library.md`). Behavior seen only in Zoom meetings/chats/docs stays `Unconfirmed` until verified in Technical Library.
-- **Privacy:** never write customer PII (emails, phone numbers), raw transcripts, passwords, or API keys to local files (checked by `lint.py --workspace .`).
+- **Privacy:** never write customer PII (emails, phone numbers), raw transcripts, passwords, or API keys to local files; online data is written as aggregates only, never account or user identifiers (checked by `lint.py --workspace .`).
 - **Workspace (`workspaces/`):** only write `status.md`, `decisions.md`, `review-feedback.md`, and new design deliverables (via `design-brain` or `show-me`); ask before moving, renaming, or deleting requirement folders.
 - **`personal/`:** only the designer adds people to the main table in `team.md`; mark inferred details `(unsure)`.
 

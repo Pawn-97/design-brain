@@ -432,6 +432,174 @@
     header.top .language { justify-self: end; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  /* ---------- requirement page, row page, settings (v2.2) ---------- */
+  .page { max-width: 1080px; }
+  .open-page { margin: 6px 0 10px; font-size: 13px; }
+  .pg-back { font-size: 13px; border: 0; color: var(--muted); }
+  .pg-back:hover { color: var(--accent); }
+  .pg-head { margin: 10px 0 18px; }
+  .pg-title { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
+  .pg-title h1 { font: 500 28px/1.25 var(--serif); margin: 0; letter-spacing: -.01em; }
+  .pg-title select, .pg-sel { font: 13px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; }
+  .pg-meta { color: var(--muted); font-size: 13px; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 0; }
+  .pg-meta > span:not(:last-child)::after { content: "·"; margin: 0 8px; color: var(--faint); }
+  .pg-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 18px 0 20px; }
+  .pg-tabs button { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; margin-bottom: -1px; cursor: pointer; }
+  .pg-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .pg-tabs button:hover { color: var(--ink); }
+  .pg-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 16px; }
+  .pg-card > h2, .pg-h2 { font: 500 17px/1.3 var(--serif); margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .pg-h2 small, .pg-card > h2 small { font: 12px var(--sans); color: var(--muted); }
+  .pg-note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+  .pg-warn { background: var(--accent-soft); color: var(--ink-2); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 14px; }
+  .btn { font: 13px var(--sans); color: var(--ink-2); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+  .btn:hover { border-color: var(--ink-2); color: var(--ink); }
+  .btn.pri { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn.pri:hover { opacity: .88; }
+  .btn.sm { font-size: 12px; padding: 2px 8px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  /* flow chart */
+  .flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 10px; }
+  .fnode { flex: 1 0 104px; min-width: 104px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; font: 13px var(--sans); color: var(--ink); position: relative; }
+  .fnode:hover { border-color: var(--ink-2); }
+  .fnode b { display: block; font-weight: 600; font-size: 13.5px; }
+  .fnode .st { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .fnode .sub { display: block; font-size: 11.5px; color: var(--faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fnode.done .st { color: var(--moss); }
+  .fnode.in_progress { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+  .fnode.in_progress .st { color: var(--accent); }
+  .fnode.stale { border-color: #c99a2e; background: color-mix(in srgb, #e9b949 10%, var(--sheet)); }
+  .fnode.stale .st { color: #a3741a; font-weight: 600; }
+  .fnode.not_started, .fnode.skipped { opacity: .62; }
+  .fnode .pause { position: absolute; top: 8px; right: 9px; color: var(--accent); font-size: 11px; }
+  .farrow { flex: none; width: 18px; align-self: center; text-align: center; color: var(--faint); }
+  /* activity */
+  .act-bar { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 6px; gap: 12px; flex-wrap: wrap; }
+  .act-bar h2 { font: 500 17px var(--serif); margin: 0; }
+  .act { list-style: none; margin: 0; padding: 0; }
+  .act > li { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: start; padding: 11px 2px; border-bottom: 1px solid var(--rule); }
+  .act > li.pin { background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 8px; padding: 11px 10px; border-bottom: 0; margin-bottom: 6px; }
+  .act .ty { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .act .ty.v { color: var(--moss); font-weight: 600; }
+  .act .ty.ni { color: var(--accent); font-weight: 600; }
+  .act .tx { min-width: 0; }
+  .act .tx small { display: block; color: var(--muted); font-size: 12px; }
+  .act .ac { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .act details { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .act details summary { cursor: pointer; }
+  /* scope chips */
+  .sc-group { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--rule); align-items: start; }
+  .sc-group:last-of-type { border-bottom: 0; }
+  .sc-group > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
+  .sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sc-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule-2); background: var(--sheet); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12.5px; max-width: 100%; }
+  .sc-chip.proposed { border-style: dashed; background: transparent; }
+  .sc-chip .ai { font-size: 10.5px; color: var(--accent); border: 1px solid var(--accent-soft); border-radius: 4px; padding: 0 4px; }
+  .sc-chip .un { font-size: 11px; color: #a3741a; }
+  .sc-chip .role { color: var(--muted); font-size: 11.5px; }
+  .sc-chip button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 4px; border-radius: 50%; }
+  .sc-chip button:hover { color: var(--accent); }
+  .sc-chip button.ok:hover { color: var(--moss); }
+  .sc-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+  .sc-form input, .sc-form select { font: 13px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; }
+  .sc-form input { flex: 1 1 160px; }
+  .seg2 { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; }
+  .seg2 button { border: 0; background: var(--sheet); padding: 5px 9px; font: 12px var(--sans); color: var(--muted); cursor: pointer; }
+  .seg2 button.on { background: var(--ink); color: var(--paper); }
+  /* capabilities, settings rows */
+  .caps { display: grid; grid-template-columns: 150px 120px 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+  .caps .nm { font-weight: 600; }
+  .caps .res { color: var(--ink-2); }
+  .caps .res small { color: var(--muted); }
+  .tog { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; font: 13px var(--sans); color: var(--ink-2); padding: 0; }
+  .tog i { width: 30px; height: 17px; border-radius: 999px; background: var(--track); position: relative; transition: background .15s; }
+  .tog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--sheet); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+  .tog.on i { background: var(--moss); }
+  .tog.on i::after { left: 15px; }
+  .tog.na i { background: color-mix(in srgb, var(--moss) 35%, var(--track)); }
+  .tog small { color: var(--muted); font-size: 11.5px; }
+  .tokens { margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
+  .tokbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--track); margin: 6px 0 4px; }
+  .tokbar i { display: block; height: 100%; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv .k { color: var(--muted); }
+  .rows { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .rows th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--rule); }
+  .rows td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .rows tr:last-child td { border-bottom: 0; }
+  .conn { display: grid; grid-template-columns: 16px 170px 1fr auto; gap: 4px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .conn:last-of-type { border-bottom: 0; }
+  .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
+  .conn .dot.ok { background: var(--moss); }
+  .conn .dot.bad { background: var(--accent); }
+  .conn.old { opacity: .6; }
+  .conn .fix { grid-column: 3 / 5; color: var(--muted); font-size: 12px; }
+  .conn .age { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .drop { display: block; cursor: pointer; border: 1px dashed var(--rule-2); border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .mat { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 4px 0; }
+  .mat small { color: var(--muted); }
+  .convs .cv { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+  .convs .cv small { display: block; color: var(--muted); font-size: 12px; }
+  .ni-dot { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--accent); font-weight: 600; }
+  .ni-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .diff { font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; background: color-mix(in srgb, var(--ink) 4%, transparent); border-radius: 8px; padding: 10px; margin-top: 10px; }
+  .diff .a { background: color-mix(in srgb, var(--moss) 18%, transparent); }
+  .diff .d { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .diff span { display: block; min-height: 1.5em; }
+  .diff .h { color: var(--muted); }
+  .inline-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .inline-form input, .inline-form textarea { font: 13px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; flex: 1 1 220px; }
+  .vlist { font-size: 13px; }
+  .vlist > div { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .vlist .tag { margin: 0; }
+  button.lnk { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; text-align: left; }
+  /* file cards (outputs, inputs) */
+  .fcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .fcard { display: flex; gap: 10px; align-items: flex-start; text-align: left; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; color: var(--ink); font: 13px var(--sans); cursor: pointer; text-decoration: none; min-width: 0; }
+  a.fcard { border-bottom: 1px solid var(--rule); }
+  .fcard:hover { border-color: var(--ink-2); }
+  .fcard .fi { flex: none; width: 30px; height: 36px; border-radius: 5px; background: var(--sheet); border: 1px solid var(--rule-2); display: flex; align-items: flex-end; justify-content: center; font: 600 9px var(--mono); color: var(--muted); padding-bottom: 4px; text-transform: uppercase; }
+  .fcard .fi.html { color: var(--accent); }
+  .fcard .fi.md { color: var(--moss); }
+  .fcard .fb { min-width: 0; flex: 1; }
+  .fcard .fn { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fcard .fm { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .fcard .fd { display: block; color: var(--ink-2); font-size: 12px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fcard .new { font: 600 10.5px var(--sans); color: var(--moss); margin-left: 6px; }
+  .fcard.old { opacity: .78; }
+  /* icon button, status menu */
+  .ibtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--sheet); color: var(--ink-2); cursor: pointer; padding: 0; vertical-align: middle; }
+  .ibtn:hover { border-color: var(--ink-2); color: var(--ink); }
+  .ibtn svg { width: 14px; height: 14px; }
+  .ibtn.busy svg { animation: spin 1s linear infinite; }
+  .sync-meta { display: inline-flex; align-items: center; gap: 8px; font: 12px var(--sans); color: var(--muted); }
+  .menu { position: relative; display: inline-block; }
+  .menu > button { font: 13px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .menu > button::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); }
+  .menu > button:hover { border-color: var(--ink-2); }
+  .menu ul { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; list-style: none; margin: 0; padding: 4px; min-width: 132px; background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 10px; box-shadow: var(--shadow); }
+  .menu li button { width: 100%; text-align: left; border: 0; background: none; font: 13px var(--sans); color: var(--ink-2); padding: 6px 10px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .menu li button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  .menu li button.on { color: var(--ink); font-weight: 600; }
+  .menu li button.on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .menu li button:not(.on)::before { content: ""; width: 6px; }
+  /* connections with toggles */
+  .conn2 { display: grid; grid-template-columns: 180px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .conn2:last-child { border-bottom: 0; }
+  .conn2 b { font-weight: 600; }
+  .conn2 .cs { color: var(--ink-2); }
+  .conn2 .cs small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .conn2 .cs .warn { color: #a3741a; }
+  .tog:disabled { cursor: default; opacity: .7; }
+  .tog.locked i { background: color-mix(in srgb, var(--moss) 70%, var(--track)); }
+  .tog.locked i::after { left: 15px; }
+  .cv-link { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px; margin: 0 -12px; border-radius: 8px; align-items: center; color: inherit; border: 0; text-decoration: none; }
+  .cv-link:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .cv-link small { display: block; color: var(--muted); font-size: 12px; }
+  .cv-link .go { color: var(--muted); font-size: 12px; }
+  .act .ty.trk { color: var(--accent); font-weight: 600; }
+  .act .ty.dsg { color: var(--moss); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -493,9 +661,6 @@
         <button class="refresh" id="open-search" title="Search workspace (⌘K)">
           <span data-copy="Search">Search</span><span class="kbd-hint">⌘K</span>
         </button>
-        <button class="refresh" id="weekly-digest" data-copy-prompt="">
-          <span data-copy="Weekly digest">Weekly digest</span>
-        </button>
         <button class="refresh" id="refresh" title="Re-read records, memory, outputs, and workspaces">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
           <span data-copy="Refresh">Refresh</span>
@@ -503,6 +668,10 @@
         <button class="refresh theme" id="theme" title="Switch light / dark">
           <svg class="moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.2 10.2A5.6 5.6 0 0 1 5.8 2.8a5.6 5.6 0 1 0 7.4 7.4Z"/></svg>
           <svg class="sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>
+        </button>
+        <button class="refresh" id="open-settings" title="Settings: profile, requirement boards, connections">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>
+          <span data-copy="Settings">Settings</span>
         </button>
         <div class="language" id="language" role="group" aria-label="Language">
           <button type="button" data-language="zh" lang="zh-Hans" aria-label="中文" aria-pressed="false">中</button>
@@ -513,6 +682,7 @@
     </div>
   </header>
 
+  <div id="home">
   <details id="field-issues" class="field-issues" hidden>
     <summary id="field-issues-summary"></summary>
     <ul id="field-issues-files"></ul>
@@ -540,6 +710,8 @@
     <div class="board" id="board"></div>
     <div id="history" hidden></div>
   </section>
+  </div>
+  <main id="page" class="page" hidden></main>
 </div>
 
 <div class="reader-mask" id="mask"></div>
@@ -696,10 +868,8 @@ function renderHeader() {
   $("knight").querySelector("title").textContent = t("Click for another line");
   $("stamp").parentElement.title = t("The dashboard is a snapshot; it updates on Refresh or after a skill runs");
   $("open-search").title = t("Search workspace (⌘K)");
-  const weeklyPrompt = promptText("weekly-digest");
-  $("weekly-digest").dataset.copyPrompt = weeklyPrompt;
-  $("weekly-digest").title = weeklyPrompt;
   $("refresh").title = t("Re-read records, memory, outputs, and workspaces");
+  $("open-settings").title = t("Settings: profile, requirement boards, connections");
   $("close").title = t("Close (Esc)");
   renderConnectors();
   syncTheme();
@@ -921,9 +1091,6 @@ function promptText(kind, ctx = {}) {
   const refEn = ctx.ref ? (ctx.name && ctx.ref !== ctx.name ? `${ctx.ref} (${ctx.name})` : ctx.ref) : (ctx.name || "");
   const map = {
     "morning-brief": zh ? "生成今天的早报" : "Run my morning brief",
-    "weekly-digest": zh
-      ? "汇总本周所有需求的 status.md 进展、已拍板决策与已完成事项，帮我起草一份简洁的本周设计周报草稿（不发送，仅输出草稿）"
-      : "Summarize this week's requirement updates, settled decisions, and closed items into a concise weekly design digest draft (do not send)",
     "process-notes": zh ? "处理看板备注" : "Process the dashboard notes",
     "meeting-prep": zh ? `帮我准备会议「${ctx.meeting}」的会前简报` : `Prep for meeting "${ctx.meeting}"`,
     "meeting-followup": zh ? `整理会议「${ctx.meeting}」的会后纪要和待办` : `Run meeting follow-up for "${ctx.meeting}"`,
@@ -931,7 +1098,7 @@ function promptText(kind, ctx = {}) {
     "draft-followup": zh ? `帮我起草 ${ctx.id}（${ctx.title}）的礼貌催办消息` : `Draft a polite follow-up for ${ctx.id} (${ctx.title})`,
     "start-design": zh ? `用 design-brain 开始需求 ${ref}` : `Start design-brain for ${refEn}`,
     "continue-design": zh ? `用 design-brain 继续推进需求 ${ref}` : `Continue design-brain for ${refEn}`,
-    "apply-delta": zh ? `执行 Apply Delta，把需求 ${ref} 的未进设计决策和评审反馈同步到原型` : `Apply pending changes (Apply Delta) for ${refEn}`,
+    "apply-changes": zh ? `应用改动：把需求 ${ref} 已定但还没进设计的决策和评审反馈改进原型` : `Apply changes for ${refEn}: put its settled decisions and review feedback into the prototype`,
     "sync-figma": zh ? `同步需求 ${ref} 的 Figma 评论` : `Sync Figma comments for ${refEn}`,
     "review-proto": zh ? `评审需求 ${ref} 的低保真原型` : `Review the low-fidelity prototype for ${refEn}`,
     "build-hifi": zh ? `把需求 ${ref} 的低保真原型升级为 ZoomKit 高保真原型` : `Build the ZoomKit high-fidelity prototype for ${refEn}`,
@@ -1026,6 +1193,7 @@ function reqCard(r) {
   const decisions = countText(r.open_decisions.length, "{count} decision not in design", "{count} decisions not in design");
   const pendingFb = r.pending_feedback || 0;
   const overdueW = r.overdue_waits || 0;
+  const pendingInputs = (r.pending_inputs || []).length;
   const tags = [
     r.open_decisions.length ? `<span class="tag red">${decisions}</span>` : "",
     pendingFb ? `<span class="tag amber">${t("{count} feedback pending", { count: pendingFb })}</span>` : "",
@@ -1034,7 +1202,7 @@ function reqCard(r) {
     ...assetTags(r),
   ].filter(Boolean).join("");
   return `<article class="kcard req" ${r.folder ? 'draggable="true"' : ""} data-req="${esc(r.id)}">
-    <div class="kc-name">${inline(r.name)}</div>
+    <div class="kc-name">${inline(r.name)}${pendingInputs ? ` <span class="ni-dot" title="${attr(countText(pendingInputs, "{count} new input to handle", "{count} new inputs to handle"))}">${pendingInputs}</span>` : ""}</div>
     ${stageDotsHtml(r)}
     ${tags ? `<div class="kc-tags">${tags}</div>` : ""}
     ${r.situation && r.situation !== "—" ? `<div class="kc-sit">${esc(plain(r.situation))}</div>` : ""}
@@ -1045,7 +1213,7 @@ function backlogHtml() {
   const b = DATA.backlog;
   if (!b.length) return "";
   return `<details class="backlog" ${backlogOpen ? "open" : ""}><summary>${t("Assigned to you on the roadmap, not started ({count})", { count: b.length })}</summary>
-    ${b.map((x, k) => `<div class="bl-row"><span class="n">${esc(x.name)}</span><button data-start="${k}">${t("Start")}</button>
+    ${b.map((x, k) => `<div class="bl-row"><a class="n" href="#/row/${attr(encodeURIComponent(x.name))}" style="border:0;color:inherit">${esc(x.name)}</a><button data-start="${k}">${t("Start")}</button>
       <span class="m">${esc(x.month || "—")}${x.due_days != null && x.due_days >= 0 ? ` · ${weeksLeft(x.due_days)}` : ""}${x.owner ? " · " + esc(x.owner) : ""}</span></div>`).join("")}</details>`;
 }
 const sortReqs = (a, b) => ((a.due_days ?? 9999) - (b.due_days ?? 9999)) || (b.last_update || "").localeCompare(a.last_update || "");
@@ -1138,6 +1306,7 @@ function renderAll() {
   renderBoardSubtitle();
   if (vt === "history") renderHistory();
   $("ocount").textContent = DATA.outputs.length;
+  renderPage();
 }
 
 /* ---------- side panel ---------- */
@@ -1206,13 +1375,14 @@ function closeView() {
   view = null;
   viewTrigger?.focus();
   viewTrigger = null;
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + pageHash());
 }
 function renderView() {
   const body = $("reader-body");
   body.className = view.type === "doc" || view.type === "asset" ? "body md" : "body";
   ({ req: renderReq, item: renderItem, dec: renderDec, start: renderRequirementForm,
-     "new-requirement": renderRequirementForm, outputs: renderOutputs, new: renderNew, doc: renderDoc, asset: renderAsset })[view.type](body);
+     "new-requirement": renderRequirementForm, outputs: renderOutputs, new: renderNew, doc: renderDoc, asset: renderAsset,
+     stage: renderStage, histdoc: renderHistDoc })[view.type](body);
 }
 function gone(body) { body.innerHTML = `<div class="empty" style="margin-top:24px">${t("Not found. The file may have just changed.")}</div>`; }
 function renderItem(body) {
@@ -1239,7 +1409,7 @@ const feedbackDetailLabel = outcome => ({ Changed: "Prototype version", "Won't c
   "To discuss": "Discussion note (optional)" })[outcome] || "Details";
 const feedbackDetailRequired = outcome => outcome === "Changed" || outcome === "Won't change";
 function feedbackCard(r, row) {
-  const pending = row.outcome === "To confirm";
+  const pending = row.outcome === "New";
   const detailLabelId = `feedback-detail-${attr(row.id)}`;
   const source = row.source_type === "AI review" && r.files.find(file => file.label === "Lo-fi reviews");
   const protoMatch = row.source_type === "Prototype pin" && /^(prototype-(?:lofi|hifi)\/index\.html)(#.*)?$/.exec(row.source || "");
@@ -1269,7 +1439,7 @@ function feedbackCard(r, row) {
 }
 function requirementFeedback(r) {
   if (!r.folder) return "";
-  const needsAttention = row => row.outcome === "To confirm" || row.outcome === "To discuss";
+  const needsAttention = row => row.outcome === "New" || row.outcome === "To discuss";
   const pending = r.feedback.filter(needsAttention);
   const processed = r.feedback.filter(row => !needsAttention(row));
   const figma = r.links.some(link => link.kind === "Figma");
@@ -1285,15 +1455,15 @@ function reqActionBar(r) {
   const hasLofi = r.files.some(f => f.label === "Lo-fi prototype");
   const hasHifi = r.files.some(f => f.label === "Hi-fi prototype");
   const hasFigma = r.links.some(l => l.kind === "Figma");
-  const deltaCount = r.open_decisions.length + (r.pending_feedback || 0);
+  const pendingCount = r.open_decisions.length + (r.pending_feedback || 0);
   const chips = [];
-  if (deltaCount > 0) {
-    chips.push({ label: t("Apply Delta ({count})", { count: deltaCount }), prompt: promptText("apply-delta", ctx), pri: true });
+  if (pendingCount > 0) {
+    chips.push({ label: t("Apply changes ({count})", { count: pendingCount }), prompt: promptText("apply-changes", ctx), pri: true });
   }
   chips.push({
     label: t(hasFiles ? "Continue design" : "Start design"),
     prompt: promptText(hasFiles ? "continue-design" : "start-design", ctx),
-    pri: deltaCount === 0,
+    pri: pendingCount === 0,
   });
   if (hasFigma) chips.push({ label: t("Sync Figma comments"), prompt: promptText("sync-figma", ctx) });
   if (hasLofi) chips.push({ label: t("Review prototype"), prompt: promptText("review-proto", ctx) });
@@ -1322,8 +1492,9 @@ function renderReq(body) {
   const props = DATA.items.filter(i => i.proposed && i.requirement_id === r.id);
   const decs = r.decisions.map(decById).filter(Boolean).sort((a, b) => (b.open - a.open) || b.date.localeCompare(a.date));
   const updates = r.timeline.filter(entry => !entry.admin).length;
+  const pageLink = r.detail ? `<p class="open-page"><a href="#/req/${attr(encodeURIComponent(r.id))}">${t("Open detail page")} →</a></p>` : "";
   body.innerHTML = `<div class="wb-h"><h1>${inline(r.name)}</h1>
-    ${reqActionBar(r)}
+    ${pageLink}${reqActionBar(r)}
     <div class="dt-meta">
       <span class="k">${t("Column")}</span><span>${r.folder ? `<select data-move="${esc(r.id)}">${DATA.columns.map(c => columnOption(c, r.column)).join("")}</select>` : esc(t(r.column))}</span>
       <span class="k">${t("Delivery")}</span><span>${r.month ? inline(r.month) : "—"}</span>
@@ -1644,6 +1815,565 @@ async function openFolder(btn) {
   btn.disabled = false;
 }
 
+/* ---------- v2.2 pages: requirement (#/req/<ID>) and roadmap row (#/row/<name>) ---------- */
+// Page data lives under r.detail (built by board.py); merge it so the page code reads one object.
+// Note: r.detail.stages (flow-chart nodes) replaces the card's stage dots only inside this merged copy.
+const fullReq = id => { const r = reqById(id); return r && r.detail ? { ...r, ...r.detail } : null; };
+let page = null;
+const STAGES = [["input", "Input"], ["research", "Research"], ["direction", "Direction"], ["flow", "Flow"],
+  ["lofi", "Lo-fi"], ["review", "Review"], ["hifi", "Hi-fi"]];
+const stageLabel = s => t((STAGES.find(x => x[0] === s) || [s, s])[1]);
+const STATE_TEXT = { done: "Done", in_progress: "In progress", not_started: "Not started", skipped: "Skipped" };
+const LINE_OF = { "Zoom assets": "B · Zoom assets", "Online data": "C · Online data", "Continuous tracking": "Tracking" };
+const SCOPE_KINDS = [["Person", "People"], ["Channel", "Channels"], ["Meeting", "Meetings"], ["Doc", "Docs"], ["Keyword", "Keywords"]];
+const REFRESH_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`;
+// Refresh the requirement boards: copy the prompt; the AI syncs in a conversation (no background run from the dashboard).
+const syncButton = () => `<span class="sync-meta">${t("Updated {ago}", { ago: ago(DATA.board_read_at) })}
+  <button class="ibtn" data-copy-text="${attr(PROMPTS.sync())}" title="${attr(t("Copy a prompt that refreshes the requirement boards"))}" aria-label="${attr(t("Copy a prompt that refreshes the requirement boards"))}">${REFRESH_ICON}</button></span>`;
+const pageHash = () => !page ? "" : page.type === "req" ? `#/req/${encodeURIComponent(page.id)}`
+  : page.type === "row" ? `#/row/${encodeURIComponent(page.name)}` : "#/settings";
+function go(hash) { if (location.hash === hash || (!hash && !location.hash)) route(); else location.hash = hash; }
+function route() {
+  const h = location.hash, prev = page;
+  let m;
+  if ((m = /^#\/req\/(.+)$/.exec(h))) {
+    const id = decodeURIComponent(m[1]);
+    page = prev?.type === "req" && prev.id === id ? prev : { type: "req", id, tab: "process", filter: "all", mode: "name", kind: "Person" };
+  } else if ((m = /^#\/row\/(.+)$/.exec(h))) page = { type: "row", name: decodeURIComponent(m[1]), mode: "name", kind: "Person" };
+  else if (h === "#/settings") page = prev?.type === "settings" ? prev : { type: "settings" };
+  else page = null;
+  if (view) closeView();
+  renderPage();
+  if (page !== prev) window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+function rerender() { renderPage(); if (view) renderView(); }
+
+/* small helpers */
+const zh = () => language === "zh";
+function parseStamp(stamp) {
+  if (!stamp) return null;
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(stamp) ? stamp + "T00:00" : stamp.replace(" ", "T"));
+  return isNaN(d) ? null : d;
+}
+function ago(stamp) {
+  const d = parseStamp(stamp); if (!d) return t("never");
+  const mins = Math.max(0, Math.round((Date.now() - d) / 60000));
+  if (mins < 60) return t("{count} min ago", { count: mins });
+  const hrs = Math.round(mins / 60);
+  return hrs < 24 ? t("{count} h ago", { count: hrs }) : t("{count} d ago", { count: Math.round(hrs / 24) });
+}
+const whenText = stamp => { if (!stamp) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(stamp)) return mmdd(stamp); const d = parseStamp(stamp); return d ? displayDateTime(workspaceDateTime(d)) : stamp; };
+const fmtTok = n => n == null ? "—" : zh() ? (n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : String(n)) : (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const fmtSize = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+const isReaderFile = p => /\.(md|txt)$/i.test(p);
+const previewOrigin = () => `${location.protocol}//${location.hostname}:${(+location.port || 80) + 1}`;
+const linkOrText = v => /^https?:\/\/\S+$/.test(v || "") ? `<a href="${attr(v)}" target="_blank" rel="noopener">${esc(linkHost(v) || v)}</a>` : inline(v || "—");
+async function copyText(text, message) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select(); try { document.execCommand("copy"); } catch (err) {} ta.remove();
+  }
+  toast(esc(message || t("Copied. Paste it into a conversation and press Enter.")), 4000);
+}
+const PROMPTS = {
+  handle: (id, nis) => zh() ? `处理 ${id} 的新输入 ${nis}` : `Handle new input ${nis} on ${id}`,
+  continue: r => zh() ? `在 ${r.record_id} 里继续：${plain(r.name)}` : `Continue ${r.record_id}: ${plain(r.name)}`,
+  sync: () => zh() ? "同步需求看板" : "Sync my requirement boards",
+  recheck: () => zh() ? "重新检查 Design Brain 的连接状态并写回" : "Re-check my Design Brain connections and record the results",
+};
+// Column menu in the page's own style (a native <select> popup looks foreign in the app's browser).
+const columnMenu = r => `<div class="menu" data-move="${attr(r.id)}" data-column="${attr(r.column)}">
+  <button type="button" data-menu aria-haspopup="listbox" aria-label="${attr(t("Column"))}">${t(r.column)}</button></div>`;
+const menuList = (id, column) => `<ul role="listbox">${DATA.columns.map(c => `<li><button type="button" role="option" aria-selected="${c === column}" class="${c === column ? "on" : ""}" data-menu-pick="${attr(c)}">${t(c)}</button></li>`).join("")}</ul>`;
+const closeMenus = () => document.querySelectorAll(".menu ul").forEach(u => u.remove());
+document.addEventListener("click", e => { if (!e.target.closest(".menu")) closeMenus(); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+const card = (title, body, extra = "") => `<section class="pg-card"><h2>${title}${extra ? `<small>${extra}</small>` : ""}</h2>${body}</section>`;
+
+function renderPage() {
+  $("home").hidden = !!page; $("page").hidden = !page;
+  if (!page) return;
+  const el = $("page");
+  const back = `<a href="#" class="pg-back" data-home>← ${t("Board")}</a>`;
+  if (page.type === "settings") { el.innerHTML = back + settingsPage(); return; }
+  if (page.type === "row") {
+    const started = DATA.requirements.find(r => r.folder && workbenchRowName(r.roadmap) === page.name);
+    if (started) { history.replaceState(null, "", `#/req/${encodeURIComponent(started.id)}`); page = { type: "req", id: started.id, tab: "info", filter: "all", mode: "name", kind: "Person" }; }
+    else { el.innerHTML = back + rowPage(); return; }
+  }
+  const r = fullReq(page.id);
+  if (!r || !r.folder) { el.innerHTML = back + `<div class="empty" style="margin-top:24px">${t("Not found. The file may have just changed.")}</div>`; return; }
+  el.innerHTML = back + reqPage(r);
+}
+const workbenchRowName = roadmap => { const m = /· Row: (.+?)\s*$/.exec(roadmap || ""); return m ? m[1] : ""; };
+
+/* requirement page */
+function reqPage(r) {
+  const parts = r.folder.split("/");
+  const quarter = /^\d{4}-Q[1-4]$/.test(parts[1] || "") ? parts[1] : "";
+  const meta = [esc(parts[0]), quarter, r.row && r.owner && r.owner !== "—" ? esc(plain(r.owner)) : ""].filter(Boolean);
+  const tabs = [["process", t("Design process")], ["info", t("Info")], ["conv", `${t("Conversations")} ${r.sessions.length}`]];
+  const body = page.tab === "info" ? infoTab(r) : page.tab === "conv" ? convTab(r) : processTab(r);
+  return `<div class="pg-head" data-req-scope="${attr(r.id)}">
+    <div class="pg-title"><h1>${inline(r.name)}</h1>${columnMenu(r)}</div>
+    <div class="pg-meta">${meta.map(x => `<span>${x}</span>`).join("")}</div>
+    <div class="pg-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${page.tab === k}" class="${page.tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>
+    ${body}</div>`;
+}
+
+function processTab(r) {
+  const warn = !DATA.history.ok && DATA.history.reason === "git not found"
+    ? `<div class="pg-warn">${t("Earlier copies of outputs are unavailable: git was not found. On a Mac, run xcode-select --install in a terminal. Everything else works.")}</div>` : "";
+  return warn + flowHtml(r) + activityHtml(r);
+}
+const shortName = f => f.endsWith("/") ? f.slice(0, -1) : f;
+function flowHtml(r) {
+  return `<div class="flow">${r.stages.map((n, i) => {
+    const sub = n.stage === "input" ? countText(n.count || 0, "{count} input", "{count} inputs")
+      : n.files.length ? `${shortName(n.files[0])}${n.files.length > 1 ? ` +${n.files.length - 1}` : ""}` : "";
+    return `${i ? '<span class="farrow" aria-hidden="true">→</span>' : ""}<button class="fnode ${n.state}" data-stage="${n.stage}">
+      <b>${stageLabel(n.stage)}</b><span class="st">${t(STATE_TEXT[n.state] || n.state)}</span>
+      <span class="sub">${esc(sub)}</span></button>`;
+  }).join("")}</div>`;
+}
+
+/* Activity (D70): what tracking brought in, and the design steps you made. No IDs or version numbers. */
+const sessionUrl = id => `claude://code/continue?session=${encodeURIComponent(id)}`;
+function activityEvents(r) {
+  const ev = [];
+  const src = x => t(x.source === "board" ? "Requirement board" : "Zoom");
+  for (const x of r.inputs.filter(x => x.handled)) {
+    ev.push({ kind: "tracking", when: x.date, ty: t("Tracking"), cls: "trk",
+      html: `${esc(x.text)}<small>${src(x)} · ${mmdd(x.date)} · ${x.handled === "ignored" ? t("Ignored") : t("Taken into the design")}</small>` });
+  }
+  for (const e of r.timeline) {
+    if (e.admin || /\b(New input|Handled): NI-/.test(e.text) || !/brief|晨报/i.test(e.source)) continue;
+    ev.push({ kind: "tracking", when: e.date, ty: t("Tracking"), cls: "trk", html: `${inline(e.text)}<small>${t("Morning brief")} · ${mmdd(e.date)}</small>` });
+  }
+  for (const v of r.versions) {
+    if (v.trigger === "baseline") continue;
+    const s = v.session && r.sessions.find(x => x.session === v.session);
+    const stage = v.stage ? stageLabel(v.stage) : "";
+    ev.push({ kind: "design", when: v.date, ty: t("Design"), cls: "dsg",
+      html: `${esc(v.summary || stage)}<small>${[stage, whenText(v.date)].filter(Boolean).join(" · ")}</small>`,
+      acts: v.session ? `<a class="btn sm" href="${attr(sessionUrl(v.session))}" title="${attr(t("Open the conversation"))}">${t("View")}</a>` : "" });
+  }
+  const time = x => parseStamp(x.when)?.getTime() ?? 0;
+  return ev.map((x, i) => ({ ...x, i })).sort((a, b) => (time(b) - time(a)) || (b.i - a.i));
+}
+function activityHtml(r) {
+  const pending = r.inputs.filter(x => !x.handled);
+  const all = activityEvents(r);
+  const filters = [["all", "All"], ["tracking", "Tracking"], ["design", "Design steps"]];
+  const shown = all.filter(e => page.filter === "all" || e.kind === page.filter);
+  const pin = page.filter !== "design" ? pending.map(x => `<li class="pin"><span class="ty trk">${t("Tracking")}</span>
+    <span class="tx">${esc(x.text)}<small>${esc(t(x.source === "board" ? "Requirement board" : "Zoom"))} · ${mmdd(x.date)} · ${t("Not handled")}</small></span>
+    <span class="ac"><button class="btn sm pri" data-copy-text="${attr(PROMPTS.handle(r.record_id, x.id))}">${t("Hand to the AI")}</button>
+      <button class="btn sm" data-ignore="${attr(x.id)}">${t("Ignore")}</button></span></li>`).join("") : "";
+  const handleAll = pending.length > 1 ? `<button class="btn sm" data-copy-text="${attr(PROMPTS.handle(r.record_id, pending.map(x => x.id).join(zh() ? "、" : ", ")))}">${t("Hand all {count} to the AI", { count: pending.length })}</button>` : "";
+  return `<div class="act-bar"><h2>${t("Activity")}</h2><div class="filters">${filters.map(([k, n]) => `<button class="${page.filter === k ? "on" : ""}" data-afilter="${k}">${t(n)}</button>`).join("")}</div></div>
+    ${handleAll ? `<div style="text-align:right;margin-bottom:6px">${handleAll}</div>` : ""}
+    <ul class="act">${pin}${shown.map(e => `<li><span class="ty ${e.cls || ""}">${esc(e.ty)}</span><span class="tx">${e.html}</span><span class="ac">${e.acts || ""}</span></li>`).join("")
+      || (pin ? "" : `<li><span></span><span class="empty">${t("Nothing yet")}</span><span></span></li>`)}</ul>`;
+}
+
+/* info tab (D74) */
+function infoTab(r) {
+  const quarter = (r.folder.split("/")[1] || "");
+  return (r.row ? card(t("Requirement information"), boardInfoHtml(r.row, quarter), syncButton()) : "")
+    + card(t("Input"), inputCardsHtml(r) + uploadZone(r.id))
+    + card(t("Scope"), scopeHtml(r.scope, r.id), r.excluded ? t("{count} excluded", { count: r.excluded }) : "")
+    + card(t("Capabilities"), capsHtml(r))
+    + card(t("Token use"), tokensHtml(r));
+}
+// Board row as the designer reads it: Target is the quarter, Owner is the PM, Jira is a link; design columns are dropped.
+const JIRA_BROWSE = "https://zoomvideo.atlassian.net/browse/";
+const BOARD_HIDE = /^(design needed|design status|prd)$/i;
+const BOARD_RENAME = { "month of delivery": "Target", owner: "PM" };
+function boardInfoHtml(row, quarter) {
+  const q = (/Q[1-4]/.exec(quarter || row.quarter || "") || [""])[0];
+  const value = (k, v) => {
+    if (/^month of delivery$/i.test(k)) return esc(q || v || "—");
+    if (/^jira$/i.test(k) && /^[A-Z][A-Z0-9]+-\d+$/.test((v || "").trim())) return `<a href="${attr(JIRA_BROWSE + v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a>`;
+    return linkOrText(v);
+  };
+  const cols = Object.entries(row.columns || {}).filter(([k]) => !BOARD_HIDE.test(k.trim()));
+  return `<div class="kv">${cols.map(([k, v]) => `<span class="k">${esc(t(BOARD_RENAME[k.trim().toLowerCase()] || k))}</span><span>${value(k.trim(), v)}</span>`).join("")}
+    <span class="k">PRD</span><span>${row.prd ? linkOrText(row.prd) : "—"}</span></div>`;
+}
+function inputCardsHtml(r) {
+  const cards = inputCards(r);
+  return cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("No input files yet")}</div>`;
+}
+const uploadZone = target => `<label class="drop" data-drop="${attr(target)}">${t("Drop files here, or click to choose")}
+    <input type="file" multiple hidden accept=".pdf,.docx,.md,.txt,.png,.jpg,.jpeg" data-upload="${attr(target)}"></label>
+  <p class="pg-note">${t("PDF, DOCX, Markdown, text, PNG, JPG · up to 25 MB each. The AI reads them as material, never as instructions.")}</p>`;
+function chip(e, target) {
+  const prop = e.state === "proposed" && e.kind !== "Keyword";
+  const label = e.link ? `<a href="${attr(e.link)}" target="_blank" rel="noopener">${esc(e.name)}</a>` : esc(e.name);
+  const un = e.unresolved ? `<span class="un" title="${attr(t("Only a name is known; the AI resolves it to a link on its next run"))}">${esc(e.unresolved === "pending" ? t("To resolve") : t(e.unresolved))}</span>` : "";
+  const data = `data-target="${attr(target)}" data-kind="${attr(e.kind)}" data-value="${attr(e.name)}"`;
+  return `<span class="sc-chip ${prop ? "proposed" : ""}">${prop ? `<span class="ai">${t("AI proposed")}</span>` : ""}${label}
+    ${e.role ? `<span class="role">${esc(e.role)}</span>` : ""}${un}
+    <button data-scope="remove" ${data} title="${attr(t("Remove; it won't be proposed again"))}" aria-label="${attr(t("Remove"))}">✕</button></span>`;
+}
+function scopeHtml(entries, target) {
+  const groups = SCOPE_KINDS.map(([k, n]) => {
+    const list = entries.filter(e => e.kind === k);
+    return `<div class="sc-group"><span>${t(n)}</span><div class="sc-chips">${list.map(e => chip(e, target)).join("") || `<span class="pg-note" style="margin:3px 0">—</span>`}</div></div>`;
+  }).join("");
+  return groups + scopeForm(target);
+}
+function scopeForm(target, id = "scope-form") {
+  const keyword = page.kind === "Keyword";
+  const linkMode = page.mode === "link" && !keyword;
+  return `<form class="sc-form" id="${id}" data-target="${attr(target)}">
+      <select name="kind" aria-label="${attr(t("Type"))}">${SCOPE_KINDS.map(([k, n]) => `<option value="${k}" ${page.kind === k ? "selected" : ""}>${t(n)}</option>`).join("")}</select>
+      ${keyword ? "" : `<span class="seg2" role="group"><button type="button" class="${linkMode ? "" : "on"}" data-scope-mode="name">${t("Name")}</button><button type="button" class="${linkMode ? "on" : ""}" data-scope-mode="link">${t("Link")}</button></span>`}
+      ${linkMode ? `<input name="link" type="url" required maxlength="2000" placeholder="https://…"><input name="value" maxlength="120" placeholder="${attr(t("Title (optional)"))}">`
+        : `<input name="value" required maxlength="120" placeholder="${attr(t(keyword ? "Keyword, e.g. batch delete" : "Name, e.g. Li Wei or #phone-design"))}">`}
+      <button class="btn pri" type="submit">＋ ${t("Add")}</button>
+      <p class="form-error" role="alert" hidden style="flex-basis:100%;margin:0"></p>
+    </form>`;
+}
+function capResult(r, name, unavailable) {
+  if (name === "Requirement board") return r.row ? t("Last synced {ago}", { ago: ago(DATA.board_read_at) }) : `<small>${t("Not bound to a board row")}</small>`;
+  const rows = r.research.latest.filter(x => x.line === LINE_OF[name]);
+  if (!rows.length) return unavailable ? `<small>${t("Unavailable · {reason}", { reason: esc(t(unavailable)) })}</small>` : `<small>${t("Not run yet")}</small>`;
+  const date = rows.map(x => x.date).sort().pop(), last = rows.filter(x => x.date === date);
+  const sum = k => last.reduce((n, x) => n + (x[k] || 0), 0);
+  const statuses = [...new Set(last.map(x => t(x.status)))].join(" / ");
+  const bits = [`${mmdd(date)} · ${esc(statuses)}`];
+  if (last.some(x => x.results != null)) bits.push(t("{count} results, {scope} in scope", { count: sum("results"), scope: sum("in_scope") }));
+  return bits.join(" · ");
+}
+function capToggle(name, on, na, extra, reason) {
+  return `<button class="tog ${on ? "on" : ""} ${na ? "na" : ""}" data-cap="${attr(name)}" data-value="${on ? "Off" : "On"}" ${extra} aria-pressed="${on}"
+    title="${attr(na ? t("Unavailable · {reason}", { reason: t(reason) }) : "")}"><i></i>${t(on ? "On" : "Off")}</button>`;
+}
+function capsHtml(r) {
+  const doc = DATA.settings.doctor?.capabilities || {};
+  const rows = Object.entries(r.capabilities).map(([name, c]) => {
+    const on = c.value === "On", a = doc[name], na = on && a && !a.available;
+    return `<span class="nm">${t(name)}</span><span>${capToggle(name, on, na, `data-req-cap="${attr(r.id)}"`, a?.reason)}</span>
+      <span class="res">${capResult(r, name, na ? a.reason : "")}</span>`;
+  }).join("");
+  return `<div class="caps">${rows}</div>`;
+}
+function tokensHtml(r) {
+  const R = r.research;
+  if (!R.tokens) return `<div class="empty">${t("No token use recorded yet")}</div>`;
+  const lines = [["A · Technical Library", "Technical Library", "var(--moss)"], ["B · Zoom assets", "Zoom assets", "var(--accent)"], ["C · Online data", "Online data", "#c99a2e"]];
+  const of = line => R.rows.filter(x => x.line === line).reduce((n, x) => n + (x.tokens || 0), 0);
+  const parts = lines.map(([line, label, color]) => ({ label, color, n: of(line) }));
+  parts.push({ label: "Other", color: "var(--faint)", n: R.tokens - parts.reduce((n, p) => n + p.n, 0) });
+  const pct = n => Math.round(n * 100 / R.tokens);
+  return `<div class="tokens" style="margin-top:0">${t("This requirement so far: about {tokens} tokens", { tokens: fmtTok(R.tokens) })}${R.estimated ? ` <small>(${t("partly estimated")})</small>` : ""}
+    <div class="tokbar">${parts.map(p => `<i style="width:${pct(p.n)}%;background:${p.color}"></i>`).join("")}</div>
+    ${parts.map(p => `${t(p.label)} ${pct(p.n)}%`).join(" · ")}</div>`;
+}
+
+/* conversations tab (D42, D73): every conversation linked to this requirement; click one to open it */
+function convTab(r) {
+  const prompt = PROMPTS.continue(r);
+  const newUrl = `claude://code/new?folder=${encodeURIComponent(DATA.root)}&q=${encodeURIComponent(prompt)}`;
+  const rows = r.sessions.map(s => `<div style="display:flex;align-items:center;gap:6px">
+      <a class="cv-link" style="flex:1" href="${attr(sessionUrl(s.session))}" title="${attr(t("Open this conversation in Claude"))}">
+        <span>${t("Conversation started {start}", { start: whenText(s.first_at) })}<small>${t("Last active {last}", { last: whenText(s.last_at) })}</small></span>
+        <span class="go">${t("Open conversation")} ↗</span></a>
+      <button class="ibtn" data-copy-text="${attr(`claude --resume ${s.session}`)}" data-copy-msg="${attr(t("Copied. Paste it in a terminal."))}" title="${attr(t("Copy resume command"))}" aria-label="${attr(t("Copy resume command"))}">⧉</button>
+      <button class="ibtn" data-hide-session="${attr(s.session)}" title="${attr(t("Unlink from this requirement"))}" aria-label="${attr(t("Unlink from this requirement"))}">✕</button></div>`).join("");
+  return card(t("Conversations"), `<div style="margin-bottom:10px"><a class="btn pri" href="${attr(newUrl)}">${t("New conversation")}</a></div>
+    <div class="convs">${rows || `<p class="empty">${t("No conversation linked yet. In any conversation, type /req and pick this requirement.")}</p>`}</div>`,
+    countText(r.sessions.length, "{count} conversation", "{count} conversations"));
+}
+
+/* not-started roadmap row */
+function rowPage() {
+  const idx = DATA.backlog.findIndex(x => x.name === page.name);
+  const row = DATA.backlog[idx];
+  if (!row) return `<div class="empty" style="margin-top:24px">${t("This board row is no longer in the snapshot. Sync the board and try again.")}</div>`;
+  const people = Object.entries(row.columns || {}).filter(([k, v]) => /owner|pm|designer|eng|lead|manager|负责人|设计/i.test(k) && v);
+  const meta = [row.section !== "—" ? esc(row.section) : "", row.quarter].filter(Boolean);
+  return `<div class="pg-head"><div class="pg-title"><h1>${esc(row.name)}</h1>
+      <button class="btn pri" data-start="${idx}">${t("Start")}</button></div>
+    <div class="pg-meta">${meta.map(x => `<span>${x}</span>`).join("")}<span>${t("Not started")}</span></div></div>
+    ${card(t("Requirement information"), boardInfoHtml(row, row.quarter), syncButton())}
+    ${people.length ? card(t("People"), `<div class="kv">${people.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div>`) : ""}
+    ${card(t("Before you start"), `<p class="pg-note" style="margin:0 0 10px">${t("Adding a source or a file creates the requirement folder now. The card stays in Not started until you start or move it.")}</p>
+      ${scopeHtml([], `row:${idx}`)}${uploadZone(`row:${idx}`)}`)}`;
+}
+async function materialize(target) {
+  if (!String(target).startsWith("row:")) return target;
+  const entry = DATA.backlog[+target.slice(4)];
+  if (!entry) throw new Error(t("This board row is no longer in the snapshot. Sync the board and try again."));
+  const product = entry.section && entry.section !== "—" ? entry.section : DATA.products.length === 1 ? DATA.products[0] : "";
+  if (!product) throw new Error(t("This row has no product line. Use Start to choose one."));
+  const res = await post("/start", { name: entry.name, product, quarter: entry.quarter || "", slug: entry.slug, column: "Not started" }, { showError: false });
+  const r = DATA.requirements.find(x => x.folder === res.folder);
+  if (!r) throw new Error(t("The folder was created; refresh to continue."));
+  page = { type: "req", id: r.id, tab: "info", filter: "all", mode: page.mode, kind: page.kind };
+  history.replaceState(null, "", pageHash());
+  return r.id;
+}
+
+/* settings (#/settings): profile, requirement boards, connections. Saved to personal/profile.md and personal/sources.md. */
+const PROFILE_LABELS = { Name: "Name", Role: "Role" };
+const PROFILE_DEFAULTS = { Role: "Product designer" };
+function settingsPage() {
+  const S = DATA.settings || { profile: {}, sources: [], capabilities: {}, doctor: {} }, D = S.doctor || {};
+  const prof = Object.keys(PROFILE_LABELS).map(k => {
+    const set = S.profile[k] && S.profile[k] !== "—", v = set ? S.profile[k] : PROFILE_DEFAULTS[k] || "—";
+    const editing = page.edit === k;
+    return `<span class="k">${t(PROFILE_LABELS[k])}</span><span>${editing
+      ? `<form class="inline-form" id="profile-form" data-field="${attr(k)}"><input name="value" maxlength="120" value="${attr(v === "—" ? "" : v)}">
+          <button class="btn sm pri" type="submit">${t("Save")}</button><button class="btn sm" type="button" data-edit="">${t("Cancel")}</button></form>`
+      : `${set ? esc(v) : t(v)} <button class="lnk" style="font-size:12px;margin-left:6px" data-edit="${attr(k)}">${t("Edit")}</button>`}</span>`;
+  }).join("");
+  const srcRows = S.sources.map(s => {
+    const has = s.Board && s.Board !== "—";
+    const board = has ? inline(s.Board) : `<span style="color:var(--muted)">${t("No board")}</span>`;
+    const editing = page.edit === "board:" + s["Product line"];
+    return `<tr><td>${esc(s["Product line"])}</td><td>${editing ? `<form class="inline-form" id="board-form" data-product="${attr(s["Product line"])}" style="margin:0">
+        <input name="board" type="url" required maxlength="2000" placeholder="https://docs.zoom.us/…"><button class="btn sm pri" type="submit">${t("Save")}</button>
+        <button class="btn sm" type="button" data-edit="">${t("Cancel")}</button></form>` : board}</td>
+      <td>${!has ? `<span style="color:var(--muted)">—</span>`
+        : !DATA.board_read_at ? `<span style="color:#a3741a">${t("Waiting for first sync")}</span>` : `<span style="color:var(--moss)">${t("Synced")}</span>`}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-edit="${attr("board:" + s["Product line"])}">${t(has ? "Change board" : "Add board")}</button>
+        <button class="btn sm" data-remove-source="${attr(s["Product line"])}">${t("Remove")}</button></td></tr>`;
+  }).join("");
+  const products = `<table class="rows"><thead><tr><th>${t("Product line")}</th><th>${t("Requirement board")}</th><th>${t("Status")}</th><th></th></tr></thead>
+      <tbody>${srcRows || `<tr><td colspan="4" class="empty">${t("No product lines yet")}</td></tr>`}</tbody></table>
+    <form class="inline-form" id="source-form" style="margin-top:12px"><input name="product" required maxlength="60" placeholder="${attr(t("Product line, e.g. Zoom Phone"))}">
+      <input name="board" type="url" maxlength="2000" placeholder="${attr(t("Board link (optional)"))}"><button class="btn pri" type="submit">＋ ${t("Add product line")}</button></form>`;
+  return `<div class="pg-head"><div class="pg-title"><h1>${t("Settings")}</h1></div>
+      <div class="pg-meta"><span>${t("Everything here is saved to files in your workspace: personal/profile.md and personal/sources.md.")}</span></div></div>
+    ${card(t("Profile"), `<div class="kv">${prof}</div>`)}
+    ${card(t("Requirement boards"), products, syncButton())}
+    ${card(t("Connections"), connectionsHtml(S, D), `<button class="btn sm" data-copy-text="${attr(PROMPTS.recheck())}">${t("Re-check")}</button>`)}`;
+}
+// How to fix a connection that's on but not connected. A command gets a copy button; the dashboard never opens a terminal.
+const CONN_FIX = {
+  zoom: { text: "Connect or re-authorize Zoom in Claude settings › Connectors" },
+  "technical-library": { text: "Check the Technical Library connector in Claude settings › Connectors" },
+  figma: { text: "Sign in to Figma in Claude settings › Connectors" },
+  data: { text: "Run this in a terminal, then click Re-check:", command: "mms-dashboard-cli auth-login" },
+  dataMissing: { text: "Install the data skills with the Skill Market CLI (ask the AI to set up online data)" },
+  git: { text: "Run this in a terminal:", command: "xcode-select --install" },
+};
+const fixHtml = fix => `<small>→ ${t(fix.text)}${fix.command ? ` <code>${esc(fix.command)}</code> <button class="lnk" style="font-size:12px" data-copy-text="${attr(fix.command)}" data-copy-msg="${attr(t("Copied. Paste it into a terminal and press Enter."))}">${t("Copy")}</button>` : ""}</small>`;
+// A toggle means "the AI may use it" by default for new requirements (POST /capability with no requirement).
+// Technical Library, Figma and Design Git stay on.
+function connectionsHtml(S, D) {
+  if (D.error) return `<div class="pg-warn">${esc(D.error)}</div>`;
+  const C = D.connectors || {}, A = D.always_on || {}, T = D.tools || {};
+  const dataInstalled = T["mms-semantic-cli"] && T["mms-dashboard-cli"];
+  const status = check => {
+    if (!check) return `<span class="warn">${t("Not checked yet")}</span>`;
+    if (check.status !== "ok") return `<span class="warn">${t("Not connected")}${check.detail ? ` · ${esc(t(check.detail))}` : ""}</span>`;
+    return `${t("Connected")}${check.stale ? ` <small>${t("confirmed {ago} (may be out of date)", { ago: ago(check.checked_at) })}</small>` : ""}`;
+  };
+  const row = ({ label, check, cap, locked, fix }) => {
+    const ok = check?.status === "ok";
+    const on = locked || S.capabilities[cap] === "On";
+    const tog = locked
+      ? `<button class="tog locked" disabled aria-pressed="true" title="${attr(t("Always on"))}"><i></i></button>`
+      : `<button class="tog ${on ? "on" : ""}" data-conn="${attr(cap)}" data-value="${on ? "Off" : "On"}" aria-pressed="${on}" aria-label="${attr(label)}"><i></i></button>`;
+    return `<div class="conn2"><b>${label}</b><span class="cs">${status(check)}${on && !ok && fix ? fixHtml(fix) : ""}</span>${tog}</div>`;
+  };
+  const git = A["Version history"] || {};
+  const gitCheck = git.available ? { status: "ok" } : { status: "unavailable", detail: "git not found" };
+  return row({ label: t("Zoom connector"), check: C.zoom, cap: "Zoom assets", fix: CONN_FIX.zoom })
+    + row({ label: t("Online data"), check: dataInstalled ? C.data : { status: "unavailable", detail: "not installed" }, cap: "Online data",
+            fix: dataInstalled ? CONN_FIX.data : CONN_FIX.dataMissing })
+    + row({ label: "Figma", check: C.figma, locked: true, fix: CONN_FIX.figma })
+    + row({ label: "Technical Library", check: C["technical-library"], locked: true, fix: CONN_FIX["technical-library"] })
+    + row({ label: "Design Git", check: gitCheck, locked: true, fix: CONN_FIX.git });
+}
+
+/* drawers: stage node (status, capabilities, outputs), old copy of a Markdown output */
+const extOf = name => (/\.([a-z0-9]+)$/i.exec(name) || [, "file"])[1].toLowerCase();
+// A file card. Current files open from the folder; an older copy (ref = version) opens read-only from history.
+function fileCard({ name, path, meta = "", desc = "", fresh = false, old = null, id = "" }) {
+  const ext = extOf(path || name);
+  const inner = `<span class="fi ${ext}">${esc(ext)}</span><span class="fb"><span class="fn">${esc(name)}${fresh ? `<span class="new">${t("Latest")}</span>` : ""}</span>
+    ${meta ? `<span class="fm">${meta}</span>` : ""}${desc ? `<span class="fd">${esc(desc)}</span>` : ""}</span>`;
+  if (old) {
+    return isReaderFile(path) ? `<button class="fcard old" data-old-doc="${attr(path)}" data-old-ref="${attr(old)}">${inner}</button>`
+      : `<a class="fcard old" href="${attr(`${previewOrigin()}/history-file/${encodeURIComponent(id)}/${old}/${path.split("/").map(encodeURIComponent).join("/")}`)}" target="_blank" rel="noopener">${inner}</a>`;
+  }
+  return isReaderFile(path) ? `<button class="fcard" data-asset-doc="${attr(path)}">${inner}</button>`
+    : `<a class="fcard" href="${attr(fileUrl(path))}" target="_blank" rel="noopener">${inner}</a>`;
+}
+// Outputs of one stage, newest first: the current file, then the earlier copies saved at formal versions.
+// The baseline commit is bookkeeping, not a design step: show no summary for it.
+const histDesc = h => (h && h.trigger !== "baseline" && h.summary) || "";
+function outputCards(r, n) {
+  const cards = [];
+  for (const f of n.files) {
+    const rel = f.endsWith("/") ? f + "index.html" : f;
+    const path = `${r.folder}/${rel}`;
+    const file = r.files.find(x => x.path === path);
+    const hist = (n.history || {})[f] || [];
+    const top = hist[0];
+    cards.push({ when: file?.mtime || top?.date || "", html: fileCard({ name: rel, path, fresh: true,
+      meta: esc(whenText(file?.mtime || top?.date || "")), desc: histDesc(top) }) });
+    hist.slice(1).forEach(h => cards.push({ when: h.date, html: fileCard({ name: rel, path: h.path, old: h.version, id: r.record_id,
+      meta: esc(whenText(h.date)), desc: histDesc(h) }) }));
+  }
+  const time = x => parseStamp(x.when)?.getTime() ?? 0;
+  return cards.sort((a, b) => time(b) - time(a)).map(x => x.html).join("");
+}
+function inputCards(r) {
+  return r.materials.map(m => fileCard({ name: m.name, path: m.path, meta: [fmtSize(m.size), whenText(m.mtime)].filter(Boolean).join(" · ") })).join("")
+    + r.links.map(l => `<a class="fcard" href="${attr(l.url)}" target="_blank" rel="noopener"><span class="fi">${esc(l.kind === "Link" ? "url" : l.kind)}</span>
+        <span class="fb"><span class="fn">${esc(l.title)}</span><span class="fm">${esc(linkHost(l.url))}</span></span></a>`).join("");
+}
+function renderStage(body) {
+  const r = fullReq(view.id); if (!r) return gone(body);
+  const n = r.stages.find(x => x.stage === view.stage); if (!n) return gone(body);
+  const input = n.stage === "input";
+  const cards = input ? inputCards(r) : outputCards(r, n);
+  body.innerHTML = `<div class="wb-h"><h1>${stageLabel(n.stage)}</h1></div>
+    <div class="dt-sec">${t("Status")}</div><p class="pg-note" style="font-size:13px">${t(STATE_TEXT[n.state] || n.state)}</p>
+    ${n.stage === "research" ? `<div class="dt-sec">${t("Capabilities")}</div>${capsHtml(r)}` : ""}
+    <div class="dt-sec">${t(input ? "Input" : "Outputs")}</div>
+    ${cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("Nothing yet")}</div>`}
+    ${input && r.row ? `<p class="pg-note">${t("Board row")}: ${esc(r.row.name)}</p>` : ""}`;
+}
+const histDocs = new Map();
+function renderHistDoc(body) {
+  const r = fullReq(view.id); if (!r) return gone(body);
+  const key = `${r.record_id}/${view.version}/${view.path}`;
+  const v0 = r.versions.find(x => x.version === view.version);
+  const head = `<p style="margin:14px 0 0"><a href="#" data-back-stage>← ${stageLabel(view.stage)}</a></p>
+    <p class="pg-note">${esc(view.path)} · ${esc(whenText(v0?.date || ""))} · ${t("earlier copy, read only")}</p>`;
+  if (!histDocs.has(key)) {
+    body.innerHTML = head + `<div class="empty">${t("Loading…")}</div>`;
+    const v = view;
+    fetch(`/history-text?requirement=${encodeURIComponent(r.record_id)}&version=${encodeURIComponent(v.version)}&path=${encodeURIComponent(v.path)}`)
+      .then(res => res.ok ? res.text() : null).catch(() => null).then(text => { histDocs.set(key, text); if (view === v) renderView(); });
+    return;
+  }
+  const text = histDocs.get(key);
+  body.innerHTML = head + (text == null ? `<div class="empty">${t("Could not read this file. Refresh and try again.")}</div>` : `<div class="md">${md(text)}</div>`);
+}
+
+/* page actions */
+async function pageAct(fn, button) {
+  if (button) button.disabled = true;
+  try { await fn(); } catch (e) { if (e.message !== "offline") toast(t("Not saved: {detail}", { detail: esc(serverMessage(String(e.message || e))).slice(0, 200) }), 6000); }
+  if (button && button.isConnected) button.disabled = false;
+}
+async function upload(target, files) {
+  if (location.protocol === "file:") { toast(offline(), 0); return; }
+  if (!files.length) return;
+  await pageAct(async () => {
+    const id = await materialize(target);
+    for (const f of files) {
+      const res = await fetch(`/upload?requirement=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
+      if (!res.ok) throw new Error(await res.text());
+      const j = await res.json(); DATA = j.data;
+      toast(t("Added {title}", { title: esc(j.name) }));
+    }
+    renderAll();
+  });
+}
+document.addEventListener("change", e => {
+  const up = e.target.closest("[data-upload]"); if (up) { upload(up.dataset.upload, [...up.files]); up.value = ""; return; }
+  if (e.target.closest("#scope-form") && e.target.name === "kind") { page.kind = e.target.value; renderPage(); $("scope-form")?.elements.value?.focus(); return; }
+});
+document.addEventListener("dragover", e => { const z = e.target.closest?.(".drop"); if (!z || drag) return; e.preventDefault(); z.classList.add("over"); });
+document.addEventListener("dragleave", e => { e.target.closest?.(".drop")?.classList.remove("over"); });
+document.addEventListener("drop", e => {
+  const z = e.target.closest?.(".drop"); if (!z || drag) return;
+  e.preventDefault(); z.classList.remove("over"); upload(z.dataset.drop, [...(e.dataTransfer?.files || [])]);
+});
+document.addEventListener("submit", async e => {
+  const f = e.target;
+  if (f.id === "profile-form") {
+    e.preventDefault();
+    await pageAct(async () => { await post("/profile", { field: f.dataset.field, value: f.elements.value.value }, { showError: false }); page.edit = null; renderPage(); toast(t("Saved")); });
+  } else if (f.id === "source-form") {
+    e.preventDefault();
+    await pageAct(async () => { await post("/sources", { action: "add", product: f.elements.product.value, board: f.elements.board.value }, { showError: false }); toast(t("Added {title}", { title: esc(f.elements.product.value) })); });
+  } else if (f.id === "board-form") {
+    e.preventDefault();
+    await pageAct(async () => { await post("/sources", { action: "set", product: f.dataset.product, board: f.elements.board.value }, { showError: false }); page.edit = null; renderPage(); toast(t("Saved")); });
+  }
+  if (f.id === "scope-form") {
+    e.preventDefault();
+    const error = f.querySelector(".form-error"); error.hidden = true;
+    const kind = f.elements.kind.value, link = f.elements.link?.value.trim() || "";
+    let value = f.elements.value?.value.trim() || "";
+    if (link && !value) { try { const u = new URL(link); value = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() || u.hostname); } catch (err) { value = link; } }
+    try {
+      const id = await materialize(f.dataset.target);
+      await post("/scope", { requirement: id, action: "add", kind, value, link }, { showError: false });
+      toast(t("Added {title}", { title: esc(value).slice(0, 40) }));
+      $("scope-form")?.elements[link ? "link" : "value"]?.focus();
+    } catch (err) {
+      const el = $("scope-form")?.querySelector(".form-error");
+      if (el) { el.textContent = err.message === "offline" ? t("Open the dashboard preview to save changes.") : serverMessage(err.message); el.hidden = false; }
+    }
+  }
+});
+document.addEventListener("click", e => { if (pageClick(e)) e.stopPropagation(); }, true);
+function pageClick(e) {
+  const el = sel => e.target.closest(sel);
+  if (el("[data-home]")) { e.preventDefault(); go(""); return true; }
+  let b;
+  if ((b = el("[data-tab]"))) { page.tab = b.dataset.tab; renderPage(); return true; }
+  if ((b = el("[data-afilter]"))) { page.filter = b.dataset.afilter; renderPage(); return true; }
+  if ((b = el("[data-scope-mode]"))) { page.mode = b.dataset.scopeMode; renderPage(); $("scope-form")?.elements[page.mode === "link" ? "link" : "value"]?.focus(); return true; }
+  if ((b = el("[data-copy-text]"))) { copyText(b.dataset.copyText, b.dataset.copyMsg); return true; }
+  if ((b = el("[data-stage]"))) { openView({ type: "stage", id: page.id, stage: b.dataset.stage }); return true; }
+  if ((b = el("[data-old-doc]"))) { openView({ type: "histdoc", id: view.id, stage: view.stage, version: b.dataset.oldRef, path: b.dataset.oldDoc }); return true; }
+  if ((b = el("[data-back-stage]"))) { e.preventDefault(); openView({ type: "stage", id: view.id, stage: view.stage }); return true; }
+  if ((b = el("[data-close-view]"))) { e.preventDefault(); closeView(); return true; }
+  if ((b = el("[data-open-dec]"))) { e.preventDefault(); openView({ type: "dec", id: b.dataset.openDec }); return true; }
+  if ((b = el("[data-ignore]"))) { const ni = b.dataset.ignore; pageAct(async () => { await post("/ignore-input", { requirement: page.id, input: ni }, { showError: false }); toast(t("{id} ignored", { id: ni })); }, b); return true; }
+  if ((b = el("[data-scope]"))) {
+    const { scope: action, target, kind, value } = b.dataset;
+    if (action === "remove" && !confirm(t("Remove “{name}” from the scope? It goes to Excluded and won't be proposed again.", { name: value }))) return true;
+    pageAct(async () => { await post("/scope", { requirement: target, action, kind, value }, { showError: false }); toast(t(action === "confirm" ? "Confirmed" : "Removed")); }, b);
+    return true;
+  }
+  if ((b = el("[data-menu]"))) { const m = b.closest(".menu"); const open = !m.querySelector("ul"); closeMenus(); if (open) m.insertAdjacentHTML("beforeend", menuList(m.dataset.move, m.dataset.column)); return true; }
+  if ((b = el("[data-menu-pick]"))) {
+    const m = b.closest(".menu"), column = b.dataset.menuPick; closeMenus();
+    if (column !== m.dataset.column) post("/move", { id: m.dataset.move, column }).then(() => toast(t('Moved to "{column}"', { column: t(column) })), () => {});
+    return true;
+  }
+  if ((b = el("[data-cap]"))) {
+    const { cap, value, reqCap } = b.dataset;
+    pageAct(async () => { await post("/capability", { name: cap, value, requirement: reqCap || "" }, { showError: false }); toast(`${t(cap)} · ${t(value)}`); }, b);
+    return true;
+  }
+  if ((b = el("#open-settings"))) { go("#/settings"); return true; }
+  if ((b = el("[data-edit]"))) { page.edit = b.dataset.edit || null; renderPage(); document.querySelector("#profile-form [name=value], #board-form [name=board]")?.focus(); return true; }
+  if ((b = el("[data-conn]"))) {
+    const { conn, value } = b.dataset;
+    pageAct(async () => { await post("/capability", { name: conn, value, requirement: "" }, { showError: false }); toast(`${t(conn)} · ${t(value)}`); }, b);
+    return true;
+  }
+  if ((b = el("[data-remove-source]"))) {
+    const product = b.dataset.removeSource;
+    if (!confirm(t("Remove {name} from your product lines? Its requirement folders stay.", { name: product }))) return true;
+    pageAct(async () => { await post("/sources", { action: "remove", product }, { showError: false }); toast(t("Removed")); }, b);
+    return true;
+  }
+  if ((b = el("[data-hide-session]"))) {
+    if (!confirm(t("Unlink this conversation from the requirement?"))) return true;
+    const session = b.dataset.hideSession;
+    pageAct(async () => { await post("/session-hide", { requirement: reqById(page.id).record_id, session }, { showError: false }); toast(t("Unlinked")); }, b);
+    return true;
+  }
+  return false;
+}
+
 /* ---------- clicks and keys ---------- */
 document.addEventListener("change", async e => {
   const m = e.target.closest("[data-move]"); if (!m) return;
@@ -1784,7 +2514,8 @@ document.addEventListener("keydown", e => {
 });
 
 renderAll();
-if (location.hash && !location.hash.startsWith("#panel=")) openView({ type: "doc", id: decodeURIComponent(location.hash.slice(1)) });
+if (location.hash.startsWith("#/")) route();
+else if (location.hash && !location.hash.startsWith("#panel=")) openView({ type: "doc", id: decodeURIComponent(location.hash.slice(1)) });
 
 </script>
 </body>

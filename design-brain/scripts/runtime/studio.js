@@ -1,6 +1,6 @@
 /* Design Brain — Prototype Review Studio runtime.
  * Injected by scripts/studio.py between db-studio markers; do not edit inside a prototype.
- * Holds review tools only (scenario/state switching, JTBD check, pins, text expansion, hide).
+ * Holds review tools only (scenario/state switching, JTBD check, comments, text expansion, hide).
  * It never contains product logic: the page reacts to data-db-scenario / data-db-state or the db:change event.
  */
 (function () {
@@ -92,14 +92,6 @@
     }
     return Promise.resolve(fallback());
   }
-  function download(name, text) {
-    try {
-      var url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-      var a = h("a", { href: url, download: name });
-      doc.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    } catch (e) { /* downloads blocked */ }
-  }
   // Shows the result of a copy; when the clipboard is blocked, shows the text for manual copying.
   function copyInto(container, text, okMsg) {
     copyText(text).then(function (ok) {
@@ -113,6 +105,16 @@
       }
     });
   }
+  // pin-ref:start — one format for a comment's location, used by export, the dashboard link, and the jump on open.
+  // #pin-<n>:at.<anchor>:x<pct>:y<pct>:sc.<scenario>:s.<state>
+  function pinRef(p) {
+    return "pin-" + p.n + ":at." + p.anchor + ":x" + p.x + ":y" + p.y + ":sc." + p.scenario + ":s." + p.state;
+  }
+  function parsePinRef(hash) {
+    var m = /^#?pin-(\d+):at\.([A-Za-z0-9-]+):x([\d.]+):y([\d.]+)(?::sc\.([A-Za-z0-9.-]+))?(?::s\.([a-z-]+))?$/.exec(String(hash || ""));
+    return m ? { n: +m[1], anchor: m[2], x: +m[3], y: +m[4], scenario: m[5] || "", state: m[6] || "" } : null;
+  }
+  // pin-ref:end
   var hidden = false;
   var hideListeners = [];
   function setHidden(v) { hidden = v; hideListeners.forEach(function (fn) { fn(); }); }
@@ -152,7 +154,7 @@
     var canvas = doc.getElementById("product-canvas");
     if (!canvas) { canvas = doc.body; metaError = metaError || "add <main id=\"product-canvas\"> around the product UI"; }
 
-    var ui = { scenario: scenarios[0].id, state: scenarios[0].state ? scenarios[0].state.replace(/^state:/, "") : states[0], step: scenarios[0].step || "", drawer: null, pinMode: false, expand: false, highlight: null };
+    var ui = { scenario: scenarios[0].id, state: scenarios[0].state ? scenarios[0].state.replace(/^state:/, "") : states[0], step: scenarios[0].step || "", drawer: null, commenting: false, expand: false, highlight: null };
     var pins = store.get("pins", []);
     var jtbd = store.get("jtbd", {});
     var listeners = [];
@@ -235,16 +237,16 @@
         metaError ? h("span", { class: "err", text: "⚠ " + metaError }) : null,
         h("span", { class: "spacer" }),
         btn("JTBD " + jtbdCount(), function () { toggleDrawer("jtbd"); }, ui.drawer === "jtbd"),
-        btn("Pin comment", function () { setPinMode(!ui.pinMode); }, ui.pinMode, "Click the product to drop a numbered pin"),
-        btn("Pins (" + pins.length + ")", function () { toggleDrawer("pins"); }, ui.drawer === "pins"),
+        btn("Comment", function () { setCommenting(!ui.commenting); }, ui.commenting, "Click the product to leave a numbered comment"),
+        btn("Comments (" + pins.length + ")", function () { toggleDrawer("pins"); }, ui.drawer === "pins"),
         btn("+35% text", function () { setExpand(!ui.expand); }, ui.expand, "Lengthen every text by ~35% to test translated copy"),
-        btn(ui.auditing ? "Checking…" : "Self-check", runAuditFromBar, ui.drawer === "audit", "Switch through every scenario and state, with and without +35% text, and list layout problems"),
+        btn(ui.auditing ? "Checking…" : "Self-check", runAuditFromBar, ui.drawer === "audit", "Switch through every scenario and state, with and without +35% text, and list layout problems and broken Lo-fi quality rules"),
         btn("Hide (H)", function () { setHidden(true); })
       ]));
       if (ui.drawer === "jtbd") root.appendChild(renderJtbd());
       if (ui.drawer === "pins") root.appendChild(renderPinsDrawer());
       if (ui.drawer === "audit" && lastAudit) root.appendChild(renderAuditDrawer());
-      if (ui.pinMode) root.appendChild(h("div", { class: "pinmode-hint", text: "Click anywhere on the product to pin a comment · Esc to stop" }));
+      if (ui.commenting) root.appendChild(h("div", { class: "pinmode-hint", text: "Click the product to comment · Esc to cancel" }));
     }
     function toggleDrawer(name) { ui.drawer = ui.drawer === name ? null : name; renderBar(); }
 
@@ -288,23 +290,26 @@
       for (var i = 0; i < all.length; i++) if (safeAnchor(all[i].getAttribute("data-db-id")) === anchor) return all[i];
       return null;
     }
-    function pinSource(p) { return FILE + "#pin-" + p.n + ":at." + p.anchor + ":x" + p.x + ":y" + p.y + ":s." + p.state; }
     function pinSummary(p) { return ("[" + contextLabel(p.scenario, p.state) + "] " + p.comment).slice(0, 240); }
-    function exportJSON() {
-      return JSON.stringify(pins.map(function (p) { return { source_type: "Prototype pin", source: pinSource(p), summary: pinSummary(p) }; }), null, 2);
+    function sendText(list) {
+      return "Add these prototype comments to review-feedback.md (workbench.py feedback --import), then run Apply changes.\n\n" +
+        JSON.stringify(list.map(function (p) { return { source_type: "Prototype pin", source: FILE + "#" + pinRef(p), summary: pinSummary(p) }; }), null, 2);
     }
+    function savePins() { store.set("pins", pins); renderBar(); schedulePins(); }
 
-    function setPinMode(on) { ui.pinMode = on; closePopover(); renderBar(); }
-    function blockIfPinning(ev) {
-      if (!ui.pinMode || hidden || isOurs(ev.target) || !canvas.contains(ev.target)) return false;
+    function setCommenting(on) { ui.commenting = on; closePopover(); renderBar(); }
+    function blockIfCommenting(ev) {
+      if (!ui.commenting || hidden || isOurs(ev.target) || !canvas.contains(ev.target)) return false;
       ev.preventDefault(); ev.stopPropagation();
       return true;
     }
     ["pointerdown", "mousedown", "mouseup", "pointerup", "submit", "dblclick"].forEach(function (type) {
-      doc.addEventListener(type, blockIfPinning, true);
+      doc.addEventListener(type, blockIfCommenting, true);
     });
     doc.addEventListener("click", function (ev) {
-      if (!blockIfPinning(ev)) return;
+      if (!blockIfCommenting(ev)) return;
+      var draftBox = popover && popover.querySelector("textarea");
+      if (draftBox && draftBox.value.trim()) { draftBox.focus(); return; }  // never drop a half-written comment
       assignIds();
       var el = ev.target.closest ? ev.target.closest("[data-db-id]") : null;
       if (el && !canvas.contains(el)) el = null;
@@ -316,27 +321,28 @@
     }, true);
     doc.addEventListener("keydown", function (ev) {
       if (ev.key !== "Escape") return;
-      if (popover) closePopover(); else if (ui.pinMode) setPinMode(false); else if (ui.drawer) toggleDrawer(ui.drawer);
+      if (popover) closePopover(); else if (ui.commenting) setCommenting(false); else if (ui.drawer) toggleDrawer(ui.drawer);
     });
 
     var popover = null;
     function closePopover() { if (popover) { popover.remove(); popover = null; } }
     function openPopover(draft, cx, cy) {
       closePopover();
-      var ta = h("textarea", { maxlength: "220", placeholder: "What should change here?", "aria-label": "Pin comment" });
+      var ta = h("textarea", { maxlength: "220", placeholder: "What should change here?", "aria-label": "Comment" });
       function save() {
         var text = ta.value.trim().replace(/\s+/g, " ");
         if (!text) { ta.focus(); return; }
-        var n = pins.reduce(function (m, p) { return Math.max(m, p.n); }, 0) + 1;
-        draft.n = n; draft.comment = text;
-        pins.push(draft); store.set("pins", pins);
-        closePopover(); renderBar(); schedulePins();
+        draft.n = pins.reduce(function (m, p) { return Math.max(m, p.n); }, 0) + 1;
+        draft.comment = text;
+        pins.push(draft);
+        ui.commenting = false;
+        closePopover(); savePins();
       }
       ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); });
-      popover = h("div", { class: "pop", role: "dialog", "aria-label": "New pin" }, [
+      popover = h("div", { class: "pop", role: "dialog", "aria-label": "New comment" }, [
         h("div", { class: "muted", text: "[" + contextLabel(draft.scenario, draft.state) + "] on " + draft.anchor }),
         ta,
-        h("div", { class: "actions" }, [btn("Save pin", save), btn("Cancel", closePopover)])
+        h("div", { class: "actions" }, [btn("Save", save), btn("Cancel", closePopover)])
       ]);
       popover.style.left = Math.max(8, Math.min(window.innerWidth - 296, cx + 12)) + "px";
       popover.style.top = Math.max(52, Math.min(window.innerHeight - 180, cy + 12)) + "px";
@@ -345,41 +351,56 @@
     }
 
     function renderPinsDrawer() {
-      var box = h("div", { class: "drawer", role: "dialog", "aria-label": "Pins" }, [h("h3", { text: "Pins (" + pins.length + ")" })]);
-      if (!pins.length) box.appendChild(h("div", { class: "muted", text: "Turn on Pin comment, then click the product." }));
+      var unsent = pins.filter(function (p) { return !p.sent; });
+      var box = h("div", { class: "drawer", role: "dialog", "aria-label": "Comments" }, [h("h3", { text: "Comments (" + pins.length + ")" })]);
+      if (!pins.length) box.appendChild(h("div", { class: "muted", text: "Turn on Comment, then click the product." }));
       pins.forEach(function (p) {
-        box.appendChild(h("div", { class: "row" + (ui.highlight === p.n ? " hl" : "") }, [
+        box.appendChild(h("div", { class: "row" + (ui.highlight === p.n ? " hl" : "") + (p.sent ? " sent" : "") }, [
           h("span", { class: "txt", text: "#" + p.n + " " + pinSummary(p) }),
+          p.sent ? h("span", { class: "tag", text: "Sent" }) : null,
           btn("Go", function () { goToPin(p); }),
-          btn("Delete", function () {
-            pins = pins.filter(function (q) { return q.n !== p.n; }); store.set("pins", pins); renderBar(); schedulePins();
-          })
+          btn("Delete", function () { pins = pins.filter(function (q) { return q.n !== p.n; }); savePins(); })
         ]));
       });
-      var actions = h("div", { class: "actions" }, [
-        btn("Export feedback JSON", function () {
-          var text = exportJSON();
-          download("prototype-pins.json", text);
-          copyInto(box, text, "✓ Copied JSON for workbench.py feedback --import");
-        }),
-        btn("Copy for AI", function () {
-          copyInto(box, "Import these prototype pins into review-feedback.md (workbench.py feedback --import), then run Apply Delta.\n\n" + exportJSON(), "✓ Copied — paste into Claude or Codex");
-        })
-      ]);
-      if (!pins.length) Array.prototype.forEach.call(actions.children, function (b) { b.disabled = true; });
+      var send = btn(unsent.length && unsent.length < pins.length ? "Send " + unsent.length + " new to AI" : "Send to AI", function () {
+        var text = sendText(unsent);
+        unsent.forEach(function (p) { p.sent = true; });
+        savePins();  // redraws the list, so show the copy result in the new one
+        copyInto(bar.root.querySelector(".drawer"), text, "✓ Copied — paste into Claude or Codex");
+      });
+      send.disabled = !unsent.length;
+      var actions = h("div", { class: "actions" }, [send]);
+      if (unsent.length < pins.length) actions.appendChild(btn("Clear sent", function () { pins = unsent; savePins(); }));
       box.appendChild(actions);
-      if (!store.ok) box.appendChild(h("div", { class: "muted", text: "Pins are not saved across reloads in this view — export them before closing." }));
+      if (!store.ok) box.appendChild(h("div", { class: "muted", text: "Comments are not saved across reloads in this view — send them before closing." }));
       return box;
     }
     function goToPin(p) {
       ui.highlight = p.n;
-      if (p.scenario !== ui.scenario && scenarioById(p.scenario)) ui.scenario = p.scenario;
-      if (p.state !== ui.state && states.indexOf(p.state) !== -1) ui.state = p.state;
+      if (p.scenario && p.scenario !== ui.scenario && scenarioById(p.scenario)) {
+        ui.scenario = p.scenario; ui.step = scenarioById(p.scenario).step || "";
+      }
+      if (p.state && p.state !== ui.state && states.indexOf(p.state) !== -1) ui.state = p.state;
       apply(true);
       var el = anchorEl(p.anchor);
       if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
     }
+    // Opening a link from the dashboard (#pin-…) shows where the comment was left, even in another browser.
+    var linked = null;
+    function readLinked() {
+      var ref = parsePinRef(decodeURIComponent(location.hash));
+      var saved = ref && pins.filter(function (p) { return p.n === ref.n && p.anchor === ref.anchor; })[0];
+      if (ref && !saved) ref.linked = true;
+      linked = saved || ref;
+    }
+    readLinked();
+    window.addEventListener("hashchange", function () { readLinked(); if (linked) goToPin(linked); });
 
+    // An anchored comment sits on the element's top-right corner so it never covers the label; several stack leftward.
+    function pinPoint(p, r, stack) {
+      if (p.anchor === "canvas") return { left: r.left + r.width * p.x / 100, top: r.top + r.height * p.y / 100 };
+      return { left: r.right - stack * 20, top: r.top };
+    }
     var raf = 0;
     function schedulePins() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; renderPins(); }); }
     function renderPins() {
@@ -387,15 +408,20 @@
       layer.host.hidden = hidden;
       if (hidden) return;
       assignIds();
-      pins.forEach(function (p) {
+      var stacks = {};
+      pins.concat(linked && linked.linked ? [linked] : []).forEach(function (p) {
+        if (p.scenario && p.scenario !== ui.scenario || p.state && p.state !== ui.state) return;
         var el = anchorEl(p.anchor);
         if (!el) return;
         var r = el.getBoundingClientRect();
         if (!r.width && !r.height) return;
-        var dot = h("button", { type: "button", class: "pin" + (ui.highlight === p.n ? " hl" : ""), title: pinSummary(p), text: String(p.n),
-          onclick: function () { ui.highlight = p.n; ui.drawer = "pins"; renderBar(); schedulePins(); } });
-        dot.style.left = (r.left + r.width * p.x / 100) + "px";
-        dot.style.top = (r.top + r.height * p.y / 100) + "px";
+        var stack = stacks[p.anchor] = (stacks[p.anchor] || 0) + 1;
+        var at = pinPoint(p, r, stack - 1);
+        var dot = h("button", { type: "button", class: "pin" + (ui.highlight === p.n ? " hl" : "") + (p.sent ? " sent" : ""),
+          title: p.linked ? "Comment #" + p.n + " from the dashboard" : pinSummary(p), text: String(p.n),
+          onclick: function () { ui.highlight = p.n; ui.drawer = p.linked ? ui.drawer : "pins"; renderBar(); schedulePins(); } });
+        dot.style.left = at.left + "px";
+        dot.style.top = at.top + "px";
         layer.root.appendChild(dot);
       });
     }
@@ -478,7 +504,7 @@
     }).observe(canvas, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "class", "style", "hidden"] });
 
     hideListeners.push(function () {
-      if (hidden) { ui.pinMode = false; closePopover(); }
+      if (hidden) { ui.commenting = false; closePopover(); }
       padBody("top", hidden ? 0 : 44);
       renderBar(); schedulePins();
     });
@@ -545,6 +571,383 @@
         }
       });
     }
+    // ---------- Lo-fi quality rules (design.md, step 4), measured on the rendered page ----------
+    // Layout and text rules apply to Lo-fi only; ZoomKit decides how Hi-fi looks. Rendering, row actions and menus apply to both.
+    function isHifi() { return !!(doc.querySelector('script[src*="zoomkit"]') || (window.customElements && window.customElements.get("zk-button"))); }
+    var Q_ERRORS = ["nested-box", "divider-edge", "divider-double", "wrap", "covered", "secondary-unreachable", "secondary-no-focus",
+      "menu-css-only", "menu-no-hover-open", "menu-no-open-delay", "menu-no-safe-triangle", "menu-no-close-delay", "menu-no-switch"];
+    function qLevel(type) { return Q_ERRORS.indexOf(type) !== -1 ? "error" : "warning"; }
+    var Q_CONTROL = "button, input, select, textarea, a[href], [role=button], [role=menuitem], [role=tab], [role=switch], [role=checkbox], summary";
+    var Q_FIELD = "input, select, textarea, button, img, svg, [role=button], [role=menuitem]";
+    var Q_EXEMPT_TEXT = "[data-db-explain], [role=alert], [role=status], [aria-live], table";
+    function parseColor(s) { var m = (s || "").match(/[\d.]+/g) || [0, 0, 0, 0]; return { r: +m[0], g: +m[1], b: +m[2], a: m.length > 3 ? +m[3] : 1 }; }
+    function lum(c) { function ch(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b); }
+    function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    function colorDiff(a, b) { return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b); }
+    function effBg(el) { for (; el && el !== doc.documentElement; el = el.parentElement) { var c = parseColor(getComputedStyle(el).backgroundColor); if (c.a > 0.05) return c; } return { r: 255, g: 255, b: 255, a: 1 }; }
+    function effOpacity(el) { var o = 1; for (; el && el.nodeType === 1; el = el.parentElement) o *= parseFloat(getComputedStyle(el).opacity); return o; }
+    function qVisible(el) { return visible(el, getComputedStyle(el)) && effOpacity(el) > 0.05; }
+    function inControl(el) { return el.matches(Q_CONTROL) || !!(el.parentElement && el.parentElement.closest(Q_CONTROL)); }
+    function ownText(el) { var t = ""; el.childNodes.forEach(function (n) { if (n.nodeType === 3) t += n.textContent; }); return t.replace(/\s+/g, " ").trim(); }
+    function textRect(el) { var r = doc.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }
+    function overlapX(a, b) { return Math.min(a.right, b.right) - Math.max(a.left, b.left); }
+    function lineCount(el) {
+      var max = 0, w = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+      while ((n = w.nextNode())) {
+        if (!n.textContent.trim()) continue;
+        var r = doc.createRange(); r.selectNodeContents(n);
+        var lines = [];
+        Array.prototype.forEach.call(r.getClientRects(), function (q) { if (q.width > 1 && !lines.some(function (l) { return q.top < l.bottom - 2 && q.bottom > l.top + 2; })) lines.push(q); });
+        max = Math.max(max, lines.length);
+      }
+      return max;
+    }
+    function boxKind(el) {
+      if (inControl(el)) return null;
+      var r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 40) return null;
+      var cs = getComputedStyle(el);
+      var sides = ["Top", "Right", "Bottom", "Left"].filter(function (s) { return parseFloat(cs["border" + s + "Width"]) >= 1 && cs["border" + s + "Style"] !== "none" && parseColor(cs["border" + s + "Color"]).a > 0.05; }).length;
+      if (sides >= 3) return "border";
+      if (cs.boxShadow && cs.boxShadow !== "none") return "shadow";
+      var bg = parseColor(cs.backgroundColor);
+      if (bg.a > 0.05 && parseFloat(cs.borderTopLeftRadius) >= 2 && el.parentElement && colorDiff(bg, effBg(el.parentElement)) > 6) return "fill";
+      return null;
+    }
+    function checkBoxes(els, report) {
+      var boxes = new Map();
+      els.forEach(function (el) { var k = boxKind(el); if (k) boxes.set(el, k); });
+      // A frame as big as the simulated window is the app frame, not a design box.
+      var cr = canvas.getBoundingClientRect();
+      boxes.forEach(function (kind, el) { var r = el.getBoundingClientRect(); if (r.width >= cr.width * 0.9 && r.height >= Math.min(cr.height, window.innerHeight) * 0.6) boxes.delete(el); });
+      var inner = new Map();
+      boxes.forEach(function (kind, el) {
+        var p = getComputedStyle(el).position;
+        if (p === "absolute" || p === "fixed") return; // menus, popovers and dialogs float above, they are not nested boxes
+        for (var a = el.parentElement; a && a !== canvas.parentElement; a = a.parentElement) {
+          if (boxes.has(a)) { if (!inner.has(a)) inner.set(a, []); inner.get(a).push(el); break; }
+        }
+      });
+      inner.forEach(function (list, outer) {
+        report("nested-box", outer, "Holds " + list.length + " framed block(s) (" + list.map(function (e) { return boxes.get(e); }).join(", ") + ") inside its own " + boxes.get(outer) + " frame. Keep one level of framing; group with spacing instead.");
+      });
+      return boxes;
+    }
+    function checkDividers(els, boxes, items, report) {
+      var lines = [];
+      els.forEach(function (el) {
+        if (inControl(el) || boxes.has(el) || el.closest("table")) return;
+        var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+        if (r.width < 40) return;
+        if (el.tagName === "HR" || (r.height <= 3 && parseColor(cs.backgroundColor).a > 0.05 && !el.children.length)) { lines.push({ el: el, y: r.top + r.height / 2, x1: r.left, x2: r.right }); return; }
+        if (["Left", "Right"].some(function (s) { return parseFloat(cs["border" + s + "Width"]) >= 1 && cs["border" + s + "Style"] !== "none"; })) return;
+        ["Top", "Bottom"].forEach(function (s) {
+          if (parseFloat(cs["border" + s + "Width"]) >= 1 && cs["border" + s + "Style"] !== "none" && parseColor(cs["border" + s + "Color"]).a > 0.05) {
+            lines.push({ el: el, y: s === "Top" ? r.top : r.bottom, x1: r.left, x2: r.right, side: s });
+          }
+        });
+      });
+      function group(el) { for (var a = el.parentElement; a && a !== canvas; a = a.parentElement) { if (boxes.has(a)) return a; } return canvas; }
+      var byParent = new Map(), rowParents = new Set();
+      lines.forEach(function (ln) { if (!ln.side) return; var p = ln.el.parentElement; if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(ln); });
+      byParent.forEach(function (list, p) { if (list.length >= 3) { rowParents.add(p); report("divider-rows", p, list.length + " separator lines between items in one group. Use spacing between items; keep row lines for data tables."); } });
+      lines.forEach(function (ln) {
+        if (ln.side && rowParents.has(ln.el.parentElement)) return;
+        var box = group(ln.el);
+        var above = -Infinity, below = Infinity, nAbove = 0, nBelow = 0;
+        items.forEach(function (it) {
+          if (!box.contains(it.el) || Math.min(it.r.right, ln.x2) - Math.max(it.r.left, ln.x1) <= 0) return;
+          if (it.r.bottom <= ln.y + 0.5) { nAbove++; above = Math.max(above, it.r.bottom); }
+          else if (it.r.top >= ln.y - 0.5) { nBelow++; below = Math.min(below, it.r.top); }
+        });
+        var twin = lines.some(function (o) {
+          if (o === ln || Math.abs(o.y - ln.y) > 12 || Math.min(o.x2, ln.x2) - Math.max(o.x1, ln.x1) <= 0) return false;
+          var lo = Math.min(o.y, ln.y), hi = Math.max(o.y, ln.y);
+          return !items.some(function (it) { return it.r.top >= lo && it.r.bottom <= hi; });
+        });
+        var gA = Math.round(ln.y - above), gB = Math.round(below - ln.y);
+        if (twin) report("divider-double", ln.el, "Two lines sit next to each other with nothing between them. Remove one.");
+        else if (!nAbove || !nBelow) report("divider-edge", ln.el, "A line at the " + (nAbove ? "bottom" : "top") + " edge of its group with nothing on the other side. Remove it.");
+        else if (gA >= 24 && gB >= 24) report("divider-spaced", ln.el, "Spacing already separates these groups (" + gA + "px above, " + gB + "px below), so the line adds nothing.");
+      });
+    }
+    function checkText(items, report) {
+      var texts = items.filter(function (it) { return it.text && !it.el.closest(Q_EXEMPT_TEXT); });
+      if (!texts.length) return;
+      var sizes = texts.map(function (t) { return t.fs; }).sort(function (a, b) { return a - b; });
+      var median = sizes[Math.floor(sizes.length / 2)];
+      var contrasts = texts.map(function (t) { return t.contrast; }).sort(function (a, b) { return a - b; });
+      var body = contrasts[Math.floor(contrasts.length * 0.75)];
+      texts.forEach(function (t) {
+        t.muted = t.contrast < body * 0.6;
+        t.heading = /[A-Za-z一-鿿]{2,}/.test(t.text) && (/^H[1-6]$/.test(t.el.tagName) || t.el.getAttribute("role") === "heading" || t.fs >= median * 1.2);
+      });
+      function isData(t) { return /^[^:]{1,30}:\s/.test(t.text) || / · /.test(t.text); } // "Label: value" and "a · b" status lines
+      function name(el) { return '"' + (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30) + '"'; }
+      var flagged = new Set();
+      texts.forEach(function (hd) {
+        if (!hd.heading) return;
+        texts.forEach(function (t) {
+          if (t === hd || t.heading || flagged.has(t) || isData(t)) return;
+          if (overlapX(t.r, hd.r) <= 0 && Math.abs(t.r.left - hd.r.left) > 4) return;
+          if (t.el.closest("nav, [aria-label*=readcrumb], a, [role=link]") || t.el.querySelector("a, button, [role=link]")) return;
+          var below = t.r.top - hd.r.bottom, above = hd.r.top - t.r.bottom;
+          if (below >= -2 && below <= 16 && t.fs < hd.fs && (t.muted || /[.!?。]$/.test(t.text)) && t.text.length >= 12) {
+            flagged.add(t); report("subtitle", t.el, "A subtitle under the heading " + name(hd.el) + ". Delete it, or if it states a consequence or condition, move it next to the control it concerns and mark it data-db-explain.");
+          } else if (above >= -2 && above <= 12 && t.fs < hd.fs && t.text.length <= 30 && (t.cs.textTransform === "uppercase" || parseFloat(t.cs.letterSpacing) > 0.5 || t.muted)) {
+            flagged.add(t); report("eyebrow", t.el, "A small label above the heading " + name(hd.el) + ". Delete it; show hierarchy with size, weight and spacing.");
+          }
+        });
+      });
+      var fields = items.filter(function (it) { return it.el.matches("input, select, textarea"); });
+      texts.forEach(function (t) {
+        if (flagged.has(t) || !t.muted) return;
+        var field = fields.find(function (f) { var g = t.r.top - f.r.bottom; return g >= -1 && g <= 10 && overlapX(t.r, f.r) > 0; });
+        if (field) { report("field-hint", t.el, "Hint text under a field. Delete it unless it states a rule or consequence; then mark it data-db-explain."); return; }
+        if (!isData(t) && t.text.length >= 40 && t.text.split(" ").length >= 6) report("description", t.el, "A muted sentence that describes the interface. Delete it unless it states a consequence or condition; then mark it data-db-explain.");
+      });
+    }
+    function inView(el, r) {
+      if (r.top < 0 || r.left < 0 || r.bottom > window.innerHeight || r.right > window.innerWidth) return false;
+      for (var a = el.parentElement; a && a !== doc.body; a = a.parentElement) {
+        var cs = getComputedStyle(a); if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+        var c = a.getBoundingClientRect(); if (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < c.left - 1 || r.right > c.right + 1) return false;
+      }
+      return true;
+    }
+    function checkRender(items, report, full) {
+      // Alignment and wrapping are judged with normal text; +35% text is only checked for overlap.
+      if (full) {
+        var sorted = items.slice().sort(function (a, b) { return a.r.top - b.r.top; });
+        sorted.forEach(function (a, i) {
+          for (var j = i + 1; j < sorted.length; j++) {
+            var b = sorted[j], gap = b.r.top - a.r.bottom;
+            if (gap > 24) break;
+            if (gap < 0 || a.el.matches("svg, img") || b.el.matches("svg, img")) continue;
+            var d = Math.abs(a.r.left - b.r.left);
+            if (d > 1 && d <= 4) report("misaligned", b.el, "Its left edge is " + d.toFixed(1) + "px off from the item above it; align them.");
+          }
+        });
+      }
+      if (full) items.forEach(function (it) {
+        if (it.el.matches("button, [role=button], [role=tab], [role=menuitem], a[href]")) {
+          var n = lineCount(it.el);
+          if (n > 1) report("wrap", it.el, "The control's label wraps onto " + n + " lines. Shorten it or give it room.");
+        }
+      });
+      items.forEach(function (it) {
+        if (!it.text) return;
+        var r = textRect(it.el);
+        if (!inView(it.el, r)) { it.el.scrollIntoView({ block: "center", inline: "nearest" }); r = textRect(it.el); if (!inView(it.el, r)) return; }
+        function hitByOther(r) {
+          return [0.2, 0.5, 0.8].some(function (f) {
+            var hit = doc.elementFromPoint(r.left + r.width * f, r.top + r.height / 2);
+            return hit && hit !== it.el && !it.el.contains(hit) && !hit.contains(it.el) && canvas.contains(hit) && !isOurs(hit);
+          });
+        }
+        if (!hitByOther(r)) return;
+        it.el.scrollIntoView({ block: "center", inline: "nearest" }); // sticky bars cover text only at some scroll positions
+        r = textRect(it.el);
+        if (inView(it.el, r) && hitByOther(r)) report("covered", it.el, "Another element is drawn on top of this text.");
+      });
+    }
+    function rowName(b) { return (b.getAttribute("aria-label") || b.textContent || "").trim(); }
+    function checkSecondary(report) {
+      var marked = Array.prototype.filter.call(canvas.querySelectorAll("[data-db-secondary]"), function (el) { return !isOurs(el) && el.parentElement && el.parentElement.getClientRects().length; });
+      if (marked.length) {
+        var focused = doc.activeElement;
+        var freeze = doc.createElement("style"); // read the end state of reveal transitions without waiting for them
+        freeze.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
+        doc.head.appendChild(freeze);
+        marked.forEach(function (el) {
+          if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) doc.activeElement.blur();
+          var cs = getComputedStyle(el);
+          if (cs.display === "none") { report("secondary-unreachable", el, "Hidden with display:none, so it cannot be reached with Tab. Hide it with opacity: 0 instead."); return; }
+          if (cs.visibility !== "hidden" && effOpacity(el) > 0.05) { report("secondary-visible", el, "A repeated row action that shows before the row is hovered or focused. Hide it until intent."); return; }
+          var sibs = Array.prototype.filter.call(el.parentElement.children, function (c) { return c !== el; });
+          var before = sibs.map(function (s) { return s.getBoundingClientRect(); });
+          el.focus({ preventScroll: true });
+          if (doc.activeElement !== el) { report("secondary-unreachable", el, "Cannot take keyboard focus while hidden. Hide it with opacity: 0 and make it a button or link."); return; }
+          if (getComputedStyle(el).visibility === "hidden" || effOpacity(el) <= 0.5) report("secondary-no-focus", el, "Stays hidden while it has keyboard focus. Reveal it with :focus-within on the row as well as :hover.");
+          if (sibs.some(function (s, k) { var a = before[k], b = s.getBoundingClientRect(); return Math.abs(a.left - b.left) > 1 || Math.abs(a.top - b.top) > 1; })) report("secondary-shift", el, "Revealing it moves the content beside it. Keep its space reserved.");
+          el.blur();
+        });
+        freeze.remove();
+        if (focused && focused.focus && focused !== doc.body) focused.focus({ preventScroll: true });
+      }
+      // Repeated per-row actions without the mark, always shown.
+      var groups = new Map();
+      Array.prototype.forEach.call(canvas.querySelectorAll("button, [role=button]"), function (b) {
+        if (isOurs(b) || b.closest("[data-db-secondary], [role=menu], table thead") || !qVisible(b)) return;
+        var label = rowName(b); if (!label) return;
+        for (var row = b.parentElement; row && row !== canvas; row = row.parentElement) {
+          var list = row.parentElement;
+          if (!list) return;
+          var rows = Array.prototype.filter.call(list.children, function (c) { return Array.prototype.some.call(c.querySelectorAll("button, [role=button]"), function (x) { return rowName(x) === label; }); });
+          if (rows.length >= 3) { var key = list; if (!groups.has(key)) groups.set(key, {}); var g = groups.get(key); (g[label] = g[label] || []).push(b); return; }
+        }
+      });
+      groups.forEach(function (byLabel) {
+        Object.keys(byLabel).forEach(function (label) {
+          if (byLabel[label].length >= 3) report("repeated-visible", byLabel[label][0], byLabel[label].length + " identical \"" + label.slice(0, 24) + "\" actions shown on every row. If it is secondary, mark it data-db-secondary and reveal it on hover and focus.");
+        });
+      });
+    }
+    // Submenus are tested with a simulated pointer: open delay, safe triangle, close delay, switch.
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    var pointerAt = null;
+    function firePointer(el, type, x, y, bubbles, related) {
+      var Ctor = type.indexOf("pointer") === 0 && window.PointerEvent ? PointerEvent : MouseEvent;
+      el.dispatchEvent(new Ctor(type, { bubbles: bubbles, cancelable: true, clientX: x, clientY: y, view: window, relatedTarget: related || null, pointerType: "mouse" }));
+    }
+    function ancestors(el) { var out = []; for (; el; el = el.parentElement) out.push(el); return out; }
+    function pointerTo(x, y) {
+      var t = doc.elementFromPoint(x, y);
+      if (t && isOurs(t)) t = null;
+      if (t !== pointerAt) {
+        var prev = pointerAt;
+        if (prev) {
+          firePointer(prev, "pointerout", x, y, true, t); firePointer(prev, "mouseout", x, y, true, t);
+          ancestors(prev).filter(function (a) { return !t || !a.contains(t); }).forEach(function (a) { firePointer(a, "pointerleave", x, y, false, t); firePointer(a, "mouseleave", x, y, false, t); });
+        }
+        if (t) {
+          firePointer(t, "pointerover", x, y, true, prev); firePointer(t, "mouseover", x, y, true, prev);
+          ancestors(t).filter(function (a) { return !prev || !a.contains(prev); }).reverse().forEach(function (a) { firePointer(a, "pointerenter", x, y, false, prev); firePointer(a, "mouseenter", x, y, false, prev); });
+        }
+        pointerAt = t;
+      }
+      if (t) { firePointer(t, "pointermove", x, y, true); firePointer(t, "mousemove", x, y, true); }
+    }
+    function glide(a, b, steps, each) {
+      var i = 0;
+      function next() {
+        if (++i > steps) return Promise.resolve();
+        pointerTo(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps);
+        if (each) each(i);
+        return wait(16).then(next);
+      }
+      return next();
+    }
+    function subOf(item) { return item.parentElement ? item.parentElement.querySelector(":scope > [role=menu]") : null; }
+    function shown(el) { return !!el && visible(el, getComputedStyle(el)); }
+    function center(el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+    function cssHoverMenus() {
+      try {
+        return Array.prototype.some.call(doc.styleSheets, function (s) {
+          return Array.prototype.some.call(s.cssRules || [], function (r) { return /:hover[^,{]*[>~+ ]\s*(\.[\w-]*sub|\[role=["']?menu|ul)/.test(r.selectorText || ""); });
+        });
+      } catch (e) { return false; }
+    }
+    function testMenu(root, report) {
+      var items = Array.prototype.filter.call(root.querySelectorAll("[role=menuitem]"), function (it) { return it.closest("[role=menu]") === root; });
+      var A = items.filter(function (it) { return subOf(it); })[0];
+      var C = A && items[items.indexOf(A) + 1];
+      if (!C) return Promise.resolve();
+      var B = subOf(A), D = subOf(C);
+      root.scrollIntoView({ block: "center" });
+      var away = { x: window.innerWidth - 4, y: window.innerHeight - 4 };
+      function reset() { pointerTo(away.x, away.y); return wait(700); }
+      var ar, ac, cssOnly = cssHoverMenus();
+      function enterA() { ar = A.getBoundingClientRect(); ac = center(A); return glide({ x: ar.left - 30, y: ac.y }, { x: ar.left + 20, y: ac.y }, 3); }
+      var t0, t40;
+      return reset().then(enterA).then(function () { t0 = shown(B); return wait(40); }).then(function () { t40 = shown(B); return wait(400); }).then(function () {
+        if (!shown(B)) {
+          report(cssOnly ? "menu-css-only" : "menu-no-hover-open", A, cssOnly ? "The submenu opens through CSS :hover only, so it cannot have delays or a safe triangle. Build it in script with pointer events." : "The submenu did not open when the pointer rested on its item.");
+          return reset().then(function () { return false; });
+        }
+        if (t0 || t40) report("menu-no-open-delay", A, "The submenu opens the instant the pointer touches its item. Wait about 100–150 ms.");
+        // Safe triangle: move diagonally toward the lower part of the submenu, across the next item.
+        var br = B.getBoundingClientRect(); ar = A.getBoundingClientRect();
+        var start = { x: ar.right - 12, y: ar.top + ar.height / 2 }, end = { x: br.left + 14, y: br.top + br.height * 0.8 };
+        var broke = 0;
+        pointerTo(start.x, start.y);
+        return wait(30).then(function () {
+          return glide(start, end, 12, function (k) { if (!broke && (!shown(B) || shown(D))) broke = k; });
+        }).then(function () { return wait(350); }).then(function () {
+          if (broke || !shown(B) || shown(D)) report("menu-no-safe-triangle", A, "Moving diagonally toward the submenu across \"" + C.textContent.trim().slice(0, 24) + "\" " + (shown(D) ? "opened that item's submenu" : "closed the submenu") + ". Add a safe triangle.");
+          return true;
+        });
+      }).then(function (opened) {
+        if (!opened) return;
+        var c0, cc;
+        return reset().then(enterA).then(function () { return wait(450); }).then(function () {
+          cc = center(C);
+          return glide({ x: ar.left + 20, y: ac.y }, { x: ar.left + 20, y: cc.y }, 3);
+        }).then(function () { c0 = shown(B); return wait(50); }).then(function () {
+          if (!c0 || !shown(B)) report("menu-no-close-delay", A, "The submenu closes the instant the pointer leaves its item. Wait about 150–300 ms.");
+          return wait(600);
+        }).then(function () {
+          if (shown(B) || (D && !shown(D))) report("menu-no-switch", C, "Resting on another item did not switch to its submenu.");
+          return reset();
+        });
+      });
+    }
+    function checkMenus(report, tested, notes) {
+      var triggers = Array.prototype.filter.call(canvas.querySelectorAll("[aria-haspopup=menu]:not([role=menuitem]), [aria-haspopup=true]:not([role=menuitem])"), function (t) { return !isOurs(t) && qVisible(t) && t.getAttribute("aria-expanded") !== "true"; });
+      function rootsNow() {
+        return Array.prototype.filter.call(canvas.querySelectorAll("[role=menu]"), function (m) {
+          return !(m.parentElement && m.parentElement.closest("[role=menu]")) && shown(m) && m.querySelector("[aria-haspopup]") && !tested.has(m);
+        });
+      }
+      function testRoots() {
+        return rootsNow().reduce(function (chain, m) {
+          return chain.then(function () {
+            tested.add(m);
+            if (tested.size > MENU_LIMIT) { if (tested.size === MENU_LIMIT + 1) notes.push("Only the first " + MENU_LIMIT + " multi-level menus were tested for timing; check the rest by hand."); return; }
+            return timersOk(notes).then(function (ok) { if (ok) return testMenu(m, report); });
+          });
+        }, Promise.resolve());
+      }
+      function escape(target) { target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true })); }
+      return triggers.reduce(function (chain, t) {
+        return chain.then(function () {
+          var before = snapshot();
+          t.click();
+          return wait(50).then(testRoots).then(function () {
+            // Close whatever the click opened, so later checks see the page as it was.
+            if (snapshot() !== before) t.click();
+            if (snapshot() !== before) { escape(doc.activeElement || doc.body); escape(doc); }
+            return wait(50).then(function () { if (snapshot() !== before) notes.push("Opening " + describe(t) + " to look for submenus changed the page, and it did not close again."); });
+          });
+        });
+      }, testRoots());
+    }
+    var timerCheck = null, MENU_LIMIT = 6;
+    function timersOk(notes) {
+      // Background tabs slow timers to a second or more, which would make every delay look wrong.
+      if (!timerCheck) {
+        var t = Date.now();
+        timerCheck = wait(50).then(function () {
+          var ok = Date.now() - t < 150;
+          if (!ok) notes.push("Menu behavior was not checked because the tab is in the background and its timers are slowed. Bring the tab to the front and run Self-check again.");
+          return ok;
+        });
+      }
+      return timerCheck;
+    }
+    function quality(found, where, full) {
+      var reported = new Set();
+      function report(type, el, detail) {
+        var key = type + "|" + describe(el);
+        if (reported.has(key)) return;
+        reported.add(key); found(qLevel(type), type, describe(el), detail, where);
+      }
+      var els = Array.prototype.slice.call(canvas.querySelectorAll("*"), 0, 4000).filter(function (el) {
+        return !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName) && !isOurs(el) && qVisible(el);
+      });
+      var items = els.filter(function (el) { return el.matches(Q_FIELD) ? !(el.parentElement && el.parentElement.closest(Q_CONTROL)) : !inControl(el) && ownText(el).length > 0; })
+        .map(function (el) {
+          var cs = getComputedStyle(el), text = el.matches(Q_FIELD) ? "" : ownText(el);
+          return { el: el, r: text ? textRect(el) : el.getBoundingClientRect(), text: text, cs: cs, fs: parseFloat(cs.fontSize), contrast: contrast(parseColor(cs.color), effBg(el)) };
+        });
+      if (full && !isHifi()) {
+        var boxes = checkBoxes(els, report);
+        checkDividers(els, boxes, items, report);
+        checkText(items, report);
+      }
+      checkRender(items, report, full);
+      if (full) checkSecondary(report);
+      return report;
+    }
     function audit(options) {
       options = options || {};
       var before = { scenario: ui.scenario, state: ui.state, expand: ui.expand };
@@ -562,6 +965,8 @@
       var tick = function () { return Promise.resolve(); }; // microtasks only: timers stall in background tabs
       var settle = options.settleMs > 0 ? function () { return new Promise(function (r) { setTimeout(r, options.settleMs); }); } : tick;
       var seen = {};
+      var menuNotes = [], testedMenus = new Set(), scroll = { x: window.scrollX, y: window.scrollY };
+      timerCheck = null;
       function pass(expand) {
         if (ui.expand !== expand) setExpand(expand);
         return pairs.reduce(function (chain, pair) {
@@ -575,6 +980,9 @@
               pageErrors.slice(errs).forEach(function (msg) { found("error", "script-error", "page", msg, where); });
               measure(found, where);
               if (!expand) seen[pair[0].id + "|" + pair[1]] = snapshot();
+              window.scrollTo(0, 0);
+              var report = quality(found, where, !expand);
+              if (!expand) return checkMenus(report, testedMenus, menuNotes);
             });
           });
         }, Promise.resolve());
@@ -589,7 +997,7 @@
           });
         });
         var vw = doc.documentElement.clientWidth;
-        var notes = [];
+        var notes = menuNotes.slice();
         if (Math.abs(window.innerWidth - 1280) > 16) notes.push("The window is " + window.innerWidth + "px wide; resize it to 1280 for the width check.");
         var earlier = pageErrors.slice(0, errorsBefore).filter(function (m, i, all) { return all.indexOf(m) === i; });
         if (earlier.length) notes.push("Script errors before the check (on load or while clicking): " + earlier.slice(0, 3).join(" | "));
@@ -597,6 +1005,8 @@
         ui.scenario = before.scenario; ui.state = before.state;
         if (ui.expand !== before.expand) setExpand(before.expand);
         apply(true);
+        window.scrollTo(scroll.x, scroll.y);
+        list.sort(function (a, b) { return (a.level === "error" ? 0 : 1) - (b.level === "error" ? 0 : 1); });
         var errors = list.filter(function (f) { return f.level === "error"; }).length;
         lastAudit = {
           ok: errors === 0, viewport: { width: window.innerWidth, contentWidth: vw }, combinations: combos,
@@ -634,7 +1044,7 @@
         h("h3", { text: (a.ok ? "Self-check passed" : "Self-check found problems") }),
         h("div", { class: "muted", text: a.errors + " error(s), " + a.warnings + " warning(s) across " + a.combinations + " views" + (a.viewport.width ? " at " + a.viewport.width + "px" : "") }),
         a.notes.length ? h("div", { class: "note-warn" }, a.notes.map(function (n) { return h("div", { text: n }); })) : null
-      ].concat(rows.length ? rows : [h("div", { class: "muted", text: "No layout problems found. Click through the flow to confirm every control responds." })]).concat([actions]));
+      ].concat(rows.length ? rows : [h("div", { class: "muted", text: "No layout or quality problems found. Still look at every view, and click through the flow to confirm every control responds." })]).concat([actions]));
       actions.appendChild(btn("Copy results", function () { copyInto(drawer, a.report, "Copied."); }));
       actions.appendChild(btn("Run again", runAuditFromBar));
       return drawer;
@@ -654,7 +1064,7 @@
     padBody("top", 44);
     apply(false);
     // Fire the initial state after the page's own scripts have attached listeners.
-    setTimeout(function () { apply(true); }, 0);
+    setTimeout(function () { if (linked) goToPin(linked); else apply(true); }, 0);
   }
 
   // =====================================================================================

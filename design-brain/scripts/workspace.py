@@ -267,6 +267,85 @@ def _port_in_use(port):
         return False
 
 
+STALE_DAYS = 7   # connector checks older than this are shown as stale on the settings page
+_GIT_VERSION = {}
+
+
+def _git_version():
+    """git's version number, or "" when git is missing. Cached per git path for the life of the process."""
+    import re
+    import subprocess
+    git = shutil.which("git")
+    if git not in _GIT_VERSION:
+        version = ""
+        if git:
+            try:
+                out = subprocess.run([git, "--version"], capture_output=True, text=True, timeout=5, check=True).stdout
+                m = re.search(r"\d+\.\d+(?:\.\d+)?", out)
+                version = m.group(0) if m else "unknown"
+            except (OSError, subprocess.SubprocessError):
+                version = ""
+        _GIT_VERSION[git] = version
+    return _GIT_VERSION[git]
+
+
+def _dir_size(path):
+    total = 0
+    for dirpath, _, files in os.walk(path):
+        for fn in files:
+            try:
+                total += os.path.getsize(os.path.join(dirpath, fn))
+            except OSError:
+                pass
+    return total
+
+
+def capability_report(root, wb):
+    """Settings-page view (from v2.2): per capability, whether the designer allows it (profile ## Capabilities)
+    and whether it can run now, with the reason when it can't; connector checks with their age. Reads files and
+    PATH only; never calls a connector."""
+    from datetime import timezone
+    now = datetime.now(timezone.utc)
+    connectors = {}
+    for name, entry in wb.connector_checks(root).items():
+        at = datetime.strptime(entry["checked_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        age = (now - at).days
+        connectors[name] = {**entry, "age_days": age, "stale": age > STALE_DAYS}
+    tools = {t: bool(shutil.which(t)) for t in wb.DATA_TOOLS}
+    caps = wb.profile_capabilities()
+    has_board = any(r["Board"] not in ("", "—") for r in wb.item_sources()) or \
+        "https://" in wb._section(wb._read(wb.SOURCES), "Roadmap")
+
+    def connector_state(name, missing="not checked yet", bad="not connected"):
+        c = connectors.get(name)
+        if not c:
+            return False, missing
+        return (True, "") if c["status"] == "ok" else (False, bad)
+
+    def data_state():
+        if not all(tools.values()):
+            return False, "not installed"
+        return connector_state("data", bad="needs sign-in")
+
+    zoom = connector_state("zoom")
+    states = {"Zoom assets": zoom, "Continuous tracking": zoom, "Online data": data_state(),
+              "Requirement board": zoom if has_board else (False, "no board link in personal/sources.md")}
+    capabilities = {name: {"allowed": value == "On", "available": states.get(name, (True, ""))[0],
+                           "reason": states.get(name, (True, ""))[1]} for name, value in caps.items()}
+    git_version = _git_version()
+    history_dir = os.path.join(root, ".design-brain/history.git")
+    always = {
+        "Technical Library": dict(zip(("available", "reason"), connector_state("technical-library"))),
+        "Version history": {"available": bool(git_version), "reason": "" if git_version else "git not found",
+                            "git": git_version, "size": _dir_size(history_dir) if os.path.isdir(history_dir) else 0},
+        "Figma comments": dict(zip(("available", "reason"), connector_state("figma", bad="needs sign-in"))),
+    }
+    return {"checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "stale_days": STALE_DAYS,
+            "connectors": connectors, "tools": tools, "capabilities": capabilities, "always_on": always,
+            "recheck": [n for n in ("technical-library", "zoom", "figma", "data")
+                        if n not in connectors or connectors[n]["stale"]]}
+
+
 def doctor(root):
     """Run read-only environment and workspace health checks with actionable fix steps."""
     checks = []
@@ -320,7 +399,7 @@ def doctor(root):
         conn = wb.connector_checks(root)
         mcp_ok = os.path.isfile(os.path.join(PLUGIN, ".mcp.json"))
         unavail = [k for k, v in conn.items() if v.get("status") != "ok"]
-        unchecked = [k for k in wb.CONNECTORS if k not in conn]
+        unchecked = [k for k in wb.CONNECTORS if k not in conn and k not in wb.OPTIONAL_CONNECTORS]
         if mcp_ok and not unavail and not unchecked:
             conn_status, conn_fix = "ok", ""
             conn_detail = "All connectors checked OK (technical-library, zoom, figma)"
@@ -336,6 +415,7 @@ def doctor(root):
             conn_detail = "; ".join(parts) or "Connectors not fully verified"
             conn_fix = "Sign in to Zoom / Figma MCP connectors when prompted and record checks via `workspace.py connectors`."
         checks.append({"name": "connectors", "status": conn_status, "detail": conn_detail, "fix": conn_fix})
+        settings = capability_report(root, wb)
     else:
         mcp_ok = os.path.isfile(os.path.join(PLUGIN, ".mcp.json"))
         checks.append({
@@ -344,6 +424,8 @@ def doctor(root):
             "detail": "Plugin .mcp.json present" if mcp_ok else "Plugin .mcp.json missing",
             "fix": "" if mcp_ok else "Reinstall the design-brain plugin.",
         })
+
+        settings = {}
 
     zk = _find_zoomkit()
     zk_fix = (
@@ -373,7 +455,8 @@ def doctor(root):
     })
 
     ok = all(c["status"] != "fail" for c in checks)
-    return {"root": root, "plugin": PLUGIN, "host": "codex" if IS_CODEX else "claude", "ok": ok, "checks": checks}
+    return {"root": root, "plugin": PLUGIN, "host": "codex" if IS_CODEX else "claude", "ok": ok, "checks": checks,
+            **settings}
 
 
 def format_doctor(report):

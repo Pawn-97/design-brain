@@ -295,11 +295,11 @@ def run_checks(root):
     with step("List design files"):
         folder = status_file.parent
         (folder / "prototype-lofi").mkdir()
-        for name in ("prototype-lofi/index.html", "discovery.md", "walkthrough.html", "handoff-spec.md", "show-me-filters.html", "notes.txt", ".draft.md"):
+        for name in ("prototype-lofi/index.html", "discovery.md", "requirement-map.html", "walkthrough.html", "handoff-spec.md", "show-me-filters.html", "notes.txt", ".draft.md"):
             (folder / name).write_text("# Draft\n", encoding="utf-8")
         files = record(board.build_data(), "requirements", requirement_id)["files"]
         check([(f["label"] or f["path"].rsplit("/", 1)[1], f["type"]) for f in files]
-              == [("Discovery", "md"), ("Lo-fi prototype", "html"), ("Walkthrough", "html"), ("Handoff spec", "md"), ("show-me-filters.html", "html")],
+              == [("Discovery", "md"), ("Requirement map", "html"), ("Lo-fi prototype", "html"), ("Walkthrough", "html"), ("Handoff spec", "md"), ("show-me-filters.html", "html")],
               f"Unexpected design files: {files}")
         rel = files[0]["path"]
         check(Path(workbench.workspace_file_path(rel)) == (folder / "discovery.md").resolve(),
@@ -346,7 +346,8 @@ def run_checks(root):
                 {"source_type": "Meeting", "source": "https://example.com/summary", "summary": "Default to the queue view?"},
                 {"source_type": "Chat", "source": "https://example.com/message", "summary": "Make filters more visible."},
                 {"source_type": "AI review", "source": "review-lofi.md#round-2", "summary": "Check the confirmation message."},
-                {"source_type": "Prototype pin", "source": "prototype-lofi/index.html#pin-1", "summary": "[Empty state] Add quick setup CTA."}]
+                {"source_type": "Prototype pin", "summary": "[Empty state] Add quick setup CTA.",
+                 "source": "prototype-lofi/index.html#pin-1:at.auto-button-add-quick-setup-cta-for-new-admins:x42.5:y18.2:sc.J1.threat:s.no-permission"}]
         decision_file = folder / "decisions.md"
         decision_file.write_text(f"# Decisions: {renamed_title}\n\n## {today} · Preserve queue totals\n"
                                  "- Status: Not in design yet\n", encoding="utf-8")
@@ -384,9 +385,9 @@ def run_checks(root):
         check(requirement["stages"] == [True, False, False, True, False, False],
               f"Unexpected stages after adding discovery + lofi: {requirement['stages']}")
         check(requirement["pending_feedback"] == 3,
-              f"Expected 3 pending feedback items (To confirm x2 + To discuss), got {requirement['pending_feedback']}")
+              f"Expected 3 pending feedback items (New x2 + To discuss), got {requirement['pending_feedback']}")
         check([(row["outcome"], row["detail"]) for row in requirement["feedback"]]
-              == [("Won't change", reason), ("To discuss", ""), ("Changed", "Lo-fi v2"), ("To confirm", ""), ("To confirm", "")],
+              == [("Won't change", reason), ("To discuss", ""), ("Changed", "Lo-fi v2"), ("New", ""), ("New", "")],
               "The outcomes and required details did not round-trip.")
         after = decision_file.read_text(encoding="utf-8")
         check(after.startswith(before.rstrip()) and f"- Source: {source}" in after and after.count("· Changed · Lo-fi v2") == 1,
@@ -395,7 +396,7 @@ def run_checks(root):
               "The feedback records appeared as artifacts or had unrecognized fields.")
         check_links(data, requirement_id, item_id, decision_id)
 
-    with step("Inspect and batch-complete pending changes (Apply Delta)"):
+    with step("Inspect and batch-complete pending changes (Apply changes)"):
         pending = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id))
         check({d["title"] for d in pending["decisions"]} == {decision_title, "Preserve queue totals"},
               f"Unexpected pending decisions: {pending['decisions']}")
@@ -412,17 +413,17 @@ def run_checks(root):
             "--apply-feedback", "FB-002", "FB-004", "FB-005", "--version", "Lo-fi v3",
         ))
         check(len(applied["decisions_updated"]) == 2 and applied["feedback_updated"] == ["FB-002", "FB-004", "FB-005"],
-              f"Batch Apply Delta did not update all confirmed items: {applied}")
+              f"Batch Apply changes did not update all confirmed items: {applied}")
         after_pending = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id))
         check(after_pending["decisions"] == [] and after_pending["feedback"] == [],
-              f"Pending changes remained after Apply Delta: {after_pending}")
+              f"Pending changes remained after Apply changes: {after_pending}")
         data = dashboard_data(root)
-        check(data["field_issues"] == [], "Apply Delta updates caused field warnings.")
+        check(data["field_issues"] == [], "Apply changes updates caused field warnings.")
         req = record(data, "requirements", requirement_id)
-        check(req["open_decisions"] == [], "Requirement still shows open decisions after Apply Delta.")
+        check(req["open_decisions"] == [], "Requirement still shows open decisions after Apply changes.")
         fb_map = {row["id"]: (row["outcome"], row["detail"]) for row in req["feedback"]}
         check(fb_map["FB-002"] == ("Changed", "Lo-fi v3") and fb_map["FB-004"] == ("Changed", "Lo-fi v3"),
-              f"Feedback outcomes did not update after Apply Delta: {fb_map}")
+              f"Feedback outcomes did not update after Apply changes: {fb_map}")
 
     with step("Renamed roadmap card stays off the not-started list"):
         row_name = "Agent idle reasons"
@@ -650,6 +651,575 @@ def run_checks(root):
         flow.unlink()
 
 
+def check_history(root):
+    """Version history (Design Git): autosave, formal versions, reading old files, the prompt hook, no migration."""
+    import history
+    import workbench
+
+    if not history.git_available():
+        print("SKIP Version history (git not found)")
+        return
+    marker = root / ".design-brain/workspace.json"
+    format_before = json.loads(marker.read_text(encoding="utf-8")).get("format")
+    root_ignore = root / ".gitignore"
+    ignore_before = root_ignore.read_text(encoding="utf-8") if root_ignore.is_file() else None
+
+    with step("Version history: autosave, formal versions, reading old files"):
+        rel = workbench.new_requirement("History check", "Reporting", "", column="In progress")
+        folder = root / "workspaces" / rel
+        record_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (folder / "status.md").read_text(encoding="utf-8"), re.M).group(1)
+        (folder / "discovery.md").write_text("# Discovery\n", encoding="utf-8")
+        (folder / "materials").mkdir()
+        (folder / "materials/brief.pdf").write_bytes(b"%PDF-1.4")
+        check(record_id in history.autosave(str(root)), "Autosave did not commit the changed folder.")
+        check(history.autosave(str(root)) == [], "Autosave committed an unchanged folder.")
+        check(history.snapshot(str(root), record_id, stage="research", trigger="milestone pause-1",
+                               summary="Discovery done")["version"] == "v1", "No v1 after an autosave.")
+        (folder / "ux-flow.md").write_text("# Flow\n", encoding="utf-8")
+        history.snapshot(str(root), record_id, stage="lofi", trigger="milestone pause-2", summary="Lo-fi", session="sess-1234-abcd")
+        (folder / "discovery.md").write_text("# Discovery v2\n", encoding="utf-8")
+        history.snapshot(str(root), record_id, stage="flow", trigger="feedback FB-003",
+                         summary="Apply changes: FB-003 (Lo-fi v2)", affects=["discovery.md"], session="bad id; rm -rf",
+                         reentered="research")
+        listed = history.list_versions(str(root), record_id)["versions"]
+        check([v["version"] for v in listed] == ["v1", "v2", "v3"], f"Wrong versions: {[v['version'] for v in listed]}")
+        check(listed[1]["session"] == "sess-1234-abcd" and listed[2]["session"] == "",
+              "The version should keep a valid conversation id and drop an invalid one.")
+        check(listed[2]["trigger"] == "feedback FB-003" and "Lo-fi v2" in listed[2]["summary"],
+              "An Apply changes version lost its trigger or prototype label.")
+        check(listed[2]["reentered"] == "research", "A revision lost the layer it re-entered.")
+        check(history.snapshot(str(root), record_id, stage="flow", trigger="designer", summary="Again").get("result")
+              == "no changes", "An unchanged folder got a new version.")
+        for trigger in ("decision 2026-12-01", "revert v2", "milestone hifi"):
+            (folder / "ux-flow.md").write_text(f"# Flow {trigger}\n", encoding="utf-8")
+            history.snapshot(str(root), record_id, stage="flow", trigger=trigger, summary=trigger)
+        for bad in ("Lo-fi v2", "feedback", "rm -rf /"):
+            try:
+                history.snapshot(str(root), record_id, stage="flow", trigger=bad, summary="bad")
+            except history.HistoryError:
+                continue
+            raise RuntimeError(f"snapshot accepted trigger {bad!r}.")
+        check(history.show(str(root), record_id, "v1", "discovery.md") == b"# Discovery\n", "show returned the wrong file.")
+        check("Discovery v2" in history.diff(str(root), record_id, "v1", "current", "discovery.md"), "diff missed the change.")
+        for bad in ("../status.md", "/etc/passwd", ".hidden", "materials/brief.pdf"):
+            try:
+                history.show(str(root), record_id, "v1", bad)
+            except history.HistoryError:
+                continue
+            raise RuntimeError(f"show accepted {bad}.")
+        names = history.files(str(root), record_id, "v1")
+        check("discovery.md" in names and not any(n.startswith("materials/") for n in names), f"Wrong v1 files: {names}")
+
+    with step("Version history through workbench.py, kept out of the designer's git"):
+        out = json.loads(run_script(root, "workbench.py", "history", "list", "--requirement", record_id))
+        check(len(out["versions"]) == 6, "workbench.py history list did not reach history.py.")
+        ignore = (root / ".design-brain/.gitignore").read_text(encoding="utf-8").splitlines()
+        check("history.git/" in ignore and "history.lock" in ignore, f"Wrong .design-brain/.gitignore: {ignore}")
+        after = root_ignore.read_text(encoding="utf-8") if root_ignore.is_file() else None
+        check(after == ignore_before, "The workspace's own .gitignore was changed.")
+        check(json.loads(marker.read_text(encoding="utf-8")).get("format") == format_before,
+              "Version history changed the workspace format (no migration is allowed).")
+
+    with step("A requirement without an ID is skipped, not an error"):
+        bare = root / "workspaces/Reporting/no-id-check"
+        bare.mkdir(parents=True)
+        (bare / "status.md").write_text("# No ID\n\n- Column: In progress\n", encoding="utf-8")
+        check("no-id-check" not in " ".join(history.requirements(str(root)).values()), "A folder without an ID was versioned.")
+        history.autosave(str(root))
+
+    hook = SCRIPTS.parent / "hooks/prompt_submit.py"
+    if not hook.is_file():      # the Codex package has no hooks; its skills run history autosave instead
+        print("SKIP Prompt hook (not in this package)")
+        return
+    with step("Prompt hook autosaves quietly and fast"):
+        (folder / "ux-flow.md").write_text("# Flow from hook\n", encoding="utf-8")
+        payload = {"session_id": "abcd1234-ef56", "cwd": str(root), "hook_event_name": "UserPromptSubmit", "prompt": "继续"}
+        started = monotonic()
+        result = subprocess.run([sys.executable, str(hook)], input=json.dumps(payload), cwd=root, capture_output=True,
+                                encoding="utf-8", timeout=10, env={k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"})
+        elapsed = monotonic() - started
+        check(result.returncode == 0 and result.stdout == "" and result.stderr == "", "The prompt hook printed output or failed.")
+        check(history.list_versions(str(root), record_id)["versions"][-1]["autosaves"], "The hook did not autosave.")
+        check(elapsed < 2, f"The prompt hook took {elapsed:.2f}s.")
+        for bad_input in ("not json", json.dumps({"cwd": str(root / "workspaces")})):
+            result = subprocess.run([sys.executable, str(hook)], input=bad_input, cwd=root, capture_output=True,
+                                    encoding="utf-8", timeout=10)
+            check(result.returncode == 0 and result.stdout == "", "The prompt hook failed on bad input or outside a workspace.")
+
+
+def check_scope_capabilities(root):
+    """Scope, capability switches, research.md, and the Claude capability guard (v2.2 port)."""
+    import workbench
+
+    def guard(tool, session, cwd=None, command=None):
+        hook = SCRIPTS.parent / "hooks/capability_guard.py"
+        payload = {"tool_name": tool, "session_id": session, "cwd": str(cwd or root), "hook_event_name": "PreToolUse"}
+        if command is not None:
+            payload["tool_input"] = {"command": command}
+        result = subprocess.run([sys.executable, str(hook)], input=json.dumps(payload), cwd=root, capture_output=True,
+                                encoding="utf-8", timeout=10)
+        check(result.returncode == 0 and result.stderr == "", f"The capability guard failed: {result.stderr}")
+        return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] if result.stdout.strip() else "allow"
+
+    with step("Capabilities default to On when profile.md has no Capabilities section"):
+        rel = workbench.new_requirement("Scope check", "Reporting", "", column="In progress")
+        folder = root / "workspaces" / rel
+        record_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (folder / "status.md").read_text(encoding="utf-8"), re.M).group(1)
+        check("## Capabilities" not in (root / "personal/profile.md").read_text(encoding="utf-8"),
+              "A new workspace should not need a Capabilities section.")
+        req = workbench._folder_requirement(record_id)
+        caps = workbench.effective_capabilities(req)
+        check(caps["Zoom assets"]["value"] == "On" and caps["Online data"]["value"] == "On",
+              "Zoom assets and Online data should default to On.")
+
+    with step("Scope: propose, confirm, remove to Excluded, two misses, never proposed again"):
+        workbench.scope_change(record_id, "add", "Person", "Alice Chen", role="PM")
+        workbench.scope_change(record_id, "add", "Channel", "phone-ux", link="https://zoom.us/launch/chat/abc")
+        workbench.scope_change(record_id, "add", "Meeting", "Phone weekly")
+        workbench.scope_change(record_id, "add", "Keyword", "queue wait")
+        workbench.scope_change(record_id, "confirm", "Person", "Alice Chen")
+        workbench.scope_change(record_id, "remove", "Channel", "https://zoom.us/launch/chat/abc")
+        workbench.scope_change(record_id, "miss", "Meeting", "Phone weekly")
+        entries = workbench.scope_change(record_id, "miss", "Meeting", "Phone weekly")
+        names = {(e["kind"], e["name"], e["state"]) for e in entries}
+        check(names == {("Person", "Alice Chen", "confirmed"), ("Keyword", "queue wait", "confirmed")}, f"Wrong scope: {names}")
+        status_md = (folder / "status.md").read_text(encoding="utf-8")
+        check("- Person: Alice Chen · PM · confirmed" in status_md and status_md.index("## Scope") < status_md.index("## Updates"),
+              "## Scope is not written before ## Updates.")
+        excluded = {(k, n) for k, n, _ in workbench.excluded(req)}
+        check(excluded == {("Channel", "phone-ux"), ("Meeting", "Phone weekly")}, f"Wrong Excluded: {excluded}")
+        try:
+            workbench.scope_change(record_id, "add", "Meeting", "Phone weekly")
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("An excluded entry was proposed again.")
+
+    with step("research-log writes research.md; bad rows are refused"):
+        workbench.research_log(record_id, {"checked_through": "2026-12-07 10:00", "status": [
+            {"line": "A · Technical Library", "source": "3 questions", "status": "OK", "results": 4},
+            {"line": "B · Zoom assets", "source": "Chat", "status": "OK", "results": 14, "in_scope": 9, "tokens": 42000}]})
+        parsed = workbench.parse_research(req)
+        check(parsed["checked_through"] == "2026-12-07 10:00" and len(parsed["rows"]) == 2 and parsed["tokens"] == 42000,
+              f"Wrong research.md: {parsed}")
+        workbench.research_log(record_id, {"status": [
+            {"line": "C · Online data", "source": "—", "status": "Not installed", "note": "1 [data] question"}]})
+        check(workbench.parse_research(req)["rows"][-1]["status"] == "Not installed", "Line C row not written.")
+        for bad in ({"status": [{"line": "D · Other", "status": "OK"}]}, {"status": [{"line": "B · Zoom assets", "status": "Great"}]},
+                    {"status": [{"line": "B · Zoom assets", "status": "OK", "results": -1}]}, {"checked_through": "yesterday"}):
+            try:
+                workbench.research_log(record_id, bad)
+            except ValueError:
+                continue
+            raise RuntimeError(f"research-log accepted {bad}.")
+
+    with step("Capability switches: requirement override and workspace default"):
+        run_script(root, "workbench.py", "capability", "--scope", "requirement", "--requirement", record_id,
+                   "--name", "Zoom assets", "--value", "Off")
+        check("- Capability: Zoom assets · Off" in (folder / "status.md").read_text(encoding="utf-8"), "Override not written.")
+        check(workbench.effective_capabilities(req)["Zoom assets"]["overridden"], "Override not read.")
+        workbench.set_capability("Zoom assets", "Off")
+        check(workbench.profile_capabilities()["Zoom assets"] == "Off", "Workspace default not written.")
+        workbench.set_capability("Zoom assets", "Off", record_id)      # same as the default: the override goes away
+        check("Capability:" not in (folder / "status.md").read_text(encoding="utf-8"), "A redundant override was kept.")
+        workbench.set_capability("Zoom assets", "On")
+        workbench.set_capability("Zoom assets", "Off", record_id)
+        workbench.set_capability("Online data", "Off", record_id)
+        caps = workbench.effective_capabilities(req)
+        check(caps["Online data"]["value"] == "Off" and caps["Zoom assets"]["value"] == "Off", f"Wrong switches: {caps}")
+        workbench.set_capability("Online data", "On", record_id)
+        check("Online data" not in (folder / "status.md").read_text(encoding="utf-8"), "A redundant override was kept.")
+        import lint
+        errors = [e for e in lint.lint_workspace(root, check_dashboard=False) if "Scope" in e or "research" in e or "Capabilit" in e]
+        check(not errors, f"Workspace lint rejects the new sections: {errors}")
+
+    hook = SCRIPTS.parent / "hooks/capability_guard.py"
+    if not hook.is_file():      # the Codex package has no hooks; its skills follow the switches by instruction
+        print("SKIP Capability guard (not in this package)")
+        return
+    with step("Capability guard blocks Zoom tools and data commands only for the conversation's requirement"):
+        session = "sess0000-guard"
+        zoom = ("mcp__claude_ai_Zoom_for_Claude__search", "mcp__2997213c-58b2-46b7-b9d4-223198079a34__get_meeting_assets",
+                "mcp__b488c866-0000__canvas_get_spec")
+        check(all(guard(t, session) == "allow" for t in zoom), "Blocked before the conversation picked a requirement.")
+        env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session}
+        listed = subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "scope", "list", "--root", str(root),
+                                 "--requirement", record_id], cwd=root, env=env, capture_output=True, encoding="utf-8",
+                                timeout=20, check=True)
+        listed = json.loads(listed.stdout)
+        check(listed["capabilities"]["Zoom assets"]["value"] == "Off", "scope list lost the switch.")
+        check(set(listed["data_tools"]) >= {"installed", "ready", "status"}, "scope list lost the data tools state.")
+        check(all(guard(t, session) == "deny" for t in zoom), "A Zoom tool was allowed while Zoom assets is Off.")
+        check(guard(zoom[0], session, cwd=folder) == "deny", "The guard missed the workspace from a subfolder.")
+        for allowed in ("mcp__zoom-technical-library__askQuestion", "mcp__plugin_design-brain_figma__get_screenshot",
+                        "mcp__claude_ai_Zoom_for_Claude__meeting_create_preview", "Bash", "Read"):
+            check(guard(allowed, session) == "allow", f"{allowed} was blocked.")
+        check(guard(zoom[0], "other000-sess") == "allow", "Another conversation was blocked.")
+        check("active-requirements.json" in (root / ".design-brain/.gitignore").read_text(encoding="utf-8"),
+              "The conversation record is not kept out of the designer's git.")
+        started = monotonic()
+        guard(zoom[0], session)
+        check(monotonic() - started < 1.5, f"The guard took {monotonic() - started:.2f}s.")
+        workbench.set_capability("Zoom assets", "On", record_id)
+        check(guard(zoom[0], session) == "allow", "Turning the switch on did not take effect at once.")
+        workbench.set_capability("Zoom assets", "Off", record_id)
+
+        sys.path.insert(0, str(hook.parent))
+        import capability_guard as cg
+        check(tuple(cg.DATA_TOOLS) == tuple(workbench.DATA_TOOLS), "The guard's data tools differ from schema.DATA_TOOLS.")
+        data_cmd = "mms-dashboard-cli query --panel 12 | head"
+        check(guard("Bash", session, command=data_cmd) == "allow", "A data tool was blocked while Online data is On.")
+        workbench.set_capability("Online data", "Off", record_id)
+        for cmd in (data_cmd, "cd x && mms-semantic-cli metrics list", "mms-telemetry-cli events"):
+            check(guard("Bash", session, command=cmd) == "deny", f"Data tool allowed while Online data is Off: {cmd}")
+        for cmd in ("ls -la", "python3 workbench.py scope list", ""):
+            check(guard("Bash", session, command=cmd) == "allow", f"An ordinary command was blocked: {cmd!r}")
+        check(guard("Bash", "other000-sess", command=data_cmd) == "allow", "Another conversation's data command was blocked.")
+        workbench.set_capability("Online data", "On", record_id)
+        subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "active", "--root", str(root), "--clear"],
+                       cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=20, check=True)
+        check(guard(zoom[0], session) == "allow", "active --clear did not release the conversation.")
+        data = {session: {"requirement": record_id, "at": "2020-01-01T00:00:00Z"}}
+        (root / ".design-brain/active-requirements.json").write_text(json.dumps(data), encoding="utf-8")
+        check(guard(zoom[0], session) == "allow", "An expired record still blocked.")
+        (root / ".design-brain/active-requirements.json").write_text("not json", encoding="utf-8")
+        check(guard(zoom[0], session) == "allow", "A broken record file stopped the guard.")
+        workbench.set_capability("Zoom assets", "On", record_id)
+
+
+def check_requirement_boards(root):
+    """Several requirement boards, the quarter-grouped snapshot, and board new inputs, ported from v2.2."""
+    import json as _json
+    import workbench
+    import board
+    snap = root / "records/roadmap-snapshot.md"
+    sources = root / "personal/sources.md"
+    saved_snap = snap.read_text(encoding="utf-8") if snap.exists() else None
+    saved_sources = sources.read_text(encoding="utf-8")
+    try:
+        with step("The one-roadmap snapshot still reads as before"):
+            snap.write_text("# Roadmap snapshot\n\n- Source: [Old](https://docs.zoom.us/doc/old)\n- Quarter: 2027-Q1\n"
+                            "- Read at: 2026-12-01\n\n| Name | Section | Month of Delivery | Owner | Designer | Design needed |"
+                            " Design Status |\n|---|---|---|---|---|---|---|\n| Legacy row | Reporting | Jan | Pat | Test User | Yes"
+                            " | |\n", encoding="utf-8")
+            rows, quarter, link = workbench.parse_snapshot()
+            check((quarter, link) == ("2027-Q1", "[Old](https://docs.zoom.us/doc/old)"), f"Legacy header lost: {quarter} {link}")
+            check(rows[0]["section"] == "Reporting" and rows[0]["month"] == "Jan", f"Legacy row wrong: {rows[0]}")
+            check(workbench._roadmap_row("Legacy row")[1:] == ("2027-Q1", "[Old](https://docs.zoom.us/doc/old)"),
+                  "Legacy quarter or link not used for a new card.")
+            check(workbench.item_sources() == [], "A workspace without Item sources should list no boards.")
+
+        with step("snapshot-write groups board rows by quarter, keeps every column and PRD, and the backlog reads it"):
+            data = {"rows": [
+                {"product_line": "Reporting", "board": "[Rep FY27](https://docs.zoom.us/doc/rep)", "prd": "https://docs.zoom.us/doc/prd",
+                 "columns": {"Name": "Board row", "Month of Delivery": "Feb", "Owner": "Pat", "Designer": "Test User",
+                             "Design needed": "Yes", "Quarter": "2027-Q1", "Priority": "P1 | high"}},
+                *[{"product_line": "Phone", "board": "[Ph](https://docs.zoom.us/doc/ph)",
+                   "columns": {"Name": f"Old {i}", "Designer": "Test User", "Quarter": f"202{i}-Q1"}} for i in range(1, 6)],
+                {"product_line": "Phone", "board": "—", "columns": {"Name": "No date", "Designer": "Test User"}},
+                {"product_line": "Phone", "columns": {"Owner": "no name"}}]}
+            out = _json.loads(run_script(root, "workbench.py", "snapshot-write", "--json", "-", input_text=_json.dumps(data)))
+            check(out["quarters"] == ["2027-Q1", "2025-Q1", "2024-Q1", "2023-Q1", "Unscheduled"], f"Quarters wrong: {out}")
+            rows, quarter, link = workbench.parse_snapshot()
+            row = next(r for r in rows if r["name"] == "Board row")
+            check(row["quarter"] == "2027-Q1" and row["section"] == "Reporting" and row["prd"] == "https://docs.zoom.us/doc/prd"
+                  and row["columns"]["Priority"] == "P1 / high" and row["link"] == "[Rep FY27](https://docs.zoom.us/doc/rep)",
+                  f"Board row wrong: {row}")
+            check(not any(r["name"] == "Old 1" for r in rows), "More than four quarters were kept.")
+            check(next(r for r in rows if r["name"] == "No date")["quarter"] == "", "An undated row got a quarter.")
+            check(workbench.snapshot_read_at(), "Read at is missing.")
+            backlog = board.build_backlog(workbench.parse_requirements(), ["Test User"])
+            check(any(b["name"] == "Board row" and b["quarter"] == "2027-Q1" for b in backlog), f"Backlog lost the row: {backlog}")
+            for bad in ({"rows": [{"columns": {"Name": "x"}, "quarter": "Q5"}]}, {"rows": [{"name": "x"}]}, []):
+                try:
+                    workbench.write_snapshot(bad)
+                except ValueError:
+                    continue
+                raise RuntimeError(f"snapshot-write accepted {bad}.")
+
+        with step("A card started from a board row keeps its product line, quarter and board link; board_row finds it"):
+            rel = workbench.new_requirement("Board row", "Reporting")
+            check(rel.startswith(os.path.join("Reporting", "2027-Q1")), f"Quarter not used: {rel}")
+            req = workbench._folder_requirement("Board row")
+            check(req["roadmap"] == "[Rep FY27](https://docs.zoom.us/doc/rep) · Reporting · Row: Board row", f"Roadmap: {req['roadmap']}")
+            check(workbench.board_row(req)["columns"]["Priority"] == "P1 / high", "board_row did not find the row.")
+
+        with step("Item sources: add, set, remove; only Zoom Doc boards"):
+            run_script(root, "workbench.py", "sources", "add", "--product", "Reporting", "--board", "https://docs.zoom.us/doc/rep",
+                       "--slug", "reporting")
+            run_script(root, "workbench.py", "sources", "set", "--product", "Reporting", "--file-id", "rep123")
+            workbench.change_item_source("add", "Phone")
+            rows = _json.loads(run_script(root, "workbench.py", "sources", "list"))
+            check(rows[0] == {"Product line": "Reporting", "Slug": "reporting", "Board": "[Reporting board](https://docs.zoom.us/doc/rep)",
+                              "fileId": "rep123", "Folder": "Reporting", "Filter": "default"}, f"Row wrong: {rows[0]}")
+            check(rows[1]["Slug"] == "pending" and rows[1]["Board"] == "—", f"Added row wrong: {rows[1]}")
+            for args in (("add", "Reporting"), ("add", "X", "https://example.com/a"), ("set", "Nope"), ("add", "bad/name")):
+                try:
+                    workbench.change_item_source(*args)
+                except ValueError:
+                    continue
+                raise RuntimeError(f"sources accepted {args}.")
+            workbench.change_item_source("remove", "Phone")
+            check([r["Product line"] for r in workbench.item_sources()] == ["Reporting"], "Remove failed.")
+            check("## Roadmap" in sources.read_text(encoding="utf-8"), "The old Roadmap section was removed.")
+
+        with step("Board new input is On by default and skipped when Requirement board is Off"):
+            check(workbench.effective_capabilities(req)["Requirement board"]["value"] == "On", "Requirement board should default to On.")
+            check(workbench.add_new_input("Board row", "board", "Owner: Pat → Sam") == "NI-001", "Board input not recorded.")
+            workbench.set_capability("Requirement board", "Off", req["record_id"])
+            check(run_script(root, "workbench.py", "new-input", "--requirement", req["record_id"], "--source", "board",
+                             "--text", "Month: Feb → Mar").startswith("Not recorded"), "Board input written with the switch Off.")
+            check(workbench.add_new_input(req["record_id"], "zoom", "PM changed scope") == "NI-002",
+                  "The board switch blocked a Zoom input.")
+    finally:
+        if saved_snap is None:
+            snap.unlink(missing_ok=True)
+        else:
+            snap.write_text(saved_snap, encoding="utf-8")
+        sources.write_text(saved_sources, encoding="utf-8")
+
+
+def _free_port_pair():
+    import socket
+    for _ in range(50):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", port + 1))
+            return port
+        except OSError:
+            continue
+    raise RuntimeError("No free port pair.")
+
+
+def _http(port, path, body=None, headers=None, method=None):
+    import urllib.error
+    import urllib.request
+    data = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read().decode("utf-8", "replace"), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace"), dict(e.headers)
+
+
+def check_dashboard_backend(root):
+    """Detail and settings data, the read-only preview port, the new write routes, and linked conversations (v2.2)."""
+    import time
+    import workbench
+    import workspace
+    import board
+    profile = root / "personal/profile.md"
+    sessions_file = root / workbench.SESSIONS_FILE
+    saved_profile = profile.read_text(encoding="utf-8")
+    req = next(r for r in workbench.parse_requirements() if r["record_id"] and r["folder"])
+    rid = req["record_id"]
+    server = None
+    try:
+        with step("Dashboard data carries the detail and settings pages without changing existing fields"):
+            data = board.build_data()
+            r = next(x for x in data["requirements"] if x["record_id"] == rid)
+            check(set(r["detail"]) == {"scope", "excluded", "capabilities", "research", "sessions", "materials",
+                                       "row", "versions", "stages"}, f"Detail keys: {sorted(r['detail'])}")
+            check([n["stage"] for n in r["detail"]["stages"]][:2] == ["input", "research"], "Flow chart stages wrong.")
+            check(all(x["detail"] is None for x in data["requirements"] if not x["folder"]), "Detail on a folderless card.")
+            s = data["settings"]
+            check(s["profile"]["Name"] not in ("", "—") and "Requirement board" in s["capabilities"]
+                  and "capabilities" in s["doctor"], f"Settings data: {s}")
+            check(data["columns"] == workbench.COLUMNS and "history" in data, "Columns or history state changed.")
+
+        with step("doctor keeps its checks and text, and adds what each capability can do now"):
+            report = workspace.doctor(str(root))
+            check([c["name"] for c in report["checks"]][:3] == ["python", "workspace", "records"], "doctor checks changed.")
+            check(report["capabilities"]["Online data"]["reason"] in ("not installed", "not checked yet", "needs sign-in", ""),
+                  f"Online data state: {report['capabilities']['Online data']}")
+            check("Fix:" in workspace.format_doctor(report) or all(c["status"] == "ok" for c in report["checks"]),
+                  "doctor text lost its fixes.")
+
+        with step("Settings fields and materials are written through workbench with validation"):
+            workbench.set_profile("Role", "Product designer")
+            workbench.set_profile("Document language", "中文")
+            workbench.set_profile("Aliases", "RK")
+            p = workbench.profile_settings()
+            check((p["Role"], p["Document language"], p["Aliases"]) == ("Product designer", "中文", "RK"), f"Profile: {p}")
+            check("## Languages" in profile.read_text(encoding="utf-8"), "Languages section lost.")
+            for field, value in (("Habits", "x"), ("Role", "# heading"), ("Platform", "## Injected")):
+                try:
+                    workbench.set_profile(field, value)
+                except ValueError:
+                    continue
+                raise RuntimeError(f"set_profile accepted {field}={value!r}.")
+            check(workbench.save_material(rid, "Notes File.md", "hello".encode()) == "notes-file.md", "Material name.")
+            check(workbench.save_material(rid, "notes file.md", b"again") == "notes-file-2.md", "Material overwrote a file.")
+            for name, blob in (("fake.png", b"not a png"), ("a.exe", b"MZ"), ("bad.txt", b"\xff\xfe\x00"), ("e.md", b"")):
+                try:
+                    workbench.save_material(rid, name, blob)
+                except ValueError:
+                    continue
+                raise RuntimeError(f"save_material accepted {name}.")
+            check([m["name"] for m in workbench.materials(req)] == ["notes-file-2.md", "notes-file.md"], "Materials list.")
+
+        with step("Conversations link by mention, scope list, and /req, store no prompt text, and can be hidden"):
+            if (SCRIPTS.parent / "hooks/prompt_submit.py").is_file():   # the Codex package has no hooks
+                sys.path.insert(0, str(SCRIPTS.parent / "hooks"))
+                import prompt_submit
+                secret = "please look at " + rid + " with Jane Customer"
+                check(prompt_submit.link_mentions(str(root), "sess-aaaa-1111", secret) == [rid], "Mention not linked.")
+                check(prompt_submit.link_mentions(str(root), "sess-aaaa-1111", "req-9999-99 x") == [], "Unknown ID linked.")
+                text = sessions_file.read_text(encoding="utf-8")
+                check("Jane" not in text and "please" not in text, "Prompt text was stored in sessions.json.")
+            else:
+                workbench.link_session(rid, "sess-aaaa-1111")
+            env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "sess-bbbb-2222"}
+            subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "scope", "list", "--requirement", rid,
+                            "--root", str(root)], cwd=root, env=env, capture_output=True, check=True, timeout=10)
+            check({e["session"] for e in workbench.sessions(rid)} == {"sess-aaaa-1111", "sess-bbbb-2222"}, "scope list didn't link.")
+            workbench.hide_session(rid, "sess-aaaa-1111")
+            check([e["session"] for e in workbench.sessions(rid)] == ["sess-bbbb-2222"], "Hidden conversation shown.")
+            out = run_script(root, "workbench.py", "link-session", "--requirement", rid, "--session", "sess-aaaa-1111")
+            check(out.startswith("Linked") and len(workbench.sessions(rid)) == 2, "/req didn't link again.")
+            listing = run_script(root, "workbench.py", "requirements")
+            check(listing.startswith("1. req-") and rid in listing, f"requirements list: {listing}")
+            check("sessions.json" in (root / ".design-brain/.gitignore").read_text(encoding="utf-8"),
+                  "sessions.json not kept out of the designer's git.")
+
+        with step("Server: writes only from the main port, preview port read only, new routes validate input"):
+            port = _free_port_pair()
+            server = subprocess.Popen([sys.executable, str(SCRIPTS / "dashboard-server.py"), "--root", str(root),
+                                       "--port", str(port)], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            for _ in range(200):
+                try:
+                    if _http(port, "/data")[0] == 200 and _http(port + 1, "/files/x")[0] == 404:
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.05)
+            folder = req["folder"].replace(os.sep, "/")
+            code, _, head = _http(port, "/files/" + folder + "/status.md")
+            check(code == 200 and "sandbox" in head.get("Content-Security-Policy", ""), "Main /files lost its sandbox.")
+            check(_http(port + 1, "/files/" + folder + "/status.md")[0] == 200, "Preview port can't read files.")
+            check(_http(port + 1, "/profile", {"field": "Role", "value": "x"})[0] == 405, "Preview port accepted a POST.")
+            check(_http(port + 1, "/files/" + folder + "/status.md", headers={"Host": "evil.test"})[0] == 403,
+                  "Preview port accepted a foreign Host.")
+            check(_http(port + 1, "/files/../../etc/passwd")[0] == 404, "Path traversal on the preview port.")
+            check(_http(port, "/profile", {"field": "Role", "value": "x"},
+                        {"Origin": f"http://127.0.0.1:{port + 1}"})[0] == 403, "A preview page could write.")
+            code, body, _ = _http(port, "/profile", {"field": "Role", "value": "Lead designer"},
+                                  {"Content-Type": "application/json"})
+            check(code == 200 and json.loads(body)["data"]["settings"]["profile"]["Role"] == "Lead designer", f"/profile: {body[:200]}")
+            check(_http(port, "/sources", {"action": "add", "product": "Phone", "board": "https://evil.example/x"})[0] == 400,
+                  "/sources accepted a non-Zoom board.")
+            check(_http(port, "/sources", {"action": "add", "product": "Phone", "board": "https://docs.zoom.us/doc/p"})[0] == 200,
+                  "/sources add failed.")
+            check(_http(port, "/capability", {"name": "Online data", "value": "Off", "requirement": rid})[0] == 200
+                  and workbench.effective_capabilities(req)["Online data"]["value"] == "Off", "/capability failed.")
+            check(_http(port, "/scope", {"requirement": rid, "action": "drop", "kind": "Channel", "value": "x"})[0] == 400,
+                  "/scope accepted an unknown action.")
+            check(_http(port, "/session-hide", {"requirement": rid, "session": "sess-zzzz-9999"})[0] == 400,
+                  "/session-hide accepted an unknown conversation.")
+            check(_http(port, "/upload?requirement=" + rid + "&name=fake.png", b"nope")[0] == 400, "/upload accepted a fake PNG.")
+            code, body, _ = _http(port, "/upload?requirement=" + rid + "&name=brief.md", "# Brief".encode())
+            check(code == 200 and json.loads(body)["name"] == "brief.md", f"/upload: {body[:200]}")
+            check(_http(port, "/history-files?requirement=nope&version=v1")[0] == 400, "history route accepted a bad ID.")
+            ni = workbench.add_new_input(rid, "zoom", "PM changed scope")
+            check(_http(port, "/ignore-input", {"requirement": rid, "input": ni})[0] == 200
+                  and ni not in workbench._folder_requirement(rid)["pending_inputs"], "/ignore-input failed.")
+    finally:
+        if server:
+            server.terminate()
+            server.wait(timeout=5)
+        profile.write_text(saved_profile, encoding="utf-8")
+        workbench.set_capability("Online data", "On", rid)
+        for r in workbench.item_sources():
+            workbench.change_item_source("remove", r["Product line"])
+
+
+def check_new_input_tracking(root):
+    """New input (NI) records and the continuous tracking switch, ported from v2.2."""
+    import workbench
+    import history
+    with step("New input is numbered, listed as pending, and handled once"):
+        rel = workbench.new_requirement("Tracking check", "Reporting", "", column="In progress")
+        folder = root / "workspaces" / rel
+        rid = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (folder / "status.md").read_text(encoding="utf-8"), re.M).group(1)
+        check(run_script(root, "workbench.py", "new-input", "--requirement", rid, "--source", "zoom",
+                         "--text", "PM asked to drop bulk delete") == "NI-001", "First input is not NI-001.")
+        check(workbench.add_new_input(rid, "zoom", "Eng · limit of 50 rows", via="Phone weekly") == "NI-002",
+              "Second input is not NI-002.")
+        req = workbench._folder_requirement(rid)
+        check(req["pending_inputs"] == ["NI-001", "NI-002"], f"Pending inputs wrong: {req['pending_inputs']}")
+        check(req["inputs"][1]["text"] == "Eng - limit of 50 rows", f"Input text not cleaned: {req['inputs'][1]}")
+        workbench.handle_input(rid, "NI-001", "ignored")
+        for bad in (("NI-001", "v2"), ("NI-009", "v2"), ("NI-002", "v0"), ("NI-2", "ignored")):
+            try:
+                workbench.handle_input(rid, *bad)
+            except ValueError:
+                continue
+            raise RuntimeError(f"handle-input accepted {bad}.")
+        run_script(root, "workbench.py", "handle-input", "--requirement", rid, "--input", "NI-002", "--outcome", "v3")
+        req = workbench._folder_requirement(rid)
+        check(req["pending_inputs"] == [] and req["inputs"][1]["handled"] == "v3", f"Handled wrong: {req['inputs']}")
+        status_md = (folder / "status.md").read_text(encoding="utf-8")
+        check(status_md.count("New input: NI-00") == 2 and "Handled: NI-002 → v3" in status_md,
+              "New input lines were edited instead of appended.")
+        check(workbench.add_new_input(rid, "zoom", "Another point") == "NI-003", "NI numbers were reused.")
+        try:
+            workbench.add_new_input(rid, "email", "x")
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("new-input accepted an unknown source.")
+        check(history.TRIGGER.fullmatch("new-input NI-003"), "A version cannot name a new input as its trigger.")
+
+    with step("Continuous tracking is Off by default; tracking-targets lists only On, live, Zoom-allowed requirements"):
+        req = workbench._folder_requirement(rid)
+        check(workbench.effective_capabilities(req)["Continuous tracking"]["value"] == "Off", "Tracking should default to Off.")
+        check(workbench.tracking_targets()["track"] == [], "A requirement was tracked with the switch Off.")
+        workbench.scope_change(rid, "add", "Person", "Li Wei", role="PM", state="confirmed")
+        workbench.scope_change(rid, "add", "Channel", "phone-ux")
+        workbench.scope_change(rid, "add", "Keyword", "bulk delete")
+        workbench.set_capability("Continuous tracking", "On", rid)
+        targets = workbench.tracking_targets()
+        mine = [t for t in targets["track"] if t["requirement"] == rid]
+        check(len(mine) == 1, f"The tracked requirement is missing: {targets}")
+        check({(e["kind"], e["name"]) for e in mine[0]["scope"]} == {("Person", "Li Wei"), ("Keyword", "bulk delete")},
+              f"Tracking should search confirmed entries and keywords only: {mine[0]['scope']}")
+        check(mine[0]["pending_inputs"] == ["NI-003"], "tracking-targets lost the pending inputs.")
+        workbench.set_capability("Zoom assets", "Off", rid)
+        targets = workbench.tracking_targets()
+        check(not any(t["requirement"] == rid for t in targets["track"])
+              and any(t["requirement"] == rid and t["reason"] == "Zoom assets Off" for t in targets["skipped"]),
+              "Tracking searched a requirement whose Zoom assets is Off.")
+        check(workbench.tracking_targets(rid)["track"][0]["zoom_assets"] == "Off", "One-requirement mode hid the switch.")
+        workbench.set_capability("Zoom assets", "On", rid)
+        session = "sess0000-track"
+        env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session}
+        subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "tracking-targets", "--root", str(root)],
+                       cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=20, check=True)
+        check(workbench.active_requirement(session, str(root)) == "", "tracking-targets marked the conversation.")
+        workbench.research_log(rid, {"checked_through": "2026-12-08 09:00", "status": [
+            {"line": "Tracking", "source": "Chat", "status": "OK", "results": 1, "in_scope": 1}],
+            "tracking": ["- 2026-12-07 · Chat · PM asked about undo · [source](https://zoom.us/x)"]})
+        research = (folder / "research.md").read_text(encoding="utf-8")
+        check("## Tracking log" in research and "PM asked about undo" in research, "Tracking log not written.")
+        try:
+            workbench.research_log(rid, {"tracking": ["no dash"]})
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("research-log accepted a tracking line without '- '.")
+        workbench.set_capability("Continuous tracking", "On")
+        check("- Continuous tracking: On" in (root / "personal/profile.md").read_text(encoding="utf-8"),
+              "Workspace default not written.")
+        workbench.set_capability("Continuous tracking", "Off")
+        import lint
+        errors = [e for e in lint.lint_workspace(root, check_dashboard=False) if "Tracking" in e or "input" in e.lower()]
+        check(not errors, f"Workspace lint rejects the new records: {errors}")
+
+
 def check_studio(root):
     """Prototype Review Studio: db-meta validation, idempotent inject, clean strip, runtime syntax."""
     import shutil
@@ -736,7 +1306,81 @@ def check_studio(root):
             check(res.returncode == 0, f"node --check failed: {res.stderr}")
             js = (SCRIPTS / "runtime" / "studio.js").read_text(encoding="utf-8")
             check("audit: audit" in js and "same-as-default" in js, "Runtime lost DesignBrainStudio.audit().")
+        with step("Comment address round-trips through the runtime and the dashboard link"):
+            # The same pinRef/parsePinRef pair writes the exported source and reads the #pin-… address on open.
+            helpers = js[js.index("// pin-ref:start"):js.index("// pin-ref:end")]
+            probe = helpers + """
+const p = {n: 3, anchor: "save-rules", x: 42.5, y: 18.2, scenario: "J1.threat", state: "no-permission"};
+const back = parsePinRef("#" + pinRef(p));
+const old = parsePinRef("#pin-2:at.canvas:x10:y20:s.empty");
+console.log(JSON.stringify({same: JSON.stringify(back) === JSON.stringify(p), old, bad: parsePinRef("#pin-x")}));"""
+            res = subprocess.run([node, "-e", probe], capture_output=True, encoding="utf-8")
+            check(res.returncode == 0, f"comment address probe failed: {res.stderr}")
+            out = json.loads(res.stdout)
+            check(out["same"], "A comment address did not round-trip.")
+            check(out["old"] == {"n": 2, "anchor": "canvas", "x": 10, "y": 20, "scenario": "", "state": "empty"},
+                  f"An address exported before scenarios were recorded no longer opens: {out['old']}")
+            check(out["bad"] is None, "A malformed comment address was accepted.")
+            check("Export feedback JSON" not in js and "Send to AI" in js and "Clear sent" in js,
+                  "The comments list should offer Send to AI and Clear sent only.")
+    pv = proto_verify_module()
+    with step("proto-verify --render says so when Chrome is missing"):
+        report = pv.Report()
+        with patch.object(pv, "find_chrome", lambda: None):
+            check(pv.check_render(root / "missing.html", "prototype", report) is None
+                  and not report.errors and "Chrome was not found" in report.findings[0]["message"],
+                  f"A missing Chrome should be a warning: {report.findings}")
+    if pv.find_chrome():
+        with step("proto-verify --render reports broken Lo-fi quality rules in headless Chrome"):
+            check_lofi_quality(root / "studio-check", run_studio)
     shutil.rmtree(root / "studio-check")
+
+
+BASE_AUDIT = {"page-overflow", "offscreen", "clipped", "spill", "empty", "script-error", "same-as-default"}
+
+
+def proto_verify_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("proto_verify", SCRIPTS / "proto-verify.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_lofi_quality(folder, run_studio):
+    """Each fixture case is its own scenario; the Self-check must report exactly the types it expects there."""
+    page = folder / "lofi-quality.html"
+    page.write_text((SCRIPTS / "selftest-fixtures" / "lofi-quality.html").read_text(encoding="utf-8"), encoding="utf-8")
+    res = run_studio("inject", str(page))
+    check(res.returncode == 0, f"fixture inject failed: {res.stderr}")
+    before, names = page.read_text(encoding="utf-8"), sorted(x.name for x in folder.iterdir())
+    res = subprocess.run([sys.executable, str(SCRIPTS / "proto-verify.py"), "--input", str(page), "--render", "--json"],
+                         capture_output=True, encoding="utf-8", timeout=200)
+    check(res.returncode == 1, f"proto-verify --render should fail the fixture: {res.returncode} {res.stderr[-300:]}")
+    check(page.read_text(encoding="utf-8") == before and sorted(x.name for x in folder.iterdir()) == names,
+          "proto-verify --render changed the page or left files beside it.")
+    out = json.loads(res.stdout)
+    check("render" in out["checks"] and "audit" in out and not out["audit"].get("failed"), f"The rendered check did not run: {out.get('audit')}")
+    check(any(f["check"] == "render" and f["level"] == "error" and "[nested-box]" in f["message"] for f in out["findings"]),
+          "Rendered findings are missing from the proto-verify report.")
+    audit = out["audit"]
+    got = {}
+    for f in audit["findings"]:
+        check(f["type"] not in BASE_AUDIT, f"The fixture itself has a layout problem: {f['type']} {f['target']}")
+        for where in f["where"]:
+            got.setdefault(where.split(" · ")[0], set()).add(f["type"])
+    source = page.read_text(encoding="utf-8")
+    cases = re.findall(r'<section class="case[^"]*" data-case="([^"]+)" data-expect="([^"]*)"', source)
+    check(len(cases) >= 28, f"Only {len(cases)} fixture cases were found.")
+    wrong = []
+    for case, expect in cases:
+        want, have = set(expect.split()), got.get(case, set())
+        if want != have:
+            wrong.append(f"{case}: expected {sorted(want) or 'nothing'}, got {sorted(have) or 'nothing'}")
+    check(not wrong, "Self-check misjudged Lo-fi quality cases:\n  " + "\n  ".join(wrong))
+    levels = {f["type"]: f["level"] for f in audit["findings"]}
+    check(levels.get("nested-box") == "error" and levels.get("subtitle") == "warning",
+          f"Lo-fi quality findings have the wrong level: {levels}")
 
 
 
@@ -828,6 +1472,11 @@ def main():
             tempfile.tempdir = str(root)
             sys.dont_write_bytecode = True
             run_checks(root)
+            check_history(root)
+            check_scope_capabilities(root)
+            check_new_input_tracking(root)
+            check_requirement_boards(root)
+            check_dashboard_backend(root)
             check_studio(root)
             check_proto_verify(root)
     except Exception as error:

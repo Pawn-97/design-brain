@@ -15,7 +15,7 @@ Name the likely wrong conclusion the person would draw: the capability is absent
 
 ## Principles
 
-- **Understandable on first view.** An outsider understands the language and primary action. Rewrite internal terms, implementation wording, and misleading metaphors; clarity may need more text, and brevity that forces decoding fails.
+- **Understandable on first view.** An outsider understands the language and primary action. Rewrite internal terms, implementation wording, and misleading metaphors. Structure, labels, and placement carry the meaning; add text only to state a consequence, condition, or rule, and brevity that forces decoding still fails. Taglines, subtitles, and sentences that describe the interface do not count as clarity.
 - **Predictable.** Before an action, show the condition, material consequence, automatic behavior, and eligibility rule needed for a safe decision. Visible smart defaults are fine; unexplained automation is not.
 - **Every step earns its place.** An extra step must create understanding, capture a real decision, or protect a material consequence. Keep explicit generate, submit, and confirm actions when they trigger a meaningful result.
 - **Capability at the use site.** Expose task-relevant controls near the work; infrequent administration can stay in settings.
@@ -32,7 +32,7 @@ Existing habits carry transition cost but do not make a harmful pattern correct.
 
 ## Situational heuristics
 
-- Put a short explanation beside a choice when its meaning scans quickly; keep deeper help for genuinely long material.
+- When a choice has a consequence or condition the person cannot predict, state it in one short line beside the choice; keep deeper help for genuinely long material. Do not add a line that only restates the label.
 - Mark a new, hard-to-find capability at first exposure; explain an advanced, hard-to-understand one. A marker is temporary and cannot carry the explanation.
 - Explain what a capability is before using a preview to demonstrate it.
 - Keep the primary action near the current object when content growth would otherwise force repeated visual travel.
@@ -41,7 +41,7 @@ Existing habits carry transition cost but do not make a harmful pattern correct.
 
 ## Classify findings
 
-- **Must fix** — the design cannot proceed: language needs decoding, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. Fix these before showing the prototype.
+- **Must fix** — the design cannot proceed: language needs decoding, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. In wireframes and the low-fidelity prototype, a broken Lo-fi quality rule is also Must fix: boxes nested in boxes, extra dividers, decorative text, repeated row actions that are always shown or that keyboard users cannot reach, and submenus that switch or close while the pointer moves toward them. Fix these before showing the prototype.
 - **Worth discussing** — an impact still needs the designer's judgment: a low-value extra action, weak state visibility, a missing first-use cue, an inherited interaction defended only by habit, or underspecified feedback. Raise these with the designer.
 
 When the design space is open, state the issue and its user impact without prescribing the fix; when the target behavior is narrow, give the concrete correction. One local observation justifies one local fix, not a general rule.
