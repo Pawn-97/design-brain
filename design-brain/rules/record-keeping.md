@@ -21,18 +21,19 @@ Record only work involving the designer (skip other designers' areas):
 
 ## 4. Placement & Creation
 - Requirement decisions go in `<req-folder>/decisions.md`; cross-requirement conventions go in `memory/decisions.md`. Match requirements by `ID` (`req-YYMM-NN`); use `—` for loose items.
+- Write `memory/open-items.md` and `decisions.md` through `workbench.py item add|update|check` and `workbench.py decision add|update|overturn` (locked, schema-validated, auto-numbered).
 - Create new requirement folders ONLY via `workbench.py new` (never hand-write `status.md`). Look for an existing folder first.
 
 ## 5. Cross-Record Consistency
-- **One thing, one entry:** search `open-items.md` (and `memory/archive/`) before adding; update existing `Note` + append `- Update:` instead of duplicating. Never reuse IDs.
-- **Propagate updates:** when one record changes, update related items, `status.md` (`Updates` + rewrite `Current situation`), and `decisions.md` (check if a decision is `In design` vs `Not in design yet`, or overturns an older decision — mark old entry `Overturned (overturned by the YYYY-MM-DD decision)`, never delete).
+- **One thing, one entry:** search `open-items.md` (and `memory/archive/`) before adding; use `workbench.py item update` instead of duplicating. Never reuse IDs.
+- **Propagate updates:** when one record changes, update related items (`workbench.py item update`), `status.md` (`Updates` + rewrite `Current situation`), and `decisions.md` (`workbench.py decision update` / `overturn` — never delete an overturned decision).
 - Attach external links (Figma/PRD/Jira/Doc) only via `workbench.py link`.
 
 ## 6. Pending Dashboard Notes (`(pending AI)`)
 Handle these first in every Chief of Staff skill:
 1. Run `python3 "<plugin>/scripts/workspace.py" pending-notes --root .`.
-2. Sync each note into the entry's `Note`/status and related `status.md`/`decisions.md` (source: `dashboard note`). Trust the designer's account; if unsure, leave `(pending AI)` and ask.
-3. Replace ` (pending AI)` with ` (processed)` and append `- Update: YYYY-MM-DD · dashboard note · <what changed>`.
+2. Sync each note into the entry's `Note`/status (`workbench.py item update` / `decision update`) and related `status.md`/`decisions.md` (source: `dashboard note`). Trust the designer's account; if unsure, leave `(pending AI)` and ask.
+3. Resolve each handled note atomically with `python3 "<plugin>/scripts/workbench.py" note resolve --root . --path "<path>" --line <N> --summary "<what changed>"` (marks `(processed)` and appends the `dashboard note` Update line together).
 
 ## 7. After Writing
 Regenerate the dashboard (`python3 "<plugin>/scripts/build-dashboard.py" --root .`) and verify zero schema/PII errors (`python3 "<plugin>/scripts/lint.py" --workspace .`).

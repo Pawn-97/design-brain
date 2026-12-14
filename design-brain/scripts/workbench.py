@@ -52,6 +52,16 @@ Command line (for skills; prints the folder, exits 1 with the reason on failure)
   New input flags something that may change the design (Updates in status.md); it never changes the design or Column.
   python3 <plugin>/scripts/workbench.py history <command> --root <workspace> ...
   Version history (Design Git) of requirement folders; the commands are in scripts/history.py.
+  python3 <plugin>/scripts/workbench.py item add|update|check --root <workspace> ...
+  Locked, validated writes to memory/open-items.md (respects dashboard-owned closures and To confirm bar).
+  python3 <plugin>/scripts/workbench.py decision add|update|overturn --root <workspace> ...
+  Locked, validated writes to memory/decisions.md or workspaces/<req>/decisions.md (newest first).
+  python3 <plugin>/scripts/workbench.py note resolve --root <workspace> --path <rel.md> --line <N> --summary "<what changed>"
+  Atomically marks a (pending AI) dashboard supplement as (processed) and appends a dashboard note Update line.
+  python3 <plugin>/scripts/workbench.py today-write --root <workspace> --json -
+  Validates and writes memory/today.md from JSON on stdin (timestamp, headings, coverage, pending suggestions).
+  python3 <plugin>/scripts/workbench.py preference list|add|set-schedule|remove --root <workspace> ...
+  Structured read/write for memory/preferences.md (sectioned, backward compatible with legacy unsectioned files).
 - archive files in memory/archive/ (restore an entry or backfill its Requirement field)
 
 archive.py moves entries closed for more than 3 days into monthly archive files; this module reads them back.
@@ -84,6 +94,7 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.realpath(os.environ.get("DESIGN_BRAIN_WORKSPACE") or os.getcwd())
 ITEMS = os.path.join(ROOT, "memory/open-items.md")
 DECISIONS = os.path.join(ROOT, "memory/decisions.md")
+TODAY = os.path.join(ROOT, "memory/today.md")
 DISMISSALS = os.path.join(ROOT, "memory/dismissals.md")
 PREFERENCES = os.path.join(ROOT, "memory/preferences.md")
 SNAPSHOT = os.path.join(ROOT, "records/roadmap-snapshot.md")
@@ -97,18 +108,18 @@ ARCHIVE_DIRS = {"open-items": os.path.join(ROOT, "memory/archive"), "decisions":
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from schema import (  # noqa: E402
     ADMIN_PREFIX, ARCHIVE_DAYS, ASSET_LINK, ASSETS_HEAD, CLOSED, COLUMNS,
-    CONNECTOR_FILE, CONNECTOR_STATUSES, CONNECTORS, DATA_TOOLS, DECISION_ACTIONS, OPTIONAL_CONNECTORS,
+    CONNECTOR_FILE, CONNECTOR_STATUSES, CONNECTORS, DATA_TOOLS, DECISION_ACTIONS, DECISION_ID, DECISION_STATUSES, OPTIONAL_CONNECTORS,
     DECISION_FIELDS, DECISION_HEAD, DELIVERED, DESIGN_FILES, DISCARD_UPDATE,
     DISMISSAL_ID, DISMISSAL_REASONS, DISMISSAL_ROW, DISMISSAL_THRESHOLD,
     FEEDBACK_FIELDS, FEEDBACK_FILE, FEEDBACK_HEAD, FEEDBACK_OUTCOMES,
     FEEDBACK_NEW, FEEDBACK_SOURCES, FEEDBACK_UNRESOLVED, FIELD, FIELD_LABEL, IN_DESIGN, IN_PROGRESS,
     ITEM_ACTIONS, ITEM_FIELDS, ITEM_HEAD, LINK_KINDS, LINK_STAGES, MARKDOWN_FENCE,
     NO_DISMISSAL_REASON, NOT_IN_DESIGN, NOT_STARTED, OPEN, OVERTURNED,
-    PENDING, PREFERENCE_DISMISSALS, PROCESSED, PROFILE_FIELDS, PROPOSED,
-    RECORD_FILES, REQ_HEAD, REQUIREMENT_FIELD, REQUIREMENT_ID, ROADMAP_ROW,
+    PENDING, PREFERENCE_DISMISSALS, PREFERENCE_SECTIONS, PROCESSED, PROFILE_FIELDS, PROPOSED,
+    R_STATUSES, RECORD_FILES, REQ_HEAD, REQUIREMENT_FIELD, REQUIREMENT_ID, ROADMAP_ROW,
     SECTION_START, SKIP_DIRS, SNAPSHOT_FIELDS, STATUS_FIELDS, TABLE_START,
     TASTE_EVIDENCE_ID, TASTE_RECEIPTS, TASTE_THEMES, TASTE_THRESHOLD,
-    UNCONFIRMED, WAITING,
+    UNCONFIRMED, W_STATUSES, WAITING,
     ACTIVE_FILE, ACTIVE_HOURS, CAPABILITIES, CAPABILITY_VALUES, RESEARCH_FILE, RESEARCH_LINES,
     HANDLED, INPUT_SOURCES, NEW_INPUT, ITEM_SOURCE_COLUMNS, SNAPSHOT_QUARTERS, UNSCHEDULED,
     RESEARCH_STATUS_HEADER, RESEARCH_STATUSES, SCOPE_HEAD, SCOPE_KINDS, SCOPE_LINE, SCOPE_NO_HITS_LIMIT, SCOPE_STATES,
@@ -581,7 +592,7 @@ def parse_decisions(requirements=None):
                 points += [l.strip()[2:] for l in body.group(2).splitlines() if l.strip()]
             title = f"{m.group(1)} · {m.group(2).strip()}"
             out.append({
-                "id": f"{src}::{title}", "src": src, "date": m.group(1), "title": m.group(2).strip(),
+                "id": f"{src}::{title}", "record_id": f.get("ID", ""), "src": src, "date": m.group(1), "title": m.group(2).strip(),
                 "requirement": (owner["record_id"] or owner["name"]) if owner else f.get("Requirement", ""),
                 "source": f.get("Source", ""),
                 "impact": f.get("Impact", ""), "points": points, "status": st, "checked": f.get("Last checked", ""),
@@ -675,8 +686,50 @@ def _apply_discard(id_, match, edit, reason, today):
         raise
 
 
+PREFERENCES_TEMPLATE = (
+    "# Preferences\n\n"
+    "How the designer likes to work, and feedback on the morning brief. Newest first within each section. "
+    "Format: `<plugin>/rules/formats.md`.\n\n"
+    "## Morning brief\n\n"
+    "## Writing voice\n\n"
+    "## Schedule\n\n"
+    "## General\n"
+)
+DESIGN_TASTE_TEMPLATE = (
+    "# Design taste & review pitfalls\n\n"
+    "Personal design preferences and recurring review pitfalls confirmed by the designer. "
+    "Loaded before drafting wireframes and prototypes.\n\n"
+    "## Design preferences\n\n"
+    "## Recurring review pitfalls\n"
+)
+
+
+def _consumed_receipts(pattern, text):
+    """Collect all evidence IDs already recorded in receipt comments (dismissals or feedback)."""
+    return {eid for marker in pattern.findall(text) for eid in marker.split()}
+
+
+def _has_exact_receipt(pattern, text, selected):
+    """True when the exact set of evidence IDs is already recorded as a receipt."""
+    return any(set(marker.split()) == selected for marker in pattern.findall(text))
+
+
+def _insert_under_heading(md, heading, line, default_doc):
+    """Insert a bullet newest-first under `## <heading>`, preserving legacy content if the heading is absent."""
+    base = md if md.strip() else default_doc
+    m = re.search(rf"^## {re.escape(heading)}[ \t]*\n?", base, re.M)
+    if not m:
+        return base.rstrip("\n") + f"\n\n## {heading}\n\n{line}\n"
+    head = base[:m.end()].rstrip("\n")
+    tail = base[m.end():].lstrip("\n")
+    if not tail:
+        return f"{head}\n\n{line}\n"
+    sep = "\n\n" if tail.startswith("## ") else "\n"
+    return f"{head}\n\n{line}{sep}{tail}".rstrip("\n") + "\n"
+
+
 def _dismissal_groups(ledger, preferences):
-    accepted = {id_ for marker in PREFERENCE_DISMISSALS.findall(preferences) for id_ in marker.split()}
+    accepted = _consumed_receipts(PREFERENCE_DISMISSALS, preferences)
     pending = [row.groupdict() for row in DISMISSAL_ROW.finditer(ledger)
                if row["state"] == "Pending" and row["id"] not in accepted]
     for reason in DISMISSAL_REASONS:
@@ -700,24 +753,101 @@ def accept_dismissal_preference(ids, preference):
     with workspace_lock():
         ledger = _dismissal_file(DISMISSALS)
         preferences = _dismissal_file(PREFERENCES)
-        existing = any(set(marker.split()) == selected for marker in PREFERENCE_DISMISSALS.findall(preferences))
+        existing = _has_exact_receipt(PREFERENCE_DISMISSALS, preferences, selected)
         if not existing:
             groups = _dismissal_groups(ledger, preferences)
             if (len({id_.split("/", 1)[0] for id_ in selected}) < DISMISSAL_THRESHOLD
                     or not any(selected <= {row["id"] for row in group["records"]} for group in groups)):
                 raise ValueError("Choose at least three different pending findings with the same dismissal reason.")
             today, _ = _now()
-            heading = re.match(r"# [^\n]*\n?", preferences)
-            header = heading[0].rstrip("\n") if heading else "# Preferences"
-            body = preferences[heading.end():] if heading else preferences
             marker = " ".join(sorted(selected))
             line = f"- **{today}**: {preference} <!-- dismissals: {marker} -->"
-            _write(PREFERENCES, f"{header}\n\n{line}\n" + ("\n" + body.lstrip("\n") if body.strip() else ""))
+            os.makedirs(os.path.dirname(PREFERENCES), exist_ok=True)
+            _write(PREFERENCES, _insert_under_heading(preferences, PREFERENCE_SECTIONS["brief"], line, PREFERENCES_TEMPLATE))
         # The receipt in preferences makes processing safe to retry even after an interrupted write.
         updated = DISMISSAL_ROW.sub(lambda row: row[0].replace(" · Pending · ", " · Processed · ", 1)
                                     if row["id"] in selected and row["state"] == "Pending" else row[0], ledger)
         if updated != ledger:
             _write(DISMISSALS, updated)
+
+
+PREF_BULLET = re.compile(r"^- (?:\*\*(\d{4}-\d{2}-\d{2})\*\*:\s*)?(.+?)\s*$")
+SCHEDULE_LINE = re.compile(r"^- (?:\*\*\d{4}-\d{2}-\d{2}\*\*:\s*)?Morning brief schedule:.*$", re.M | re.I)
+
+
+def parse_preferences(md=None):
+    """Parse memory/preferences.md into canonical section buckets; legacy unsectioned bullets map to 'general'."""
+    text = _read(PREFERENCES) if md is None else md
+    heading_to_key = {heading.casefold(): key for key, heading in PREFERENCE_SECTIONS.items()}
+    buckets = {key: [] for key in PREFERENCE_SECTIONS}
+    current = "general"
+    for raw in _strip_fences(text).splitlines():
+        h = re.match(r"^## (.+?)\s*$", raw)
+        if h:
+            current = heading_to_key.get(h.group(1).strip().casefold(), "general")
+            continue
+        b = PREF_BULLET.match(raw)
+        if b:
+            buckets[current].append({"date": b.group(1) or "", "text": b.group(2).strip()})
+    return buckets
+
+
+def add_preference(text, *, section="general"):
+    """Add a dated preference under the requested section (brief, voice, schedule, general)."""
+    if section not in PREFERENCE_SECTIONS:
+        raise ValueError(f"Choose section from: {', '.join(PREFERENCE_SECTIONS)}.")
+    cleaned = _clean(text, 500)
+    if not cleaned:
+        raise ValueError("Preference text is empty.")
+    heading = PREFERENCE_SECTIONS[section]
+    today, _ = _now()
+    line = f"- **{today}**: {cleaned}"
+    with workspace_lock():
+        cur = _read(PREFERENCES)
+        existing = parse_preferences(cur)[section]
+        if any(entry["text"].casefold() == cleaned.casefold() for entry in existing):
+            return {"saved": False, "duplicate": True, "section": section, "text": cleaned}
+        os.makedirs(os.path.dirname(PREFERENCES), exist_ok=True)
+        _write(PREFERENCES, _insert_under_heading(cur, heading, line, PREFERENCES_TEMPLATE))
+    return {"saved": True, "duplicate": False, "section": section, "text": cleaned}
+
+
+def set_schedule_preference(value):
+    """Set or update the morning brief schedule in-place (compatible with legacy unsectioned lines)."""
+    val = _clean(value, 200)
+    if not val:
+        raise ValueError("Give a schedule value such as 'workdays 09:00', 'declined', or 'manual'.")
+    today, _ = _now()
+    line = f"- **{today}**: Morning brief schedule: {val}"
+    with workspace_lock():
+        cur = _read(PREFERENCES)
+        os.makedirs(os.path.dirname(PREFERENCES), exist_ok=True)
+        if SCHEDULE_LINE.search(cur):
+            replaced = SCHEDULE_LINE.sub(line, cur, count=1)
+            _write(PREFERENCES, replaced.rstrip("\n") + "\n")
+            return {"updated": True, "value": val}
+        _write(PREFERENCES, _insert_under_heading(cur, PREFERENCE_SECTIONS["schedule"], line, PREFERENCES_TEMPLATE))
+    return {"updated": False, "value": val}
+
+
+def remove_preference(match_text):
+    """Remove one uniquely matching preference bullet from memory/preferences.md."""
+    needle = _clean(match_text, 300)
+    if not needle:
+        raise ValueError("Pass --match text to identify the preference to remove.")
+    with workspace_lock():
+        cur = _read(PREFERENCES)
+        lines = cur.splitlines(keepends=True)
+        hits = [idx for idx, ln in enumerate(lines)
+                if ln.lstrip().startswith("- ") and needle.casefold() in ln.casefold()]
+        if not hits:
+            raise ValueError(f"No preference line matches {needle!r}.")
+        if len(hits) > 1:
+            raise ValueError(f"{len(hits)} preference lines match {needle!r}; pass a more specific --match.")
+        removed = lines.pop(hits[0]).strip()
+        new_text = re.sub(r"\n{3,}", "\n\n", "".join(lines)).rstrip("\n") + "\n"
+        _write(PREFERENCES, new_text)
+    return {"removed": removed}
 
 
 def apply(kind, id_, action, note="", requirement="", reason=""):
@@ -738,6 +868,8 @@ def apply(kind, id_, action, note="", requirement="", reason=""):
 
     if kind == "item":
         path, head, match = ITEMS, ITEM_HEAD, (lambda m: m.group(1) == id_)
+    elif DECISION_ID.fullmatch(id_):
+        path, head, match = None, DECISION_HEAD, None
     else:
         src, _, title = id_.partition("::")
         if not title:
@@ -765,6 +897,10 @@ def apply(kind, id_, action, note="", requirement="", reason=""):
         if action == "discard":
             _apply_discard(id_, match, edit, reason, today)
             return
+        if kind == "decision" and path is None:
+            dec_src, dec_path, dec_short, _ = _find_decision(id_, parse_requirements())
+            path = DECISIONS if dec_src == "memory" else dec_path
+            match = (lambda m, t=dec_short: f"{m.group(1)} · {m.group(2).strip()}" == t)
         if path == ITEMS:
             _active(ITEMS, "open-items", head, match)
         elif path == DECISIONS:
@@ -969,7 +1105,7 @@ def pending_changes(requirement):
         req = _folder_requirement(requirement)
         decisions = [
             {
-                "id": d["id"], "date": d["date"], "title": d["title"], "status": d["status"],
+                "id": d["id"], "record_id": d["record_id"], "date": d["date"], "title": d["title"], "status": d["status"],
                 "points": d["points"], "impact": d["impact"], "source": d["source"], "file": d["file"],
             }
             for d in _requirement_decisions(req, requirements) if d["open"]
@@ -1008,7 +1144,12 @@ def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, 
 
         resolved_decisions = []
         for raw_id in decision_ids:
-            matches = [d for d in req_decisions if d["id"] == raw_id or f"{d['date']} · {d['title']}" == raw_id]
+            matches = [
+                d for d in req_decisions
+                if d["id"] == raw_id
+                or f"{d['date']} · {d['title']}" == raw_id
+                or (d["record_id"] and d["record_id"] == raw_id)
+            ]
             if len(matches) != 1:
                 raise ValueError(f"Can't find a unique decision {raw_id!r} on requirement {req['id']}.")
             resolved_decisions.append(matches[0])
@@ -1110,7 +1251,7 @@ def _taste_theme(summary, source_type):
 
 
 def _taste_groups(requirements, taste_md):
-    consumed = {eid for marker in TASTE_RECEIPTS.findall(taste_md) for eid in marker.split()}
+    consumed = _consumed_receipts(TASTE_RECEIPTS, taste_md)
     buckets = {}
     for req in requirements:
         if not req["folder"]:
@@ -1154,7 +1295,7 @@ def accept_taste_rule(ids, rule):
         raise ValueError(f"Choose at least {TASTE_THRESHOLD} distinct feedback signals before saving a rule.")
     with workspace_lock():
         taste_md = _read(DESIGN_TASTE)
-        if any(set(marker.split()) == selected for marker in TASTE_RECEIPTS.findall(taste_md)):
+        if _has_exact_receipt(TASTE_RECEIPTS, taste_md, selected):
             return {"saved": False, "duplicate": True, "ids": sorted(selected)}
         groups = _taste_groups(parse_requirements(), taste_md)
         if not any(selected <= {row["id"] for row in g["records"]} for g in groups):
@@ -1162,23 +1303,9 @@ def accept_taste_rule(ids, rule):
         today, _ = _now()
         marker = " ".join(sorted(selected))
         line = f"- **{today}**: {rule} <!-- feedback: {marker} -->"
-        if not taste_md.strip():
-            body = (
-                "# Design taste & review pitfalls\n\n"
-                "Personal design preferences and recurring review pitfalls confirmed by the designer. "
-                "Loaded before drafting wireframes and prototypes.\n\n"
-                "## Design preferences\n\n"
-                "## Recurring review pitfalls\n\n"
-                f"{line}\n"
-            )
-        else:
-            m = re.search(r"^## Recurring review pitfalls[ \t]*\n", taste_md, re.M)
-            if m:
-                body = taste_md[:m.end()] + "\n" + line + "\n" + taste_md[m.end():].lstrip("\n")
-            else:
-                body = taste_md.rstrip("\n") + "\n\n## Recurring review pitfalls\n\n" + line + "\n"
+        body = _insert_under_heading(taste_md, "Recurring review pitfalls", line, DESIGN_TASTE_TEMPLATE)
         os.makedirs(os.path.dirname(DESIGN_TASTE), exist_ok=True)
-        _write(DESIGN_TASTE, body.rstrip("\n") + "\n")
+        _write(DESIGN_TASTE, body)
         return {"saved": True, "duplicate": False, "ids": sorted(selected), "path": "personal/design-taste.md"}
 
 
@@ -1342,6 +1469,509 @@ def create(kind, title, requirement="", note=""):
         os.makedirs(os.path.dirname(ITEMS), exist_ok=True)
         _write(ITEMS, md.rstrip("\n") + "\n\n" + block + "\n")
     return new_id
+
+
+ITEMS_HEADER = ("# Open items\n\nTo-dos (R-) and waits (W-). The only record; the dashboard reads and writes it. "
+                "Format: `<plugin>/rules/formats.md`.\n\n---\n")
+MEM_DECISIONS_HEADER = ("# Decisions: cross-requirement and team-wide\n\nDecisions that belong to one requirement go "
+                        "in that requirement folder's `decisions.md`. Newest first. Format: `<plugin>/rules/formats.md`.\n\n---\n")
+RESOLVED_ITEM_HINT = re.compile(
+    r"(?<!not )(?<!n't )(?<!hasn't )(?<!haven't )\b(?:done|replied|settled|closed|confirmed|resolved|answered|complete(?:d)?)\b"
+    r"|(?<!未)(?:已回复|已完成|已确认|已解决)",
+    re.I,
+)
+
+
+def _dashboard_changed_status(updates):
+    """True when the most recent status-changing Update line came from the dashboard."""
+    for uline in reversed(updates):
+        if any(marker in uline for marker in ("status set to", DISCARD_UPDATE, "confirmed the AI finding")):
+            return " · dashboard · " in uline
+    return False
+
+
+def _resolve_optional_requirement(value, requirements):
+    cleaned = _clean(value, 200)
+    if not cleaned or cleaned in ("—", "-"):
+        return "—"
+    matched = resolve_requirement(cleaned, requirements)
+    if not matched:
+        raise ValueError(f"Can't find requirement {cleaned!r}. Pass an existing ID/title or '—'.")
+    return matched["record_id"] or matched["name"]
+
+
+def add_item(kind, title, *, status=OPEN, item_type="", requirement="", source="—", via="conversation",
+             note="", first_seen_date=""):
+    """Add an R-/W- entry to memory/open-items.md with workspace lock, validation, and unique ID."""
+    if kind not in ("reply", "wait"):
+        raise ValueError("Choose kind 'reply' (R-) or 'wait' (W-).")
+    title = _clean(title, 200)
+    if not title:
+        raise ValueError("The title is empty.")
+    allowed_types = ("To do", "To reply") if kind == "reply" else ("Waiting",)
+    item_type = _clean(item_type, 40) or allowed_types[0]
+    if item_type not in allowed_types:
+        raise ValueError(f"Invalid type {item_type!r} for {kind} (allowed: {', '.join(allowed_types)}).")
+    allowed_statuses = R_STATUSES if kind == "reply" else W_STATUSES
+    status = _clean(status, 40) or OPEN
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid status {status!r} for {kind} (allowed: {', '.join(allowed_statuses)}).")
+    today, _ = _now()
+    seen_date = _clean(first_seen_date, 20) or today
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", seen_date):
+        raise ValueError("Use YYYY-MM-DD for --date.")
+    via = _clean(via, 80) or "conversation"
+    source = _clean(source, 500) or "—"
+    note = _clean(note, 1000) or title
+    prefix = "R" if kind == "reply" else "W"
+    with workspace_lock():
+        req_val = _resolve_optional_requirement(requirement, parse_requirements())
+        md = _read(ITEMS) or ITEMS_HEADER
+        nums = [int(num) for pth in [ITEMS] + archives("open-items")
+                for num in re.findall(rf"^## {prefix}-(\d+) · ", _strip_fences(_read(pth)), re.M)]
+        new_id = f"{prefix}-{(max(nums) if nums else 0) + 1:03d}"
+        block = (f"## {new_id} · {title}\n"
+                 f"- Type: {item_type}\n"
+                 f"- Status: {status}\n"
+                 f"- Requirement: {req_val}\n"
+                 f"- Source: {source}\n"
+                 f"- First seen: {seen_date} ({via})\n"
+                 f"- Note: {note}\n"
+                 f"- Update: {today} · {via} · Created")
+        os.makedirs(os.path.dirname(ITEMS), exist_ok=True)
+        _write(ITEMS, md.rstrip("\n") + "\n\n" + block + "\n")
+    return {"id": new_id, "status": status, "requirement": req_val}
+
+
+def update_item(id_, *, status="", note="", requirement="", via="conversation", summary=""):
+    """Update an item in memory/open-items.md while enforcing dashboard ownership and To confirm rules."""
+    id_ = _clean(id_, 40)
+    if not re.fullmatch(r"[RW]-\d+", id_):
+        raise ValueError("Give an item ID like R-001 or W-001.")
+    status = _clean(status, 40)
+    note = _clean(note, 1000)
+    requirement = _clean(requirement, 200)
+    via = _clean(via, 80) or "conversation"
+    summary = _clean(summary, 500)
+    if not any((status, note, requirement, summary)):
+        raise ValueError("Pass at least one of --status, --note, --requirement, or --summary.")
+    allowed_statuses = R_STATUSES if id_.startswith("R-") else W_STATUSES
+    if status and status not in allowed_statuses:
+        raise ValueError(f"Invalid status {status!r} for {id_} (allowed: {', '.join(allowed_statuses)}).")
+    today, _ = _now()
+    match = (lambda m: m.group(1) == id_)
+    with workspace_lock():
+        located = _locate([ITEMS] + archives("open-items"), ITEM_HEAD, match)
+        if located is None:
+            raise ValueError(f"Can't find item {id_}.")
+        located_md = _read(located)
+        cur_block = next(located_md[s:e] for m, s, e in _blocks(located_md, ITEM_HEAD) if match(m))
+        cur_fields, cur_extra = _fields(cur_block)
+        cur_status = cur_fields.get("Status", OPEN)
+        if status and status != cur_status:
+            if cur_status not in (OPEN, PROPOSED) and _dashboard_changed_status(cur_extra["Update"]):
+                raise ValueError(
+                    f"{id_} was closed on the dashboard ({cur_status}) and cannot be changed by the AI; "
+                    "mention any contradicting evidence in conversation instead."
+                )
+            if cur_status == PROPOSED and status == OPEN and via != "dashboard":
+                raise ValueError(
+                    f"Never auto-confirm To confirm item {id_}; update Note with new evidence and let the designer confirm."
+                )
+        req_val = _resolve_optional_requirement(requirement, parse_requirements()) if requirement else ""
+        if located != ITEMS:
+            _restore(located, ITEMS, ITEM_HEAD, match)
+
+        def edit(block):
+            changes = []
+            if status and status != cur_status:
+                block, old_st = _set_field(block, "Status", status)
+                changes.append(f'status set to "{status}"' + (f" (was: {old_st})" if old_st else ""))
+            if req_val:
+                block, old_rq = _set_field(block, "Requirement", req_val)
+                if req_val != old_rq:
+                    changes.append(f'requirement set to "{req_val}"')
+            if note:
+                block, _ = _set_field(block, "Note", note)
+                if not changes:
+                    changes.append("updated note")
+            detail = summary or "; ".join(changes) or "updated"
+            block += f"\n- Update: {today} · {via} · {detail}"
+            return block
+
+        _replace_block(ITEMS, ITEM_HEAD, match, edit)
+        final_status = status or cur_status
+    return {"id": id_, "status": final_status}
+
+
+def check_items(ids, *, via="morning brief"):
+    """Set `- Last checked:` on one or more active items in memory/open-items.md."""
+    cleaned_ids = []
+    for raw in ids or []:
+        cid = _clean(raw, 40)
+        if not re.fullmatch(r"[RW]-\d+", cid):
+            raise ValueError(f"Invalid item ID: {raw!r}.")
+        if cid not in cleaned_ids:
+            cleaned_ids.append(cid)
+    if not cleaned_ids:
+        raise ValueError("Pass at least one item ID.")
+    via = _clean(via, 80) or "morning brief"
+    _, stamp = _now()
+    value = f"{stamp} ({via})"
+    with workspace_lock():
+        md = _read(ITEMS)
+        existing = {m.group(1) for m, _, _ in _blocks(md, ITEM_HEAD)}
+        missing = [cid for cid in cleaned_ids if cid not in existing]
+        if missing:
+            raise ValueError(f"Can't find active item(s) in memory/open-items.md: {', '.join(missing)}.")
+        for cid in cleaned_ids:
+            md = _updated_block(md, ITEM_HEAD, lambda m, target=cid: m.group(1) == target,
+                                lambda blk: _set_field(blk, "Last checked", value)[0])
+        _write(ITEMS, md)
+    return {"checked": cleaned_ids, "last_checked": value}
+
+
+def _insert_newest_decision(md, block):
+    """Insert a decision block newest-first: after the first `---` separator, else after the header."""
+    sep = re.search(r"^---\s*$", _strip_fences(md), re.M)
+    if sep:
+        head = md[:sep.end()].rstrip("\n")
+        tail = md[sep.end():].lstrip("\n")
+        return head + "\n\n" + block + ("\n\n" + tail if tail else "\n")
+    first_entry = re.search(r"^## ", _strip_fences(md), re.M)
+    if first_entry:
+        head = md[:first_entry.start()].rstrip("\n")
+        tail = md[first_entry.start():].lstrip("\n")
+        return head + "\n\n" + block + "\n\n" + tail
+    return md.rstrip("\n") + "\n\n" + block + "\n"
+
+
+def _next_decision_id(requirements=None):
+    """Allocate the next workspace-wide unique D-NNN decision ID across active files and archives."""
+    nums = []
+    for _, pth, _ in _decision_files(requirements):
+        for found in re.findall(r"^- ID:[ \t]*D-(\d+)\s*$", _strip_fences(_read(pth)), re.M):
+            nums.append(int(found))
+    return f"D-{(max(nums) if nums else 0) + 1:03d}"
+
+
+def _find_decision(decision_id, requirements):
+    """Locate one decision by stable ID (D-NNN), full id (src::date · title), or unique date · title."""
+    target = _clean(decision_id, 400)
+    if not target:
+        raise ValueError("Give a decision ID.")
+    hits = []
+    for src, pth, _ in _decision_files(requirements):
+        md = _read(pth)
+        for m, s, e in _blocks(md, DECISION_HEAD):
+            blk = md[s:e]
+            blk_fields, _ = _fields(blk)
+            rec_id = blk_fields.get("ID", "")
+            short = f"{m.group(1)} · {m.group(2).strip()}"
+            full = f"{src}::{short}"
+            if target in (full, short) or (rec_id and target == rec_id):
+                hits.append((src, pth, short, blk))
+    if not hits:
+        raise ValueError(f"Can't find decision {target!r}.")
+    if len(hits) > 1:
+        raise ValueError(f"Decision {target!r} matches multiple entries; pass its D-NNN ID or full ID (<src>::<date> · <title>).")
+    return hits[0]
+
+
+def add_decision(title, *, points, decided_by="—", source="—", impact="—", status=NOT_IN_DESIGN,
+                 requirement="", date_str="", via="conversation", summary="Recorded"):
+    """Add a settled decision newest-first to memory/decisions.md or workspaces/<req>/decisions.md."""
+    title = _clean(title, 240)
+    if not title:
+        raise ValueError("The decision title is empty.")
+    cleaned_points = [_clean(pt, 500) for pt in (points or []) if _clean(pt, 500)]
+    if not cleaned_points:
+        raise ValueError("Pass at least one --point.")
+    status = _clean(status, 200) or NOT_IN_DESIGN
+    base_status = status.split("(", 1)[0].strip()
+    if base_status not in DECISION_STATUSES:
+        raise ValueError(f"Invalid decision status {status!r} (allowed: {', '.join(DECISION_STATUSES)}).")
+    today, _ = _now()
+    dec_date = _clean(date_str, 20) or today
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dec_date):
+        raise ValueError("Use YYYY-MM-DD for --date.")
+    decided_by = _clean(decided_by, 200) or "—"
+    source = _clean(source, 500) or "—"
+    impact = _clean(impact, 500) or "—"
+    via = _clean(via, 80) or "conversation"
+    summary = _clean(summary, 500) or "Recorded"
+    req_arg = _clean(requirement, 200)
+    with workspace_lock():
+        if req_arg and req_arg not in ("—", "-"):
+            req = _folder_requirement(req_arg)
+            src = req["folder"]
+            path = _feedback_path(req, "decisions.md")
+            req_field = req["record_id"] or req["name"]
+            default_header = (f"# Decisions: {req['name']}\n\nMaintained by Chief of Staff (Design Brain plugin). "
+                              "Format: `<plugin>/rules/formats.md`.\n\n---\n")
+        else:
+            src = "memory"
+            path = DECISIONS
+            req_field = "—"
+            default_header = MEM_DECISIONS_HEADER
+        md = _read(path) or default_header
+        short_key = f"{dec_date} · {title}"
+        if any(f"{m.group(1)} · {m.group(2).strip()}" == short_key for m, _, _ in _blocks(md, DECISION_HEAD)):
+            raise ValueError(f"Decision {short_key!r} already exists in {os.path.relpath(path, ROOT)}; use `decision update`.")
+        if len(cleaned_points) == 1:
+            points_block = f"- Points: {cleaned_points[0]}"
+        else:
+            points_block = "- Points:\n" + "\n".join(f"  - {pt}" for pt in cleaned_points)
+        rec_id = _next_decision_id()
+        block = (f"## {short_key}\n"
+                 f"- ID: {rec_id}\n"
+                 f"- Requirement: {req_field}\n"
+                 f"- Decided by: {decided_by}\n"
+                 f"- Source: {source}\n"
+                 f"{points_block}\n"
+                 f"- Impact: {impact}\n"
+                 f"- Status: {status}\n"
+                 f"- Update: {today} · {via} · {summary}")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write(path, _insert_newest_decision(md, block).rstrip("\n") + "\n")
+    return {"id": f"{src}::{short_key}", "record_id": rec_id, "file": os.path.relpath(path, ROOT), "status": status}
+
+
+def update_decision(decision_id, *, status="", impact="", requirement="", via="conversation",
+                    summary="", checked=False):
+    """Update a decision's status, impact, requirement, or Last checked with dashboard ownership protection."""
+    status = _clean(status, 200)
+    impact = _clean(impact, 500)
+    requirement = _clean(requirement, 200)
+    via = _clean(via, 80) or "conversation"
+    summary = _clean(summary, 500)
+    if not any((status, impact, requirement, summary, checked)):
+        raise ValueError("Pass at least one of --status, --impact, --requirement, --summary, or --checked.")
+    if status:
+        base_status = status.split("(", 1)[0].strip()
+        if base_status not in DECISION_STATUSES:
+            raise ValueError(f"Invalid decision status {status!r} (allowed: {', '.join(DECISION_STATUSES)}).")
+    today, stamp = _now()
+    with workspace_lock():
+        reqs = parse_requirements()
+        src, located, short_key, cur_block = _find_decision(decision_id, reqs)
+        cur_fields, cur_extra = _fields(cur_block)
+        cur_status = cur_fields.get("Status", "")
+        if status and status != cur_status and _dashboard_changed_status(cur_extra["Update"]):
+            raise ValueError(
+                f"Decision {short_key!r} status was set on the dashboard ({cur_status}) and cannot be changed by the AI; "
+                "mention any contradicting evidence in conversation instead."
+            )
+        req_val = _resolve_optional_requirement(requirement, reqs) if requirement else ""
+        match = (lambda m, t=short_key: f"{m.group(1)} · {m.group(2).strip()}" == t)
+        target_path = located
+        if src == "memory" and located != DECISIONS:
+            _restore(located, DECISIONS, DECISION_HEAD, match)
+            target_path = DECISIONS
+
+        def edit(block):
+            changes = []
+            if status and status != cur_status:
+                block, old_st = _set_field(block, "Status", status)
+                changes.append(f'status set to "{status}"' + (f" (was: {old_st})" if old_st else ""))
+            if impact:
+                block, _ = _set_field(block, "Impact", impact)
+                changes.append("updated impact")
+            if req_val:
+                block, old_rq = _set_field(block, "Requirement", req_val)
+                if req_val != old_rq:
+                    changes.append(f'requirement set to "{req_val}"')
+            if checked:
+                block, _ = _set_field(block, "Last checked", f"{stamp} ({via})")
+            if summary or changes:
+                detail = summary or "; ".join(changes)
+                block += f"\n- Update: {today} · {via} · {detail}"
+            return block
+
+        _replace_block(target_path, DECISION_HEAD, match, edit)
+        final_status = status or cur_status
+    return {
+        "id": f"{src}::{short_key}",
+        "record_id": cur_fields.get("ID", ""),
+        "file": os.path.relpath(target_path, ROOT),
+        "status": final_status,
+    }
+
+
+def overturn_decision(decision_id, *, by="", via="conversation", reason=""):
+    """Mark an existing decision Overturned without deleting it."""
+    by = _clean(by, 200)
+    reason = _clean(reason, 400)
+    status = f"{OVERTURNED} (overturned by {by})" if by else OVERTURNED
+    detail = f'status set to "{status}"' + (f" · {reason}" if reason else "")
+    return update_decision(decision_id, status=status, via=via, summary=detail)
+
+
+def resolve_pending_note(rel_path, line_no, summary, *, via="dashboard note"):
+    """Atomically mark one `(pending AI)` dashboard note as `(processed)` and append a matching Update line."""
+    rel = str(rel_path or "").replace("\\", "/").strip()
+    parts = rel.split("/")
+    if (not rel or os.path.isabs(rel) or parts[0] not in ("memory", "workspaces")
+            or not rel.endswith(".md") or any(p in ("", ".", "..") or p.startswith(".") for p in parts)):
+        raise ValueError("Path must be a Markdown file inside memory/ or workspaces/.")
+    summary = _clean(summary, 500)
+    if not summary:
+        raise ValueError("Give a short --summary of what changed.")
+    via = _clean(via, 80) or "dashboard note"
+    try:
+        line_num = int(line_no)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Line number must be a positive integer.") from exc
+    if line_num < 1:
+        raise ValueError("Line number must be a positive integer.")
+    today, _ = _now()
+    with workspace_lock():
+        target = os.path.realpath(os.path.join(ROOT, *parts))
+        raw_target = os.path.join(ROOT, *parts)
+        if not target.startswith(ROOT + os.sep) or os.path.islink(raw_target) or not os.path.isfile(target):
+            raise ValueError(f"Can't find Markdown file {rel!r} inside the workspace.")
+        md = _read(target)
+        lines = md.splitlines(keepends=True)
+        if line_num > len(lines):
+            raise ValueError(f"Line {line_num} is past the end of {rel} ({len(lines)} lines).")
+        if PENDING not in lines[line_num - 1]:
+            raise ValueError(f"Line {line_num} in {rel} does not contain `{PENDING.strip()}`.")
+        offset = sum(len(ln) for ln in lines[:line_num - 1])
+        lines[line_num - 1] = lines[line_num - 1].replace(PENDING, PROCESSED, 1)
+        updated = "".join(lines)
+        fname = os.path.basename(target)
+        if fname == "status.md":
+            update_line = f"- {today} · {via} · {summary}"
+            m = re.search(r"^## Updates[^\n]*\n", updated, re.M)
+            if m:
+                nxt = re.search(r"^## ", updated[m.end():], re.M)
+                at = m.end() + (nxt.start() if nxt else len(updated) - m.end())
+                updated = updated[:at].rstrip("\n") + "\n" + update_line + "\n" + ("\n" + updated[at:] if updated[at:] else "")
+            else:
+                updated = updated.rstrip("\n") + "\n\n## Updates\n\n" + update_line + "\n"
+        else:
+            head = ITEM_HEAD if target == ITEMS or fname.endswith("-open-items.md") else DECISION_HEAD
+            found_span = None
+            for _, s, e in _blocks(updated, head):
+                if s <= offset < e:
+                    found_span = (s, e)
+                    break
+            if found_span is None:
+                raise ValueError(f"Line {line_num} in {rel} is not inside a recognized item or decision entry.")
+            s, e = found_span
+            blk = updated[s:e].rstrip("\n") + f"\n- Update: {today} · {via} · {summary}"
+            updated = updated[:s] + blk + "\n\n" + updated[e:].lstrip("\n")
+        _write(target, updated.rstrip("\n") + "\n")
+    return {"path": rel, "line": line_num, "resolved": True}
+
+
+def write_today(payload):
+    """Validate and atomically write memory/today.md from structured JSON."""
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a JSON object for today-write.")
+    _, default_stamp = _now()
+    generated = _clean(payload.get("generated") or default_stamp, 30)
+    try:
+        datetime.strptime(generated, "%Y-%m-%d %H:%M")
+    except ValueError as exc:
+        raise ValueError("generated must use YYYY-MM-DD HH:MM.") from exc
+    title = _clean(payload.get("title") or f"Today · {generated[:10]}", 160)
+    window = _clean(payload.get("window") or "", 200)
+    top_items = payload.get("top_items")
+    if top_items is None:
+        top_items = []
+    if not isinstance(top_items, list):
+        raise ValueError("top_items must be a list of strings.")
+    cleaned_top = [_clean(entry, 600) for entry in top_items if _clean(entry, 600)]
+    empty_top = _clean(payload.get("empty_top_text") or "Nothing needs special attention today", 200)
+    meetings = payload.get("meetings")
+    if meetings is None:
+        meetings = []
+    if not isinstance(meetings, list):
+        raise ValueError("meetings must be a list of objects.")
+    meetings_note = _clean(payload.get("meetings_note") or "", 300)
+    not_retrieved = payload.get("not_retrieved") or []
+    if not isinstance(not_retrieved, list):
+        raise ValueError("not_retrieved must be a list of strings.")
+    cleaned_nr = [_clean(entry, 400) for entry in not_retrieved if _clean(entry, 400)]
+    raw_suggestions = payload.get("preference_suggestions") or []
+    if not isinstance(raw_suggestions, list):
+        raise ValueError("preference_suggestions must be a list of objects.")
+    coverage = payload.get("coverage")
+    if not isinstance(coverage, dict):
+        raise ValueError("coverage must be an object with 'checked' and optional 'not_covered'.")
+    checked_text = _clean(coverage.get("checked") or "", 400)
+    if not checked_text:
+        raise ValueError("coverage.checked is required.")
+    not_covered = _clean(coverage.get("not_covered") or "—", 400) or "—"
+
+    with workspace_lock():
+        closed_ids = {it["id"]: it["status"] for it in parse_items() if not it["open"] and not it["proposed"]}
+        for top_line in cleaned_top:
+            for iid in re.findall(r"\b[RW]-\d+\b", top_line):
+                if iid in closed_ids and not RESOLVED_ITEM_HINT.search(top_line):
+                    raise ValueError(
+                        f"Top items cites closed item {iid} ({closed_ids[iid]}) without noting it is resolved."
+                    )
+        suggestion_lines = []
+        if raw_suggestions:
+            pending_groups = [{row["id"] for row in grp["records"]}
+                              for grp in _dismissal_groups(_dismissal_file(DISMISSALS), _dismissal_file(PREFERENCES))]
+            for sug in raw_suggestions:
+                if not isinstance(sug, dict):
+                    raise ValueError("Each preference_suggestions item must be an object with 'ids' and 'text'.")
+                ids_list = [_clean(x, 40) for x in (sug.get("ids") or []) if _clean(x, 40)]
+                sug_text = _clean(sug.get("text") or "", 400)
+                if not ids_list or not sug_text:
+                    raise ValueError("Each preference suggestion requires non-empty 'ids' and 'text'.")
+                selected = set(ids_list)
+                if (len({x.split("/", 1)[0] for x in selected}) < DISMISSAL_THRESHOLD
+                        or not any(selected <= grp for grp in pending_groups)):
+                    raise ValueError(
+                        f"Preference suggestion IDs {' '.join(ids_list)} do not match at least {DISMISSAL_THRESHOLD} "
+                        "pending dismissals with the same reason."
+                    )
+                suggestion_lines.append(f"- {' '.join(ids_list)} · {sug_text}")
+
+        meta = f"Generated {generated}" + (f" · {window}" if window else "")
+        out = [f"# {title}", f"> {meta}", "", "## Top items", ""]
+        if cleaned_top:
+            for idx, top_line in enumerate(cleaned_top, 1):
+                out.append(f"{idx}. {top_line}")
+        else:
+            out.append(empty_top)
+        out.extend(["", "## Today's meetings", ""])
+        if meetings:
+            out.extend(["| Time | Meeting | Prep |", "|---|---|---|"])
+            for mt in meetings:
+                if not isinstance(mt, dict):
+                    raise ValueError("Each meeting must be an object with time, meeting, prep.")
+                t_cell = _clean(mt.get("time") or "", 60).replace("|", "/")
+                m_cell = _clean(mt.get("meeting") or "", 200).replace("|", "/")
+                p_cell = _clean(mt.get("prep") or "", 400).replace("|", "/")
+                if not m_cell:
+                    raise ValueError("Each meeting row requires a non-empty 'meeting' name.")
+                out.append(f"| {t_cell} | {m_cell} | {p_cell} |")
+            if meetings_note:
+                out.extend(["", meetings_note])
+        else:
+            out.append(meetings_note or "No working meetings today.")
+        if cleaned_nr:
+            out.extend(["", "## Not retrieved", ""])
+            out.extend(f"- {nr}" for nr in cleaned_nr)
+        if suggestion_lines:
+            out.extend(["", "## Preference suggestions", ""])
+            out.extend(suggestion_lines)
+        out.extend(["", "## Coverage", "", f"- Checked: {checked_text}", f"- Not covered: {not_covered}", ""])
+        os.makedirs(os.path.dirname(TODAY), exist_ok=True)
+        _write(TODAY, "\n".join(out))
+    return {
+        "file": "memory/today.md",
+        "generated": generated,
+        "top_items": len(cleaned_top),
+        "meetings": len(meetings),
+        "preference_suggestions": len(suggestion_lines),
+    }
 
 
 def _requirement_ids(requirements, today):
@@ -2558,11 +3188,106 @@ def _cli(argv):
     prof.add_argument("--root", help="workspace folder (default: current directory)")
     prof.add_argument("--field", default="", help=", ".join(PROFILE_SETTABLE))
     prof.add_argument("--value", default="")
+    it = sub.add_parser("item", help="add, update, or mark checked items in memory/open-items.md")
+    it.add_argument("action", choices=("add", "update", "check"))
+    it.add_argument("--root", help="workspace folder (default: current directory)")
+    it.add_argument("--id", dest="item_id", default="", help="item ID like R-001 (for update)")
+    it.add_argument("--ids", nargs="+", default=[], metavar="ITEM_ID", help="item IDs (for check)")
+    it.add_argument("--kind", choices=("reply", "wait"), default="reply", help="reply (R-) or wait (W-) (for add)")
+    it.add_argument("--title", default="", help="short summary, e.g. 'PM · send questions' (for add)")
+    it.add_argument("--type", dest="item_type", default="", help="To do | To reply | Waiting (for add)")
+    it.add_argument("--status", default="", help="item status (Open, To confirm, Done, ...)")
+    it.add_argument("--requirement", default="", help="requirement ID, exact title, or '—'")
+    it.add_argument("--source", default="—", help="source description or link (for add)")
+    it.add_argument("--date", dest="seen_date", default="", help="First seen date YYYY-MM-DD (for add)")
+    it.add_argument("--note", default="", help="context note")
+    it.add_argument("--via", default="conversation", help="source label, e.g. 'morning brief', 'meeting follow-up'")
+    it.add_argument("--summary", default="", help="Update line summary (for update)")
+    dc = sub.add_parser("decision", help="add, update, or overturn a settled decision")
+    dc.add_argument("action", choices=("add", "update", "overturn"))
+    dc.add_argument("--root", help="workspace folder (default: current directory)")
+    dc.add_argument("--id", dest="decision_id", default="", help="decision ID (D-NNN, <src>::<date> · <title>, or <date> · <title>)")
+    dc.add_argument("--title", default="", help="decision title (for add)")
+    dc.add_argument("--date", dest="dec_date", default="", help="decision date YYYY-MM-DD (for add)")
+    dc.add_argument("--requirement", default="", help="requirement ID/title (omit or '—' for memory/decisions.md)")
+    dc.add_argument("--decided-by", default="—", help="who decided (for add)")
+    dc.add_argument("--source", default="—", help="source link or meeting (for add)")
+    dc.add_argument("--point", action="append", default=[], dest="points", help="decision point (repeatable, for add)")
+    dc.add_argument("--impact", default="", help="what it constrains or affects")
+    dc.add_argument("--status", default="", help="In design | Not in design yet | Unconfirmed | Overturned")
+    dc.add_argument("--by", default="", help="what overturned this decision (for overturn)")
+    dc.add_argument("--reason", default="", help="optional overturn reason")
+    dc.add_argument("--via", default="conversation", help="Update source label")
+    dc.add_argument("--summary", default="", help="Update line summary")
+    dc.add_argument("--checked", action="store_true", help="set Last checked timestamp (for update)")
+    nt = sub.add_parser("note", help="resolve a (pending AI) dashboard note atomically")
+    nt.add_argument("action", choices=("resolve",))
+    nt.add_argument("--root", help="workspace folder (default: current directory)")
+    nt.add_argument("--path", required=True, help="workspace-relative path, e.g. memory/open-items.md")
+    nt.add_argument("--line", required=True, type=int, help="1-based line number from workspace.py pending-notes")
+    nt.add_argument("--summary", required=True, help="what changed after processing the note")
+    nt.add_argument("--via", default="dashboard note", help="Update source label (default: dashboard note)")
+    tw = sub.add_parser("today-write", help="validate and overwrite memory/today.md from JSON on stdin")
+    tw.add_argument("--root", help="workspace folder (default: current directory)")
+    tw.add_argument("--json", default="-", help="- (stdin)")
+    pr = sub.add_parser("preference", help="list, add, set-schedule, or remove entries in memory/preferences.md")
+    pr.add_argument("action", choices=("list", "add", "set-schedule", "remove"))
+    pr.add_argument("--root", help="workspace folder (default: current directory)")
+    pr.add_argument("--section", choices=tuple(PREFERENCE_SECTIONS), default="general", help="target section (for add)")
+    pr.add_argument("--text", default="", help="preference rule text (for add)")
+    pr.add_argument("--value", default="", help="schedule value, e.g. 'workdays 09:00', 'declined', 'manual'")
+    pr.add_argument("--match", default="", help="unique substring to remove (for remove)")
     a = ap.parse_args(argv)
     if not os.path.isfile(PROFILE):
         print(f"Not a Design Brain workspace (no personal/profile.md): {ROOT}", file=sys.stderr)
         return 1
     try:
+        if a.cmd == "preference":
+            if a.action == "list":
+                res = parse_preferences()
+            elif a.action == "add":
+                res = add_preference(a.text, section=a.section)
+            elif a.action == "set-schedule":
+                res = set_schedule_preference(a.value)
+            else:
+                res = remove_preference(a.match)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "item":
+            if a.action == "add":
+                res = add_item(a.kind, a.title, status=a.status or OPEN, item_type=a.item_type,
+                               requirement=a.requirement, source=a.source, via=a.via,
+                               note=a.note, first_seen_date=a.seen_date)
+            elif a.action == "update":
+                res = update_item(a.item_id, status=a.status, note=a.note, requirement=a.requirement,
+                                  via=a.via, summary=a.summary)
+            else:
+                ids = list(a.ids) + ([a.item_id] if a.item_id else [])
+                res = check_items(ids, via=a.via if a.via != "conversation" else "morning brief")
+            print(json.dumps(res, ensure_ascii=False))
+            return 0
+        if a.cmd == "decision":
+            if a.action == "add":
+                res = add_decision(a.title, points=a.points, decided_by=a.decided_by, source=a.source,
+                                   impact=a.impact or "—", status=a.status or NOT_IN_DESIGN,
+                                   requirement=a.requirement, date_str=a.dec_date, via=a.via,
+                                   summary=a.summary or "Recorded")
+            elif a.action == "update":
+                res = update_decision(a.decision_id, status=a.status, impact=a.impact,
+                                      requirement=a.requirement, via=a.via, summary=a.summary, checked=a.checked)
+            else:
+                res = overturn_decision(a.decision_id, by=a.by, via=a.via, reason=a.reason)
+            print(json.dumps(res, ensure_ascii=False))
+            return 0
+        if a.cmd == "note":
+            res = resolve_pending_note(a.path, a.line, a.summary, via=a.via)
+            print(json.dumps(res, ensure_ascii=False))
+            return 0
+        if a.cmd == "today-write":
+            if a.json != "-":
+                raise ValueError("Pass the Today payload as JSON on stdin with --json -.")
+            print(json.dumps(write_today(json.load(sys.stdin)), ensure_ascii=False))
+            return 0
         if a.cmd == "scope":
             if a.action == "list":
                 req = _folder_requirement(a.requirement)

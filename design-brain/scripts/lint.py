@@ -234,6 +234,33 @@ def lint_repo(repo_root: Path = REPO) -> list[str]:
             if not (md.parent / href).exists() and not (plugin / href).exists():
                 errors.append(f"L3 broken markdown link in {rel}: ({href})")
 
+    # Verify record-keeping.md section references (both numeric bounds and named `→ Heading` refs)
+    rk_md = plugin / "rules/record-keeping.md"
+    if rk_md.is_file():
+        rk_headings = re.findall(r"^## (\d+)\.\s+(.+?)\s*$", rk_md.read_text(encoding="utf-8"), re.M)
+        rk_nums = {int(num) for num, _ in rk_headings}
+        rk_bases = [re.split(r"[:(]", title, 1)[0].strip().casefold() for _, title in rk_headings]
+        rk_sec_re = re.compile(r"record-keeping(?:\.md)?`?\s+sections?\s+(\d+)(?:[–-](\d+))?", re.I)
+        for rk_path in sorted(plugin.rglob("*")):
+            if not rk_path.is_file() or "__pycache__" in rk_path.parts or rk_path.suffix not in (".md", ".py"):
+                continue
+            if rk_path.name == "lint.py":
+                continue
+            rk_rel = rk_path.relative_to(repo_root)
+            rk_text = rk_path.read_text(encoding="utf-8", errors="replace")
+            for rk_m in rk_sec_re.finditer(rk_text):
+                for raw_num in (rk_m.group(1), rk_m.group(2)):
+                    if raw_num and int(raw_num) not in rk_nums:
+                        errors.append(
+                            f"L3 out-of-range record-keeping section reference in {rk_rel}: {rk_m.group(0)!r}"
+                        )
+            for rk_m in re.finditer(r"record-keeping(?:\.md)?`?\s*→\s*([^\n]+)", rk_text):
+                ref_rest = rk_m.group(1).strip().casefold()
+                if not any(ref_rest.startswith(base) for base in rk_bases):
+                    errors.append(
+                        f"L3 unknown record-keeping heading reference in {rk_rel}: {rk_m.group(0)[:80]!r}"
+                    )
+
     # L4: Schema <-> formats.md parity (when formats.md exists) & templates & sample-workspace
     formats_md = plugin / "rules/formats.md"
     if formats_md.is_file():
@@ -323,12 +350,21 @@ def lint_workspace(root: Path, *, check_dashboard: bool = True, prefix: str = ""
         if item["status"] not in allowed:
             errors.append(f"{prefix}L6 invalid status {item['status']!r} for {iid} (allowed: {allowed})")
 
-    # L6d: Valid decision Status
+    # L6d: Valid decision Status & optional stable ID uniqueness
+    seen_dec_ids: dict[str, str] = {}
     for dec in data["decisions"]:
         st = dec["status"]
         base = st.split("(", 1)[0].strip()
         if base not in schema.DECISION_STATUSES:
             errors.append(f"{prefix}L6 invalid decision status {st!r} on {dec['title']!r}")
+        did = dec.get("record_id") or ""
+        if did:
+            if not schema.DECISION_ID.fullmatch(did):
+                errors.append(f"{prefix}L6 invalid decision ID {did!r} on {dec['title']!r} (expected D-NNN)")
+            elif did in seen_dec_ids:
+                errors.append(f"{prefix}L6 duplicate decision ID {did!r} ({seen_dec_ids[did]} and {dec['file']})")
+            else:
+                seen_dec_ids[did] = dec["file"]
 
     # L6e: outputs/ filenames & # Title
     outputs_dir = root / "outputs"

@@ -47,7 +47,7 @@ ITEM_FIELDS: set[str] = {
     "Note", "Last checked", "Update", "Supplement",
 }
 DECISION_FIELDS: set[str] = {
-    "Requirement", "Decided by", "Source", "Points", "Impact",
+    "ID", "Requirement", "Decided by", "Source", "Points", "Impact",
     "Status", "Last checked", "Update", "Supplement",
 }
 FEEDBACK_FIELDS: set[str] = {
@@ -83,6 +83,12 @@ PREFERENCE_DISMISSALS = re.compile(
     re.M,
 )
 DISCARD_UPDATE = "discarded the AI finding"
+PREFERENCE_SECTIONS: dict[str, str] = {
+    "brief": "Morning brief",
+    "voice": "Writing voice",
+    "schedule": "Schedule",
+    "general": "General",
+}
 
 # --- Decision statuses & actions ---
 IN_DESIGN: DecisionStatus = "In design"
@@ -166,6 +172,7 @@ MARKDOWN_FENCE = re.compile(
 SECTION_START = re.compile(r"^## ", re.M)
 TABLE_START = re.compile(r"^\|", re.M)
 REQUIREMENT_ID = re.compile(r"req-\d{4}-\d{2,}")
+DECISION_ID = re.compile(r"D-\d+")
 REQUIREMENT_FIELD = re.compile(r"^- Requirement:[^\S\n]*(.*?)[^\S\n]*$", re.M)
 ROADMAP_ROW = re.compile(r"· Row: (.+?)\s*$")
 ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)(?: · Stage: (\w+))?\s*$")
@@ -235,6 +242,7 @@ def as_dict() -> dict:
         "link_kinds": list(LINK_KINDS),
         "link_stages": list(LINK_STAGES),
         "dismissal_reasons": list(DISMISSAL_REASONS),
+        "preference_sections": dict(PREFERENCE_SECTIONS),
         "connectors": list(CONNECTORS),
         "data_tools": list(DATA_TOOLS),
         "connector_statuses": list(CONNECTOR_STATUSES),

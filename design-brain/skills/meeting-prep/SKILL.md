@@ -18,7 +18,7 @@ Read first:
 - requirement records and decision records
 - `memory/open-items.md`: items and waits related to this meeting and these people
 
-**Handle dashboard notes first** (`record-keeping.md` section 7), then start.
+**Handle dashboard notes first** (`record-keeping.md` → Pending Dashboard Notes), then start.
 
 ## 1. Which meeting
 
@@ -89,7 +89,7 @@ Write `outputs/YYYY-MM-DD-meeting-prep-<meeting-short-name>.md`: the meeting dat
 - In the conversation, say in one or two sentences the one thing to bring, and link the file.
 - Send no messages; don't change the calendar, the agenda doc, or the workspace. A question worth asking before the meeting can be drafted in the prep file for the designer to send.
 - **Update records** (per `record-keeping.md`):
-  - decisions clearly made last time but missing from the decision records: add them;
-  - action items from last time still undone: there should be an R (or a W if the designer waits on an attendee). If missing, add it (First seen: `meeting prep`); if it has progress, rewrite Note; if done, change status with evidence on the `Update:` line;
+  - decisions clearly made last time but missing from the decision records: add via `workbench.py decision add --via "meeting prep"`;
+  - action items from last time still undone: there should be an R (or a W if the designer waits on an attendee). Add missing ones via `workbench.py item add --via "meeting prep"`, or update progress/closure via `workbench.py item update --via "meeting prep"`;
   - requirement status changed: append an Updates line in `status.md` and rewrite Current situation (`formats.md`); meeting-to-requirement relations changed: update `records/meetings.md`.
 - **Regenerate the dashboard:** `python3 "<plugin>/scripts/build-dashboard.py" --root .`.

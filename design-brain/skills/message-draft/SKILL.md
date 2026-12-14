@@ -20,7 +20,7 @@ Read first:
 - `memory/preferences.md` (including notes on the designer's writing voice)
 - `memory/open-items.md`: `Open` R entries are candidates too; closed ones need no draft
 
-**Handle dashboard notes first** (`record-keeping.md` section 7).
+**Handle dashboard notes first** (`record-keeping.md` → Pending Dashboard Notes).
 
 If the Zoom tools are not available in this session, say so and tell the designer to connect the Zoom connector in their AI tool's settings; they can paste the message instead.
 
@@ -82,7 +82,7 @@ In the conversation, list each draft's recipient and gist in one line, and link 
 ## 5. Finish
 
 - Send nothing; change nothing in Zoom or the workspace.
-- **Sync `memory/open-items.md`** (per `record-keeping.md`): each draft has an R (add one if missing, First seen `message draft`), and the draft's heading carries the id. If checking shows the designer already replied, set that entry to `Done`, rewrite Note, and put the evidence and link on the `Update:` line. A written draft is not a reply: keep it `Open` until they send it and close it on the dashboard.
+- **Sync `memory/open-items.md`** (per `record-keeping.md`): each draft has an R (add via `workbench.py item add --kind reply --type "To reply" --via "message draft"` if missing), and the draft's heading carries the id. If checking shows the designer already replied, mark it `Done` via `workbench.py item update --status Done --via "message draft"` with the evidence and link in `--note`/`--summary`. A written draft is not a reply: keep it `Open` until they send it and close it on the dashboard.
 - New waits or requirement changes found along the way: same rules.
-- If the designer edits a draft's tone or says "that doesn't sound like me", record it in `memory/preferences.md` with the date and their words.
+- If the designer edits a draft's tone or says "that doesn't sound like me", record it via `python3 "<plugin>/scripts/workbench.py" preference add --root . --section voice --text "<their preference>"`.
 - **Regenerate the dashboard:** `python3 "<plugin>/scripts/build-dashboard.py" --root .`.

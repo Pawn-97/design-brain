@@ -139,9 +139,9 @@ If the designer changes Discovery at this pause, repeat step 5 and present the r
 
 After confirmation, write the settled constraints to the requirement's `decisions.md`, save one formal version (`--stage research --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions) and refresh the dashboard. Include only changed files in `--affects`. Mention an unavailable map in the version summary if an older copy remains. Then read [design.md](design.md).
 
-**Writing settled constraints.** Confirming `discovery.md` confirms its list of settled constraints; write only the ones still in the confirmed file. Follow `<plugin>/rules/record-keeping.md` section 6 and the decision format in `<plugin>/rules/formats.md`:
+**Writing settled constraints.** Confirming `discovery.md` confirms its list of settled constraints; write only the ones still in the confirmed file. Follow `<plugin>/rules/record-keeping.md` → Cross-Record Consistency and the decision format in `<plugin>/rules/formats.md`:
 
-- Create `decisions.md` with its header if missing. Before adding one, search the file for the same decision (a meeting follow-up or morning brief may have recorded it from the same source); if it exists, add only new details to that entry with a date.
-- One entry per constraint, dated the day it was decided: Decided by, Source (the link from line B), Points, Impact (what it constrains in the design), `- Status: Not in design yet`, and `- Update: YYYY-MM-DD · design-brain discovery · recorded from discovery.md`.
-- If it overturns an older entry, mark the older one per section 6; never delete it.
+- Before adding one, search the requirement's `decisions.md` for the same decision (a meeting follow-up or morning brief may have recorded it from the same source); if it exists, update it via `workbench.py decision update` instead of duplicating.
+- Write each new constraint via `workbench.py decision add --root . --requirement <ID> --date <YYYY-MM-DD> --title "<title>" --decided-by "<who>" --source "<link>" --point "<point>" --impact "<what it constrains>" --status "Not in design yet" --via "design-brain discovery" --summary "recorded from discovery.md"`.
+- If it overturns an older entry, mark the older one via `workbench.py decision overturn --root . --id "<older id>" --by "the <YYYY-MM-DD> decision" --via "design-brain discovery"`; never delete it.
 - After the snapshot, regenerate the dashboard with `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If a record, history or dashboard step fails, tell the designer why and continue.

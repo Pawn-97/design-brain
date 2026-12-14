@@ -22,7 +22,7 @@ The greeting uses the designer's real name: `Name` in `personal/profile.md`, or,
 
 ## Process the designer's notes
 
-Notes typed under "Add a note" are saved as `- Supplement: … (pending AI)`. Handle them per `<plugin>/rules/record-keeping.md` section 7, then refresh.
+Notes typed under "Add a note" are saved as `- Supplement: … (pending AI)`. Handle them per `<plugin>/rules/record-keeping.md` → Pending Dashboard Notes, then refresh.
 
 ## Save an approved preference suggestion
 

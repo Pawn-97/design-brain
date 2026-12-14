@@ -15,7 +15,7 @@ Read `<plugin>/rules/operating-principles.md`, `<plugin>/rules/record-keeping.md
 
 ## 2. Record & Sync
 Apply `<plugin>/rules/record-keeping.md` and `<plugin>/rules/formats.md`:
-- Classify settled decisions (`Not in design yet` unless already in design), unsettled design review feedback (`workbench.py feedback --import` with `Source type: Meeting` or `Chat`), explicit commitments (`R-` `Open`), and uncertain waits/findings (`To confirm`).
+- Classify settled decisions (`workbench.py decision add --via "meeting follow-up"`, `Not in design yet` unless already in design), unsettled design review feedback (`workbench.py feedback --import` with `Source type: Meeting` or `Chat`), explicit commitments (`workbench.py item add --status Open --via "meeting follow-up"`), and uncertain waits/findings (`--status "To confirm"`).
 - Leave tentative suggestions out of `decisions.md` (note them as unsettled in the report). Mark Zoom-only product claims `Unconfirmed`. Never change `Column` in `status.md`; append one `Updates` line per event and rewrite `Current situation`.
 - Strip customer PII, raw transcripts, and secrets. Draft requested messages without sending.
 - Set `First seen: YYYY-MM-DD (meeting follow-up)` on new items; omit `Last checked`.

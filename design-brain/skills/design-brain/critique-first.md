@@ -40,7 +40,7 @@ If the designer only asked for a standalone critique (no revision), offer to run
 Present the diagnosis in the language set in `personal/profile.md` as a numbered list of concrete findings and missing edge states, with your recommendation on which ones to address now. Ask the designer:
 
 - Which items to fix in the next iteration (and confirm/adjust the inferred Must job(s) and Threat)?
-- Whether to record any settled Zoom constraints found in step 2 into `decisions.md` (same rules as [discovery.md](discovery.md) Pause 1: check duplicates per `<plugin>/rules/record-keeping.md` section 6, set status `Not in design yet`, source `design-brain discovery`, then run `build-dashboard.py`).
+- Whether to record any settled Zoom constraints found in step 2 into `decisions.md` (same rules as [discovery.md](discovery.md) Pause 1: check duplicates per `<plugin>/rules/record-keeping.md` → Cross-Record Consistency, set status `Not in design yet`, source `design-brain discovery`, then run `build-dashboard.py`).
 - Whether they want to **jump straight to revising the flow and clickable prototype**, or **compare 2–3 alternative directions (`wireframes.html`) first** (offer this when the core flow itself needs rethinking).
 
 After the designer answers, save a formal version of the folder as it stands before the revision (`--stage flow --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions).

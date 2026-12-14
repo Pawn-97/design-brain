@@ -32,7 +32,7 @@ Then read:
 Then:
 
 - **Archive closed entries:** `python3 "<plugin>/scripts/archive.py" --root .` moves entries closed more than 3 days ago into the archive. Don't put its output in Today; if it fails, add one line under "Not retrieved" and continue.
-- **Then handle dashboard notes:** `record-keeping.md` section 7.
+- **Then handle dashboard notes:** `record-keeping.md` → Pending Dashboard Notes.
 - **On a full brief, check repeated dismissals:** run `python3 "<plugin>/scripts/workbench.py" dismissals --root .`. Read the returned groups alongside `memory/preferences.md`. Each group has at least three different findings with the same explicit reason, including findings archived in earlier briefs.
 
 ## 1. Time window
@@ -56,7 +56,7 @@ If the Zoom connector is unavailable in this session, say so under "Not retrieve
 **b. Meetings held in the look-back window:** `search` with datasource `zoom_meeting`, filtered by `meeting_start_time`.
 - Call `get_meeting_assets` only for meetings related to the designer's work. Usually skip all-hands with hundreds of people, trainings, and office hours. Don't filter on `has_summary`: summaries are often unreadable for lack of permission while the designer has My Notes.
 - Read the meeting summary `.meeting_summary.summary_markdown` (link `.meeting_summary.summary_doc_url`) and My Notes `.my_notes.content_markdown` (link `.my_notes.file_link`) together when both are available. When they conflict, record both and mark "(unsure)". Look at the transcript only when neither exists or both are unclear.
-- Pick out R, W, decisions, and requirement changes per `record-keeping.md` sections 3–6. First seen: `morning brief`; Source: this meeting's own link.
+- Pick out R, W, decisions, and requirement changes per `record-keeping.md` → Classification, Placement & Creation, and Cross-Record Consistency. First seen: `morning brief`; Source: this meeting's own link.
 - **Meetings already processed:** search `memory/open-items.md` and the decision records for this meeting's summary and My Notes links. If entries with First seen `meeting follow-up` cite it, the designer already processed it: add only what that pass missed.
 - If a working meeting the designer attended has neither summary nor My Notes, say in Today "xx has no record, so promises made there are not visible". Don't guess.
 - Large cross-team meetings are often unrelated; skim the summary.
@@ -100,10 +100,10 @@ Attach message links. Ask's "replied / not replied" is often wrong: for each one
     - `prototype-lofi/` → `review-lofi.md` → `prototype-hifi/`: prototyping
     - `questionnaire-*.md`: questions waiting on others
     Append `- <file modified date> · workspace · Design progress: what was done (file names)` under Updates, e.g. "Design progress: discovery written; compared options A/B/C (`discovery.md`, `wireframes.html`)". Files changed the same day share one line.
-  - Unconfirmed questions that block the design (discovery's unconfirmed table, empty questions in `questionnaire-*.md`): decide per `record-keeping.md` section 3 whether to open an R or W.
-  - Current situation that no longer matches the files (still says "no files yet"): rewrite it; close to-dos the files prove done, per section 6.
+  - Unconfirmed questions that block the design (discovery's unconfirmed table, empty questions in `questionnaire-*.md`): decide per `record-keeping.md` → Classification whether to open an R or W.
+  - Current situation that no longer matches the files (still says "no files yet"): rewrite it; close to-dos the files prove done, per `record-keeping.md` → Cross-Record Consistency.
   - Don't change Column; suggest a move in Today (e.g. the prototype is done).
-- **New folders without `status.md`:** if one clearly matches a snapshot requirement (name, INPUT, or discovery), add `status.md` with the `workbench.py new` command per `record-keeping.md` section 5; otherwise ask in Today.
+- **New folders without `status.md`:** if one clearly matches a snapshot requirement (name, INPUT, or discovery), add `status.md` with the `workbench.py new` command per `record-keeping.md` → Placement & Creation; otherwise ask in Today.
 - **Two folders for one requirement:** don't merge or delete; ask in Today.
 
 **e2. Continuous tracking** (only for requirements whose Continuous tracking capability is On; it is Off by default, so most briefs skip this step entirely. Can run alone: `/track [requirement]` or "track <requirement>" runs only this step and step 5's dashboard update, without writing Today). Needs the Zoom tools.
@@ -135,8 +135,8 @@ Steps a–f (and e2) scan new activity by time; progress on older entries may fa
   - **W:** did they reply? Was the related meeting held, and what was decided? Was the promised doc updated?
   - **Decision:** search the requirement folder for relevant terms to see whether the design reflects it. Did a later meeting or discussion overturn it?
   - Always read the surrounding context, not just Ask's one-line conclusion.
-- **Then:** update per `record-keeping.md` section 6 (progress → rewrite Note; settled → change status; evidence on the `Update:` line). Unsure whether it is settled → don't change status; say in Note what you saw, marked "(unsure)". No activity → don't touch Note.
-- Set `- Last checked:` to now on each checked entry, format `YYYY-MM-DD HH:MM (morning brief)`, one line per entry.
+- **Then:** update per `record-keeping.md` → Cross-Record Consistency (`workbench.py item update` / `decision update` for progress or settled status; evidence on `--summary`). Unsure whether it is settled → don't change status; say in Note what you saw, marked "(unsure)". No activity → don't touch Note.
+- Set `- Last checked:` to now on each checked entry via `workbench.py item check --root . --ids <IDs> --via "morning brief"` (and `workbench.py decision update --root . --id "<id>" --checked --via "morning brief"` for checked decisions).
 - Entries stuck a long time (flagged red, waiting 5+ workdays) with no activity: consider a line in Today, e.g. suggest a nudge.
 
 ## 3. Connect and judge
@@ -148,12 +148,12 @@ This decides whether the top of the dashboard is worth reading. Look at a–h to
 - Merge one matter seen in several sources into one point.
 - What the dashboard already shows (items in My items, red waits) goes into Top items only if it is especially urgent today. Don't copy the dashboard.
 - At most 3 lines per point: what you saw (source) → why it matters to them → what to do.
-- Suggested card moves (`record-keeping.md` section 1) go here too.
+- Suggested card moves (`record-keeping.md` → Ownership & Agency) go here too.
 - Apply preferences the designer already approved when judging what to surface. From the dismissal groups, suggest a new preference only when at least three different findings support the same useful change and an existing preference does not already cover it. Use the summaries and source types to make the rule specific. Keep other potentially actionable findings visible. Omit suggestions if there is no clear repeated pattern.
 
 ## 4. Write Today
 
-Overwrite `memory/today.md`. Keep the `Generated` marker, its `YYYY-MM-DD HH:MM` timestamp in the designer's timezone, the `##` headings, and the two Coverage field labels exactly as shown. Write the rest in the designer's language.
+Write `memory/today.md` through `python3 "<plugin>/scripts/workbench.py" today-write --root . --json -` (validates the timestamp, fixed headings, Coverage, closed-item references, and pending dismissal IDs; fields: `title`, `generated`, `window`, `top_items`, `empty_top_text`, `meetings`, `meetings_note`, `not_retrieved`, `preference_suggestions`, `coverage`). Write prose in the designer's language; it produces:
 
 ```markdown
 # Today · Tue, Nov 17
@@ -197,10 +197,10 @@ Leave out `## Preference suggestions` when there is no suggestion. Put only the 
 
 - **Update records** per `record-keeping.md`: items, decisions, requirement status; add or update `records/meetings.md` when a recurring meeting relates to their requirements; add a `records/watching.md` row when you see a requirement owned by someone else (or no one) that relates to theirs (format: `formats.md`). These files fill up over time; onboarding doesn't ask for them.
 - **Record observed connector checks** before regenerating. Run `python3 "<plugin>/scripts/workspace.py" connectors --root . --set zoom=ok` if a Zoom read succeeded, including an empty result. Use `zoom=unavailable` if the connector is missing or sign-in or broad access is blocked. An individual meeting, doc, or source error belongs in Coverage. Add `--set technical-library=…` or `--set figma=…` only when that connector was checked in this run. Leave unchecked or inconclusive entries untouched. For a workspace-only re-check in h, keep the previous checks and Today.
-- **Regenerate the dashboard:** `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If it fails, add a line under "Not retrieved" in `memory/today.md`. If it lists unrecognized field names, fix those lines and run it again (`record-keeping.md` section 8).
+- **Regenerate the dashboard:** `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If it fails, add a line under "Not retrieved" in `memory/today.md`. If it lists unrecognized field names, fix those lines and run it again (`record-keeping.md` → After Writing).
 - In the conversation, say in one or two sentences the most important thing today and what is new on the dashboard (how many items, how many to confirm, how many newly assigned roadmap requirements).
 - When there is a preference suggestion, mention it and ask whether the designer wants to save it. On clear approval, use the acceptance command in `dashboard` under “Save an approved preference suggestion”. Keep the proposal out of `memory/preferences.md` until the designer approves it.
 - Point to next steps without expanding them: for a meeting worth preparing, "say 'prep the xx meeting'" (`meeting-prep`); for a message to answer, "say 'reply to xx'" (`message-draft`).
 - Send no messages and change no calendar. Within `workspaces/`, write only `status.md` and `decisions.md`. Use the backfill command to update links in archive files. Suggestions that need Zoom changes go in Today for the designer to decide.
-- **Schedule offer, once:** in Claude, if this was a full brief in a conversation and `memory/preferences.md` has no preference about the morning brief schedule, ask whether to run it automatically on workdays (suggest 09:00 in their timezone). If yes and the session offers scheduled tasks, create one in this folder with the prompt "morning brief". Either way, record the answer as a general preference in `memory/preferences.md` (e.g. `- **2026-11-25**: Morning brief schedule: workdays 09:00`, or `declined`) so it isn't asked again. In Codex, which has no scheduled tasks here, tell them instead to say "morning brief" each morning, and record `Morning brief schedule: manual` the same way.
-- When the designer says an item was "useful" or "noise", record it in `memory/preferences.md` (format: `formats.md`).
+- **Schedule offer, once:** in Claude, if this was a full brief in a conversation and `memory/preferences.md` has no preference about the morning brief schedule, ask whether to run it automatically on workdays (suggest 09:00 in their timezone). If yes and the session offers scheduled tasks, create one in this folder with the prompt "morning brief". Either way, record the answer via `python3 "<plugin>/scripts/workbench.py" preference set-schedule --root . --value "workdays 09:00"` (or `declined`) so it isn't asked again. In Codex, which has no scheduled tasks here, tell them instead to say "morning brief" each morning, and record `--value "manual"` the same way.
+- When the designer says an item was "useful" or "noise", record it via `python3 "<plugin>/scripts/workbench.py" preference add --root . --section brief --text "<preference>"`.

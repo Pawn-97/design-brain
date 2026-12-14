@@ -56,7 +56,7 @@ Only after the modified prototype passes verification:
      --apply-feedback FB-001 FB-002 \
      --version "<prototype version>"
    ```
-   (Omit `--apply-decisions` or `--apply-feedback` when that list is empty. `--apply-decisions` accepts either the full decision ID `<src>::<date> · <title>` or `<date> · <title>` when unique on the requirement.)
+   (Omit `--apply-decisions` or `--apply-feedback` when that list is empty. `--apply-decisions` accepts the stable decision ID `D-NNN`, the full `<src>::<date> · <title>`, or `<date> · <title>` when unique on the requirement.)
 2. For any feedback items the designer resolved as `Won't change` or `To discuss`, record each with:
    ```bash
    python3 "<plugin>/scripts/workbench.py" feedback --root . --requirement <ID> \

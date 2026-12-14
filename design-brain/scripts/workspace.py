@@ -160,7 +160,7 @@ def check(root, *, for_hook=False):
                      "showing them each change first.")
     n = len(pending_notes(root, first_per_file=True, timeout=3))
     if n:
-        lines.append(f"{n} file(s) contain dashboard notes marked (pending AI); process them first (record-keeping section 7).")
+        lines.append(f"{n} file(s) contain dashboard notes marked (pending AI); process them first (record-keeping.md → Pending Dashboard Notes).")
     return "\n".join(lines)
 
 

@@ -1579,6 +1579,380 @@ def check_map_workflow(root, node):
     check(set(folder.iterdir()) == {source, page, folder / "status.md"}, "Unexpected map artifacts")
 
 
+def check_memory_cli(root):
+    """Phase 1 structured memory CLI: item, decision, note resolve, today-write, and ownership guardrails."""
+    import board
+    import lint
+    import workbench
+    import workspace
+
+    req = next(r for r in workbench.parse_requirements() if r.get("folder") and r.get("record_id"))
+    req_id = req["record_id"]
+
+    with step("item CLI adds, updates, checks items and enforces dashboard-closure and To confirm guardrails"):
+        added_r = json.loads(run_script(
+            root, "workbench.py", "item", "add", "--kind", "reply", "--type", "To reply",
+            "--title", "PM · confirm export column order", "--status", "To confirm",
+            "--requirement", req_id, "--source", "https://zoom.us/chat/1", "--via", "morning brief",
+            "--note", "Ask says unanswered (unsure)",
+        ))
+        rid = added_r["id"]
+        check(rid.startswith("R-") and added_r["status"] == "To confirm", f"Bad item add result: {added_r}")
+        # Cannot auto-confirm a To confirm item via AI CLI
+        try:
+            workbench.update_item(rid, status="Open", via="morning brief")
+            raise RuntimeError("update_item auto-confirmed a To confirm item.")
+        except ValueError:
+            pass
+        # Updating Note on To confirm is allowed
+        upd = json.loads(run_script(
+            root, "workbench.py", "item", "update", "--id", rid,
+            "--note", "Saw follow-up in chat; still waiting on designer confirm (unsure)",
+            "--via", "morning brief",
+        ))
+        check(upd["status"] == "To confirm", f"Unexpected status change: {upd}")
+        # Check batch Last checked
+        chk = json.loads(run_script(root, "workbench.py", "item", "check", "--ids", rid, "--via", "morning brief"))
+        check(chk["checked"] == [rid] and "(morning brief)" in chk["last_checked"], f"Bad check result: {chk}")
+        # Confirm & close via dashboard -> AI cannot revert status
+        workbench.apply("item", rid, "confirm")
+        workbench.apply("item", rid, "done")
+        try:
+            workbench.update_item(rid, status="Open", via="morning brief")
+            raise RuntimeError("update_item reverted a dashboard-closed item.")
+        except ValueError:
+            pass
+
+    with step("decision CLI routes cross-req vs per-req newest-first, updates, and overturns without deleting"):
+        mem_dec = json.loads(run_script(
+            root, "workbench.py", "decision", "add",
+            "--title", "Use sentence case across analytics badges",
+            "--date", "2026-12-10", "--decided-by", "Design lead",
+            "--source", "https://zoom.us/doc/style", "--point", "All badge labels use sentence case",
+            "--impact", "Applies to all analytics surfaces", "--via", "meeting follow-up",
+        ))
+        check(mem_dec["file"] == "memory/decisions.md", f"Cross-req decision routed wrongly: {mem_dec}")
+        req_dec = json.loads(run_script(
+            root, "workbench.py", "decision", "add",
+            "--requirement", req_id, "--title", "Keep seconds in CSV export",
+            "--date", "2026-12-11", "--decided-by", "PM & Eng",
+            "--source", "https://zoom.us/rec/123",
+            "--point", "CSV export keeps raw seconds", "--point", "UI table stays formatted mm:ss",
+            "--impact", "Export modal copy and column spec", "--via", "design-brain discovery",
+        ))
+        check(req_dec["file"].startswith("workspaces/") and req_dec["file"].endswith("/decisions.md"),
+              f"Req decision routed wrongly: {req_dec}")
+        # Duplicate date+title in same file is refused
+        try:
+            workbench.add_decision("Keep seconds in CSV export", points=["dup"], requirement=req_id, date_str="2026-12-11")
+            raise RuntimeError("Duplicate decision was accepted.")
+        except ValueError:
+            pass
+        # Overturn preserves entry and sets Overturned status
+        ov = json.loads(run_script(
+            root, "workbench.py", "decision", "overturn",
+            "--id", mem_dec["id"], "--by", "the 2026-12-14 decision", "--via", "meeting follow-up",
+            "--reason", "Superseded by ZoomKit v3 label rules",
+        ))
+        check("Overturned" in ov["status"], f"Overturn status wrong: {ov}")
+        all_decs = workbench.parse_decisions()
+        found_mem = next(d for d in all_decs if d["id"] == mem_dec["id"])
+        check("overturned by the 2026-12-14 decision" in found_mem["status"], f"Overturn not persisted: {found_mem}")
+        # Check --checked on requirement decision
+        chk_d = json.loads(run_script(
+            root, "workbench.py", "decision", "update", "--id", req_dec["id"], "--checked", "--via", "morning brief",
+        ))
+        check(chk_d["status"] == "Not in design yet", f"Decision check changed status: {chk_d}")
+
+    with step("Decision stable D-NNN IDs survive title edits while legacy decisions without IDs stay valid"):
+        check(mem_dec["record_id"] == "D-001" and req_dec["record_id"] == "D-002",
+              f"Sequential D-NNN IDs wrong: {mem_dec}, {req_dec}")
+        # Rename the heading title of req_dec on disk — lookup via D-002 still works across update, apply, and pending-changes
+        req_dec_path = root / req_dec["file"]
+        req_dec_path.write_text(
+            req_dec_path.read_text(encoding="utf-8").replace(
+                "## 2026-12-11 · Keep seconds in CSV export",
+                "## 2026-12-11 · Retain raw seconds in CSV export",
+            ),
+            encoding="utf-8",
+        )
+        by_did = json.loads(run_script(
+            root, "workbench.py", "decision", "update", "--id", "D-002",
+            "--impact", "Export modal copy, spec, and tooltips", "--via", "morning brief",
+        ))
+        check(by_did["record_id"] == "D-002" and "Retain raw seconds" in by_did["id"], f"D-002 update failed: {by_did}")
+        pc = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", req_id))
+        check(any(d.get("record_id") == "D-002" for d in pc["decisions"]), f"pending-changes missing record_id: {pc}")
+        applied = json.loads(run_script(
+            root, "workbench.py", "pending-changes", "--requirement", req_id,
+            "--apply-decisions", "D-002", "--version", "Lo-fi v3",
+        ))
+        check(len(applied["decisions_updated"]) == 1, f"pending-changes did not apply by D-002: {applied}")
+        # apply() also accepts D-NNN directly (e.g. reopen)
+        workbench.apply("decision", "D-002", "reopen")
+        reopened = next(d for d in workbench.parse_decisions() if d["record_id"] == "D-002")
+        check(reopened["status"] == "Not in design yet", f"apply by D-002 failed: {reopened}")
+        # Legacy decision without - ID: remains valid in parse + lint
+        mem_dec_path = root / "memory/decisions.md"
+        legacy_block = (
+            "\n## 2026-11-01 · Legacy decision without stable ID\n"
+            "- Requirement: —\n- Decided by: Team\n- Source: legacy notes\n"
+            "- Points: Legacy entries have no ID field\n- Impact: None\n"
+            "- Status: In design\n- Update: 2026-11-01 · meeting follow-up · Recorded\n"
+        )
+        mem_dec_path.write_text(mem_dec_path.read_text(encoding="utf-8").rstrip("\n") + "\n" + legacy_block, encoding="utf-8")
+        check(any(d["title"] == "Legacy decision without stable ID" and d["record_id"] == ""
+                  for d in workbench.parse_decisions()), "Legacy decision without ID was dropped.")
+        check(not lint.lint_workspace(root, check_dashboard=False),
+              f"Legacy decision failed lint: {lint.lint_workspace(root, check_dashboard=False)}")
+        # Duplicate D-NNN is caught by lint_workspace
+        orig_mem = mem_dec_path.read_text(encoding="utf-8")
+        try:
+            mem_dec_path.write_text(orig_mem.replace("- Decided by: Team", "- ID: D-001\n- Decided by: Team", 1), encoding="utf-8")
+            dup_errs = lint.lint_workspace(root, check_dashboard=False)
+            check(any("duplicate decision ID 'D-001'" in e for e in dup_errs), f"Duplicate D-001 not caught: {dup_errs}")
+        finally:
+            mem_dec_path.write_text(orig_mem, encoding="utf-8")
+
+    with step("note resolve atomically marks (pending AI) as (processed) and appends a dashboard note Update"):
+        note_item = workbench.add_item("wait", "Eng · confirm API latency limit", requirement=req_id, via="meeting follow-up")
+        workbench.apply("item", note_item["id"], "note", note="He confirmed 200ms p95 in chat")
+        pending = workspace.pending_notes(str(root))
+        target_note = next(p for p in pending if "200ms p95" in p["text"])
+        res = json.loads(run_script(
+            root, "workbench.py", "note", "resolve",
+            "--path", target_note["path"], "--line", str(target_note["line"]),
+            "--summary", "Recorded 200ms p95 API limit",
+        ))
+        check(res["resolved"] is True, f"note resolve failed: {res}")
+        check(not any("200ms p95" in p["text"] for p in workspace.pending_notes(str(root))),
+              "Resolved note still reported as pending AI.")
+        # Re-resolving the same line is refused
+        try:
+            workbench.resolve_pending_note(target_note["path"], target_note["line"], "Second pass")
+            raise RuntimeError("note resolve succeeded on an already-processed line.")
+        except ValueError:
+            pass
+
+    with step("today-write validates timestamp, closed items, and dismissal suggestions"):
+        # Reject citing a closed item (rid was closed on dashboard above) without a resolved hint
+        try:
+            workbench.write_today({
+                "title": "Today · Mon, Dec 14",
+                "generated": "2026-12-14 09:00",
+                "top_items": [f"Still waiting on PM for {rid}."],
+                "meetings": [],
+                "coverage": {"checked": "Calendar, workspace", "not_covered": "—"},
+            })
+            raise RuntimeError("today-write allowed citing a closed item as still open.")
+        except ValueError:
+            pass
+        # Reject bogus dismissal suggestion IDs
+        try:
+            workbench.write_today({
+                "title": "Today · Mon, Dec 14",
+                "generated": "2026-12-14 09:00",
+                "top_items": [],
+                "meetings": [],
+                "preference_suggestions": [{"ids": ["R-999/1", "R-998/1", "R-997/1"], "text": "Ignore FYIs"}],
+                "coverage": {"checked": "Calendar, workspace", "not_covered": "—"},
+            })
+            raise RuntimeError("today-write accepted nonexistent dismissal IDs.")
+        except ValueError:
+            pass
+        # Valid write succeeds and passes board.parse_today() + workspace lint
+        tw_payload = {
+            "title": "Today · Mon, Dec 14",
+            "generated": "2026-12-14 09:00",
+            "window": "looking back Dec 13 09:00 – Dec 14 09:00",
+            "top_items": [f"**Check API limit ({note_item['id']}).** Eng confirmed 200ms p95."],
+            "meetings": [{"time": "10:00", "meeting": "Analytics sync", "prep": "Bring export spec"}],
+            "coverage": {"checked": "Calendar, 1 meeting, workspace", "not_covered": "—"},
+        }
+        tw_res = json.loads(run_script(root, "workbench.py", "today-write", "--json", "-", input_text=json.dumps(tw_payload)))
+        check(tw_res["generated"] == "2026-12-14 09:00" and tw_res["top_items"] == 1, f"Bad today-write result: {tw_res}")
+        parsed_today = board.parse_today()
+        check(parsed_today and parsed_today["generated"] == "2026-12-14 09:00", f"parse_today mismatch: {parsed_today}")
+        check(parsed_today["coverage"]["Checked"] == "Calendar, 1 meeting, workspace", f"Coverage lost: {parsed_today}")
+        board.write_page()
+        ws_errors = lint.lint_workspace(root)
+        check(not ws_errors, f"Workspace lint failed after memory CLI writes: {ws_errors}")
+
+    with step("preference CLI manages sectioned memory/preferences.md without duplicating schedules"):
+        # Earlier dismissal rule should have landed under ## Morning brief
+        listed = json.loads(run_script(root, "workbench.py", "preference", "list"))
+        check(any("roadmap FYIs" in entry["text"] for entry in listed["brief"]),
+              f"Dismissal preference did not land under Morning brief: {listed}")
+        add_v = json.loads(run_script(
+            root, "workbench.py", "preference", "add", "--section", "voice",
+            "--text", "Keep chat drafts under 3 lines with direct bullets",
+        ))
+        check(add_v["saved"] is True and add_v["section"] == "voice", f"preference add failed: {add_v}")
+        dup_v = json.loads(run_script(
+            root, "workbench.py", "preference", "add", "--section", "voice",
+            "--text", "Keep chat drafts under 3 lines with direct bullets",
+        ))
+        check(dup_v["saved"] is False and dup_v["duplicate"] is True, f"Duplicate preference was saved: {dup_v}")
+        sch1 = json.loads(run_script(
+            root, "workbench.py", "preference", "set-schedule", "--value", "workdays 09:00",
+        ))
+        sch2 = json.loads(run_script(
+            root, "workbench.py", "preference", "set-schedule", "--value", "workdays 09:30",
+        ))
+        check(sch1["updated"] is False and sch2["updated"] is True, f"Schedule update flags wrong: {sch1}, {sch2}")
+        pref_txt = (root / "memory/preferences.md").read_text(encoding="utf-8")
+        check(pref_txt.count("Morning brief schedule:") == 1 and "workdays 09:30" in pref_txt,
+              f"Schedule duplicated or not updated in-place:\n{pref_txt}")
+        rm = json.loads(run_script(
+            root, "workbench.py", "preference", "remove", "--match", "under 3 lines",
+        ))
+        check("under 3 lines" in rm["removed"], f"preference remove failed: {rm}")
+        check(not workbench.parse_preferences()["voice"], "Removed voice preference still listed.")
+
+
+def check_legacy_memory_compat():
+    """Phase 4 regression: pure pre-refactor workspace works seamlessly with new CLI, dashboard server, and lint."""
+    import lint
+    import time
+
+    with tempfile.TemporaryDirectory(prefix="design-brain-legacy-") as legacy_dir:
+        lroot = Path(legacy_dir).resolve()
+        run_script(lroot, "workspace.py", "init")
+        (lroot / "personal/profile.md").write_text(
+            "# Profile\n\n- Name: Legacy Designer\n- Aliases: —\n- Role: Product Designer\n"
+            "- Timezone: Asia/Shanghai\n- Location: —\n",
+            encoding="utf-8",
+        )
+        # Write pure legacy unsectioned memory/preferences.md
+        (lroot / "memory/preferences.md").write_text(
+            "# Preferences\n\n"
+            "How the designer likes to work, and feedback on the morning brief. Newest first.\n\n"
+            "- **2026-10-12**: Morning brief schedule: workdays 09:00\n"
+            "- **2026-10-10**: Skip all-hands FYI pings <!-- dismissals: R-010/1 R-011/1 W-005/1 -->\n",
+            encoding="utf-8",
+        )
+        # Write legacy open-items + monthly archive
+        (lroot / "memory/open-items.md").write_text(
+            "# Open items\n\n---\n\n"
+            "## R-009 · PM · review legacy copy\n"
+            "- Type: To do\n- Status: Open\n- Requirement: Legacy flow\n- Source: legacy chat\n"
+            "- First seen: 2026-10-20 (morning brief)\n- Note: Legacy open item.\n"
+            "- Update: 2026-10-20 · morning brief · Created\n",
+            encoding="utf-8",
+        )
+        (lroot / "memory/archive/2026-10-open-items.md").write_text(
+            "# 2026-10 archive: items\n\n---\n\n"
+            "## R-010 · Eng · archived legacy item\n"
+            "- Type: To do\n- Status: Done\n- Requirement: Legacy flow\n- Source: legacy chat\n"
+            "- First seen: 2026-10-01 (morning brief)\n- Note: Archived note.\n"
+            "- Update: 2026-10-02 · dashboard · status set to \"Done\"\n",
+            encoding="utf-8",
+        )
+        # Write legacy ID-less decisions (memory + archive + per-requirement)
+        (lroot / "memory/decisions.md").write_text(
+            "# Decisions: cross-requirement and team-wide\n\n---\n\n"
+            "## 2026-10-15 · Legacy convention without ID\n"
+            "- Requirement: —\n- Decided by: Design team\n- Source: legacy doc\n"
+            "- Points: Keep 24-hour timestamps\n- Impact: All reports\n"
+            "- Status: Not in design yet\n- Update: 2026-10-15 · meeting follow-up · Recorded\n",
+            encoding="utf-8",
+        )
+        (lroot / "memory/archive/2026-10-decisions.md").write_text(
+            "# 2026-10 archive: decisions\n\n---\n\n"
+            "## 2026-10-01 · Archived legacy decision\n"
+            "- Requirement: —\n- Decided by: Lead\n- Source: legacy doc\n"
+            "- Points: Old rule\n- Impact: Old surface\n"
+            "- Status: Overturned (overturned by the 2026-10-15 decision)\n"
+            "- Update: 2026-10-15 · meeting follow-up · Overturned\n",
+            encoding="utf-8",
+        )
+        req_dir = lroot / "workspaces/Analytics/2026-Q4/legacy-flow"
+        req_dir.mkdir(parents=True, exist_ok=True)
+        (req_dir / "status.md").write_text(
+            "# Legacy flow\n\n- Column: In progress\n- Delivery month: Dec\n- Owner: Pat\n- Roadmap: —\n\n"
+            "## Current situation\n\nLegacy requirement without ID.\n\n## Updates\n\n- 2026-10-15 · conversation · Started\n",
+            encoding="utf-8",
+        )
+        (req_dir / "decisions.md").write_text(
+            "# Decisions: Legacy flow\n\n---\n\n"
+            "## 2026-10-18 · Legacy req decision without ID\n"
+            "- Requirement: Legacy flow\n- Decided by: PM\n- Source: legacy meeting\n"
+            "- Points: Show empty state CTA\n- Impact: Main table\n"
+            "- Status: Not in design yet\n- Update: 2026-10-18 · meeting follow-up · Recorded\n",
+            encoding="utf-8",
+        )
+        (lroot / "memory/today.md").write_text(
+            "# Today · Oct 20\n> Generated 2026-10-20 09:00\n\n## Top items\n\n1. Check R-009.\n",
+            encoding="utf-8",
+        )
+
+        with step("Legacy workspace (no decision IDs, unsectioned preferences, archived items) builds, lints, and upgrades safely"):
+            run_script(lroot, "build-dashboard.py")
+            legacy_errs = lint.lint_workspace(lroot)
+            check(not legacy_errs, f"Legacy workspace failed lint: {legacy_errs}")
+            # item add skips archived R-010 and allocates R-011
+            added_it = json.loads(run_script(
+                lroot, "workbench.py", "item", "add", "--kind", "reply",
+                "--title", "PM · follow-up question", "--via", "morning brief",
+            ))
+            check(added_it["id"] == "R-011", f"item add reused or misnumbered archived ID: {added_it}")
+            # decision add assigns D-001 alongside legacy ID-less decisions
+            added_dec = json.loads(run_script(
+                lroot, "workbench.py", "decision", "add",
+                "--title", "New decision alongside legacy ones", "--point", "Keep UTC in export",
+                "--via", "meeting follow-up",
+            ))
+            check(added_dec["record_id"] == "D-001", f"decision add ID wrong in legacy workspace: {added_dec}")
+            # legacy unsectioned preferences read into general, schedule updates in-place, new section appends cleanly
+            prefs = json.loads(run_script(lroot, "workbench.py", "preference", "list"))
+            check(len(prefs["general"]) == 2, f"Legacy unsectioned preferences not mapped to general: {prefs}")
+            run_script(lroot, "workbench.py", "preference", "set-schedule", "--value", "workdays 09:30")
+            run_script(lroot, "workbench.py", "preference", "add", "--section", "voice", "--text", "Keep replies short")
+            pref_body = (lroot / "memory/preferences.md").read_text(encoding="utf-8")
+            check(pref_body.count("Morning brief schedule:") == 1 and "workdays 09:30" in pref_body
+                  and "Skip all-hands FYI pings" in pref_body and "## Writing voice" in pref_body,
+                  f"Legacy preferences corrupted:\n{pref_body}")
+            # Dashboard HTTP server reads and mutates legacy ID-less decision & restores archived legacy R-010
+            port = _free_port_pair()
+            server = subprocess.Popen(
+                [sys.executable, str(SCRIPTS / "dashboard-server.py"), "--root", str(lroot), "--port", str(port)],
+                cwd=lroot, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )
+            try:
+                for _ in range(200):
+                    try:
+                        if _http(port, "/data")[0] == 200:
+                            break
+                    except OSError:
+                        pass
+                    time.sleep(0.05)
+                code, raw_data, _ = _http(port, "/data")
+                check(code == 200, f"Legacy dashboard /data returned {code}")
+                d_json = json.loads(raw_data)
+                check(any(d["title"] == "Legacy convention without ID" and d["record_id"] == "" for d in d_json["decisions"]),
+                      "Legacy decision missing from /data")
+                # Mark legacy ID-less decision In design via legacy src::date · title key
+                code, upd_body, _ = _http(
+                    port, "/update",
+                    {"kind": "decision", "id": "memory::2026-10-15 · Legacy convention without ID", "action": "done"},
+                )
+                check(code == 200, f"Legacy decision /update failed: {code} {upd_body[:200]}")
+                # Reopen archived legacy R-010 via dashboard server (restores from memory/archive/)
+                code, reopen_body, _ = _http(port, "/update", {"kind": "item", "id": "R-010", "action": "reopen"})
+                check(code == 200, f"Legacy archived item restore failed: {code} {reopen_body[:200]}")
+                reopened_data = json.loads(reopen_body)["data"]
+                r10 = next(it for it in reopened_data["items"] if it["id"] == "R-010")
+                check(r10["status"] == "Open" and not r10["archived"], f"R-010 not restored: {r10}")
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+            post_errs = lint.lint_workspace(lroot)
+            check(not post_errs, f"Legacy workspace failed lint after updates: {post_errs}")
+
+
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
     started = monotonic()
@@ -1602,6 +1976,8 @@ def main():
             check_studio(root)
             check_proto_verify(root)
             check_map_engine(root)
+            check_memory_cli(root)
+            check_legacy_memory_compat()
     except Exception as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
