@@ -354,13 +354,6 @@
     border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink-2); transition: border-color .15s, color .15s; }
   .open-folder:hover { border-color: var(--accent); color: var(--accent); }
   .open-folder:disabled { opacity: .5; pointer-events: none; }
-  .assets { display: flex; flex-wrap: wrap; gap: 8px; }
-  .asset { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; cursor: pointer;
-    border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink); transition: border-color .15s, color .15s; }
-  .asset:hover { border-color: var(--accent); color: var(--accent); }
-  .asset .arr { color: var(--faint); font-size: 12px; }
-  .asset:hover .arr { color: var(--accent); }
-  .asset.other { color: var(--ink-2); font-family: var(--mono); font-size: 12px; }
   .asset-links { margin-top: 10px; }
   .asset-link { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px dashed var(--rule); font-size: 13px; }
   .asset-link svg { width: 16px; height: 16px; display: block; }
@@ -370,10 +363,16 @@
   .asset-link button { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
   .asset-link button:hover { color: var(--accent); background: var(--accent-soft); }
   .add-link { margin-top: 10px; width: auto; padding: 5px 14px; }
-  .form.link-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; align-items: end; margin-top: 12px; }
+  .form.link-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto auto; align-items: end; margin: 4px 0 8px; }
+  .flow-acts { display: flex; justify-content: flex-end; margin: 2px 0 4px; }
+  .pg-fields { margin: 12px 0 4px; }
+  .fnode.other { border-style: dashed; }
+  .filters .cnt { display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 11px; line-height: 16px; background: var(--accent-soft); color: var(--accent); }
+  .tl-h .tl-act { margin-left: auto; }
+  .tl-note { color: var(--muted); font-size: 12px; }
+  .feed { margin-top: 4px; }
   .link-form .wb-acts, .link-form .form-error { grid-column: 1 / -1; margin: 0; }
   .tag.asset-tag { background: var(--moss-soft); color: var(--moss); }
-  .dt-meta select { font: inherit; font-size: 13px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-2); border-radius: 8px; padding: 3px 8px; }
   .dt-sec { font: 500 16px/1.3 var(--serif); color: var(--ink); margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: baseline; }
   .dt-sec span { font: 400 12px var(--sans); color: var(--muted); }
   .dt-sec h2 { margin: 0; font: inherit; }
@@ -459,7 +458,7 @@
   .btn.sm { font-size: 12px; padding: 2px 8px; }
   .btn:disabled { opacity: .45; cursor: default; }
   /* flow chart */
-  .flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 10px; }
+  .flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
   .fnode { flex: 1 0 104px; min-width: 104px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; font: 13px var(--sans); color: var(--ink); position: relative; }
   .fnode:hover { border-color: var(--ink-2); }
   .fnode b { display: block; font-weight: 600; font-size: 13.5px; }
@@ -1380,7 +1379,7 @@ function closeView() {
 function renderView() {
   const body = $("reader-body");
   body.className = view.type === "doc" || view.type === "asset" ? "body md" : "body";
-  ({ req: renderReq, item: renderItem, dec: renderDec, start: renderRequirementForm,
+  ({ item: renderItem, dec: renderDec, start: renderRequirementForm,
      "new-requirement": renderRequirementForm, outputs: renderOutputs, new: renderNew, doc: renderDoc, asset: renderAsset,
      stage: renderStage, histdoc: renderHistDoc })[view.type](body);
 }
@@ -1439,12 +1438,10 @@ function feedbackCard(r, row) {
 }
 function requirementFeedback(r) {
   if (!r.folder) return "";
-  const needsAttention = row => row.outcome === "New" || row.outcome === "To discuss";
   const pending = r.feedback.filter(needsAttention);
   const processed = r.feedback.filter(row => !needsAttention(row));
   const figma = r.links.some(link => link.kind === "Figma");
-  return `<div class="dt-sec"><h2>${t("Review feedback")}</h2><span>${t("{count} pending", { count: pending.length })}</span></div>
-    ${figma ? `<p class="feedback-hint">${t("Ask the assistant to check Figma comments for this requirement.")}</p>` : ""}
+  return `${figma ? `<p class="feedback-hint">${t("Ask the assistant to check Figma comments for this requirement.")}</p>` : ""}
     <div class="feedback-list">${[...pending, ...processed].map(row => feedbackCard(r, row)).join("")
       || `<div class="empty">${t("No review feedback recorded")}</div>`}</div>`;
 }
@@ -1486,32 +1483,6 @@ function reqActionBar(r) {
     `<button type="button" class="chip${c.pri ? " pri" : ""}" data-copy-prompt="${attr(c.prompt)}" title="${attr(c.prompt)}">${esc(c.label)}</button>`
   ).join("")}</div>`;
 }
-function renderReq(body) {
-  const r = reqById(view.id); if (!r) return gone(body);
-  const open = r.open_items.map(itemById).filter(Boolean), closed = r.closed_items.map(itemById).filter(Boolean);
-  const props = DATA.items.filter(i => i.proposed && i.requirement_id === r.id);
-  const decs = r.decisions.map(decById).filter(Boolean).sort((a, b) => (b.open - a.open) || b.date.localeCompare(a.date));
-  const updates = r.timeline.filter(entry => !entry.admin).length;
-  const pageLink = r.detail ? `<p class="open-page"><a href="#/req/${attr(encodeURIComponent(r.id))}">${t("Open detail page")} →</a></p>` : "";
-  body.innerHTML = `<div class="wb-h"><h1>${inline(r.name)}</h1>
-    ${pageLink}${reqActionBar(r)}
-    <div class="dt-meta">
-      <span class="k">${t("Column")}</span><span>${r.folder ? `<select data-move="${esc(r.id)}">${DATA.columns.map(c => columnOption(c, r.column)).join("")}</select>` : esc(t(r.column))}</span>
-      <span class="k">${t("Delivery")}</span><span>${r.month ? inline(r.month) : "—"}</span>
-      <span class="k">${t("Owner")}</span><span>${inline(r.owner || "—")}</span>
-      <span class="k">${t("Roadmap")}</span><span>${inline(r.roadmap || "—")}</span>
-      <span class="k">${t("Discussion")}</span><span>${inline(r.discussion || "—")}</span>
-      <span class="k">${t("Folder")}</span><span>${r.folder ? `<button class="open-folder" data-open-folder="${attr(r.folder)}">${t(OPEN_FOLDER)}</button>` : t("No folder, archived")}</span>
-    </div></div>
-    ${assetsHtml(r)}
-    <div class="dt-sec">${t("Current situation")}<span>${r.timeline.length ? countText(updates, "{count} update", "{count} updates") : ""}</span></div>${timeline(r)}
-    ${requirementFeedback(r)}
-    <div class="dt-sec">${t("Items and waits")}<span>${t("{count} open", { count: open.length })}${props.length ? ` · ${t("{count} to confirm", { count: props.length })}` : ""}</span></div>
-    ${[...props, ...open].map(x => itemCard(x, "item")).join("") || `<div class="empty">${t("No open items on this requirement")}</div>`}
-    ${closed.length ? `<details class="wb-hist" style="margin-top:10px"><summary>${t("Closed ({count})", { count: closed.length })}</summary>${closed.map(x => itemCard(x, "item")).join("")}</details>` : ""}
-    <div class="dt-sec">${t("Decisions")}<span>${t("{count} not in design yet", { count: decs.filter(d => d.open).length })}</span></div>
-    ${decs.length ? decs.map(x => itemCard(x, "decision")).join("") : `<div class="empty">${t("No decisions recorded yet")}</div>`}`;
-}
 /* ---------- design assets: files in the requirement folder, links under ## Assets ---------- */
 const DOC_ICON = color => `<svg viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6.5 8.5h4M6.5 11h4"/></svg>`;
 const KIND_ICONS = {
@@ -1533,35 +1504,10 @@ function linkKind(url) {
 const fileUrl = path => (location.protocol === "file:" ? "workspaces/" : "/files/") + path.split("/").map(encodeURIComponent).join("/");
 const linkHost = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
 let linkFormFor = null;
-function assetsHtml(r) {
-  if (!r.folder) return "";
-  const files = r.files.map(f => {
-    const name = f.label ? esc(t(f.label)) : esc(f.path.split("/").pop());
-    const cls = f.label ? "asset" : "asset other";
-    return f.type === "html"
-      ? `<a class="${cls}" href="${attr(fileUrl(f.path))}" target="_blank" rel="noopener">${name}<span class="arr">↗</span></a>`
-      : `<button class="${cls}" data-asset-doc="${attr(f.path)}">${name}<span class="arr">→</span></button>`;
-  }).join("");
-  const links = r.links.map(l => `<div class="asset-link" title="${attr(t(LINK_KINDS.find(k => k[0] === l.kind)?.[1] || l.kind))}">${KIND_ICONS[l.kind] || KIND_ICONS.Link}
-    <a href="${attr(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a><span class="host">${esc(linkHost(l.url))}</span>
-    <button data-remove-link="${attr(l.url)}" title="${attr(t("Remove link"))}" aria-label="${attr(t("Remove link"))}">✕</button></div>`).join("");
-  const formOpen = linkFormFor === r.id;
-  const count = r.files.length + r.links.length;
-  return `<div class="dt-sec">${t("Design assets")}<span>${count ? countText(count, "{count} asset", "{count} assets") : ""}</span></div>
-    ${files ? `<div class="assets">${files}</div>` : `<div class="empty">${t("No design files in this folder yet")}</div>`}
-    ${links ? `<div class="asset-links">${links}</div>` : ""}
-    ${formOpen ? `<form class="form link-form" id="link-form" data-req-id="${attr(r.id)}">
-      <label>${t("Link")}<input name="url" type="url" required maxlength="2000" placeholder="https://www.figma.com/design/…"></label>
-      <label>${t("Title (optional)")}<input name="title" maxlength="120"></label>
-      <label>${t("Type")}<select name="kind">${LINK_KINDS.map(([k, n]) => `<option value="${k}" ${k === "Link" ? "selected" : ""}>${t(n)}</option>`).join("")}</select></label>
-      <p class="form-error" role="alert" hidden></p>
-      <div class="wb-acts"><button class="pri" type="submit">${t("Add link")}</button><button type="button" data-cancel-link>${t("Cancel")}</button></div>
-    </form>` : `<button class="more add-link" data-add-link="${attr(r.id)}">＋ ${t("Add link")}</button>`}`;
-}
 const docCache = new Map();
 function renderAsset(body) {
   const r = reqById(view.id); if (!r) return gone(body);
-  const back = `<p style="margin:14px 0 0"><a href="#" data-req="${attr(r.id)}">← ${esc(plain(r.name))}</a></p>`;
+  const back = view.stage ? `<p style="margin:14px 0 0"><a href="#" data-back-stage>← ${view.stage === "other" ? t("Other files") : stageLabel(view.stage)}</a></p>` : "";
   const text = docCache.get(view.path);
   if (text === undefined) {
     body.innerHTML = back + `<div class="empty" style="margin-top:24px">${t("Loading…")}</div>`;
@@ -1581,7 +1527,7 @@ async function loadDoc(v) {
 function openDoc(btn) {
   if (location.protocol === "file:") { toast(t("This page was opened as a file, so it can't show documents. Ask the AI to open the dashboard."), 6000); return; }
   docCache.delete(btn.dataset.assetDoc);
-  openView({ type: "asset", id: view.id, path: btn.dataset.assetDoc });
+  openView({ type: "asset", id: view.id, stage: view.stage, path: btn.dataset.assetDoc });
 }
 async function removeLink(btn) {
   if (!confirm(t("Remove this link from the requirement?"))) return;
@@ -1691,7 +1637,7 @@ document.addEventListener("submit", async e => {
     error.hidden = true;
     try {
       linkFormFor = null;
-      const res = await post("/asset", { action: "add", id: e.target.dataset.reqId, url: f.get("url"), title: f.get("title"), kind: f.get("kind") }, { showError: false });
+      const res = await post("/asset", { action: "add", id: e.target.dataset.reqId, url: f.get("url"), title: f.get("title"), kind: f.get("kind"), stage: f.get("stage") }, { showError: false });
       toast(t("Added {title}", { title: esc(res.link.title).slice(0, 40) }));
     } catch (err) {
       linkFormFor = e.target.dataset.reqId;
@@ -1701,7 +1647,7 @@ document.addEventListener("submit", async e => {
     }
   }
 });
-$("reader").addEventListener("input", e => {
+document.addEventListener("input", e => {
   const form = e.target.closest("#link-form");
   if (!form) return;
   if (e.target.name === "kind") form.dataset.kindTouched = "1";
@@ -1709,7 +1655,7 @@ $("reader").addEventListener("input", e => {
 });
 
 // Chrome's default validation messages can follow the browser language instead of the page.
-$("reader").addEventListener("invalid", e => {
+document.addEventListener("invalid", e => {
   const input = e.target;
   if (language !== "zh" || !input.matches("input")) return;
   if (input.validity.valueMissing) input.setCustomValidity(t("Fill out this field."));
@@ -1719,17 +1665,17 @@ $("reader").addEventListener("invalid", e => {
       : "Folder name: lowercase letters, numbers, and hyphens only."));
   }
 }, true);
-$("reader").addEventListener("input", e => {
+document.addEventListener("input", e => {
   if (e.target.matches("input")) e.target.setCustomValidity("");
 });
 
-$("reader").addEventListener("change", e => {
+document.addEventListener("change", e => {
   const form = e.target.closest(".feedback-form");
   if (!form || e.target.name !== "outcome") return;
   form.querySelector("[data-feedback-detail]").textContent = t(feedbackDetailLabel(e.target.value));
   form.elements.detail.required = feedbackDetailRequired(e.target.value);
 });
-$("reader").addEventListener("submit", async e => {
+document.addEventListener("submit", async e => {
   const form = e.target.closest(".feedback-form");
   if (!form) return;
   e.preventDefault();
@@ -1739,7 +1685,7 @@ $("reader").addEventListener("submit", async e => {
   error.hidden = true;
   try {
     await post("/feedback", { requirement, id, outcome: form.elements.outcome.value, detail: form.elements.detail.value }, { showError: false });
-    $("reader").querySelector(`[data-feedback-id="${CSS.escape(id)}"] summary`)?.focus();
+    document.querySelector(`[data-feedback-id="${CSS.escape(id)}"] summary`)?.focus();
     toast(t("Feedback outcome saved"));
   } catch (err) {
     error.textContent = err.message === "offline" ? t("Open the dashboard preview to save changes.") : err.message;
@@ -1819,6 +1765,10 @@ async function openFolder(btn) {
 // Page data lives under r.detail (built by board.py); merge it so the page code reads one object.
 // Note: r.detail.stages (flow-chart nodes) replaces the card's stage dots only inside this merged copy.
 const fullReq = id => { const r = reqById(id); return r && r.detail ? { ...r, ...r.detail } : null; };
+// The page also opens requirements without a folder (archived): no flow, no Info tab, just the record and its activity.
+const pageReq = id => { const r = reqById(id); return !r ? null : r.detail ? { ...r, ...r.detail } : { versions: [], sessions: [], stages: [], other_files: [], materials: [], ...r }; };
+const reqHash = id => `#/req/${encodeURIComponent(id)}`;
+const openReq = id => go(reqHash(id));
 let page = null;
 const STAGES = [["input", "Input"], ["research", "Research"], ["direction", "Direction"], ["flow", "Flow"],
   ["lofi", "Lo-fi"], ["review", "Review"], ["hifi", "Hi-fi"]];
@@ -1838,7 +1788,7 @@ function route() {
   let m;
   if ((m = /^#\/req\/(.+)$/.exec(h))) {
     const id = decodeURIComponent(m[1]);
-    page = prev?.type === "req" && prev.id === id ? prev : { type: "req", id, tab: "process", filter: "all", mode: "name", kind: "Person" };
+    page = prev?.type === "req" && prev.id === id ? prev : { type: "req", id, tab: "process", feed: "progress", mode: "name", kind: "Person" };
   } else if ((m = /^#\/row\/(.+)$/.exec(h))) page = { type: "row", name: decodeURIComponent(m[1]), mode: "name", kind: "Person" };
   else if (h === "#/settings") page = prev?.type === "settings" ? prev : { type: "settings" };
   else page = null;
@@ -1879,7 +1829,6 @@ async function copyText(text, message) {
 }
 const PROMPTS = {
   handle: (id, nis) => zh() ? `处理 ${id} 的新输入 ${nis}` : `Handle new input ${nis} on ${id}`,
-  continue: r => zh() ? `在 ${r.record_id} 里继续：${plain(r.name)}` : `Continue ${r.record_id}: ${plain(r.name)}`,
   sync: () => zh() ? "同步需求看板" : "Sync my requirement boards",
   recheck: () => zh() ? "重新检查 Design Brain 的连接状态并写回" : "Re-check my Design Brain connections and record the results",
 };
@@ -1900,90 +1849,141 @@ function renderPage() {
   if (page.type === "settings") { el.innerHTML = back + settingsPage(); return; }
   if (page.type === "row") {
     const started = DATA.requirements.find(r => r.folder && workbenchRowName(r.roadmap) === page.name);
-    if (started) { history.replaceState(null, "", `#/req/${encodeURIComponent(started.id)}`); page = { type: "req", id: started.id, tab: "info", filter: "all", mode: "name", kind: "Person" }; }
+    if (started) { history.replaceState(null, "", `#/req/${encodeURIComponent(started.id)}`); page = { type: "req", id: started.id, tab: "info", feed: "progress", mode: "name", kind: "Person" }; }
     else { el.innerHTML = back + rowPage(); return; }
   }
-  const r = fullReq(page.id);
-  if (!r || !r.folder) { el.innerHTML = back + `<div class="empty" style="margin-top:24px">${t("Not found. The file may have just changed.")}</div>`; return; }
+  const r = pageReq(page.id);
+  if (!r) { el.innerHTML = back + `<div class="empty" style="margin-top:24px">${t("Not found. The file may have just changed.")}</div>`; return; }
   el.innerHTML = back + reqPage(r);
 }
 const workbenchRowName = roadmap => { const m = /· Row: (.+?)\s*$/.exec(roadmap || ""); return m ? m[1] : ""; };
 
-/* requirement page */
+/* requirement page (#/req/<ID>): the one place a requirement opens, from a board card, search, or history.
+   Top: status, record fields, quick actions. Design process tab: the flow (files and links per stage) and the
+   activity tabs. Info tab: product line, board row, scope, capabilities, token use. */
 function reqPage(r) {
-  const parts = r.folder.split("/");
-  const quarter = /^\d{4}-Q[1-4]$/.test(parts[1] || "") ? parts[1] : "";
-  const meta = [esc(parts[0]), quarter, r.row && r.owner && r.owner !== "—" ? esc(plain(r.owner)) : ""].filter(Boolean);
-  const tabs = [["process", t("Design process")], ["info", t("Info")], ["conv", `${t("Conversations")} ${r.sessions.length}`]];
-  const body = page.tab === "info" ? infoTab(r) : page.tab === "conv" ? convTab(r) : processTab(r);
+  const tabs = r.folder ? [["process", t("Design process")], ["info", t("Info")]] : [];
+  const tab = r.folder && page.tab === "info" ? "info" : "process";
   return `<div class="pg-head" data-req-scope="${attr(r.id)}">
-    <div class="pg-title"><h1>${inline(r.name)}</h1>${columnMenu(r)}</div>
-    <div class="pg-meta">${meta.map(x => `<span>${x}</span>`).join("")}</div>
-    <div class="pg-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${page.tab === k}" class="${page.tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>
-    ${body}</div>`;
+    <div class="pg-title"><h1>${inline(r.name)}</h1>${r.folder ? columnMenu(r) : `<span class="pg-sel">${esc(t(r.column))}</span>`}</div>
+    ${reqFields(r)}${reqActionBar(r)}
+    ${tabs.length ? `<div class="pg-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${tab === "info" ? infoTab(r) : processTab(r)}</div>`;
 }
-
+function reqFields(r) {
+  return `<div class="dt-meta pg-fields">
+      <span class="k">${t("Delivery")}</span><span>${r.month ? inline(r.month) : "—"}</span>
+      <span class="k">${t("Owner")}</span><span>${inline(r.owner || "—")}</span>
+      <span class="k">${t("Roadmap")}</span><span>${inline(r.roadmap || "—")}</span>
+      <span class="k">${t("Discussion")}</span><span>${inline(r.discussion || "—")}</span>
+      <span class="k">${t("Folder")}</span><span>${r.folder ? `<button class="open-folder" data-open-folder="${attr(r.folder)}">${t(OPEN_FOLDER)}</button>` : t("No folder, archived")}</span>
+    </div>`;
+}
 function processTab(r) {
-  const warn = !DATA.history.ok && DATA.history.reason === "git not found"
+  const warn = r.folder && !DATA.history.ok && DATA.history.reason === "git not found"
     ? `<div class="pg-warn">${t("Earlier copies of outputs are unavailable: git was not found. On a Mac, run xcode-select --install in a terminal. Everything else works.")}</div>` : "";
-  return warn + flowHtml(r) + activityHtml(r);
+  return warn + (r.folder ? flowHtml(r) + linkFormHtml(r) : "") + activityHtml(r);
 }
 const shortName = f => f.endsWith("/") ? f.slice(0, -1) : f;
+const baseName = p => p.split("/").pop();
 function flowHtml(r) {
-  return `<div class="flow">${r.stages.map((n, i) => {
+  const node = (n, i) => {
+    const names = [...n.files.map(shortName), ...(n.extra || []).map(baseName)];
+    const links = (n.links || []).length;
     const sub = n.stage === "input" ? countText(n.count || 0, "{count} input", "{count} inputs")
-      : n.files.length ? `${shortName(n.files[0])}${n.files.length > 1 ? ` +${n.files.length - 1}` : ""}` : "";
+      : [names.length ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}` : "",
+         links ? countText(links, "{count} link", "{count} links") : ""].filter(Boolean).join(" · ");
     return `${i ? '<span class="farrow" aria-hidden="true">→</span>' : ""}<button class="fnode ${n.state}" data-stage="${n.stage}">
       <b>${stageLabel(n.stage)}</b><span class="st">${t(STATE_TEXT[n.state] || n.state)}</span>
       <span class="sub">${esc(sub)}</span></button>`;
-  }).join("")}</div>`;
+  };
+  const other = r.other_files.length ? `<span class="farrow" aria-hidden="true"></span><button class="fnode other" data-stage="other">
+      <b>${t("Other files")}</b><span class="st">${countText(r.other_files.length, "{count} file", "{count} files")}</span>
+      <span class="sub">${esc(baseName(r.other_files[0]))}</span></button>` : "";
+  return `<div class="flow">${r.stages.map(node).join("")}${other}</div>`;
+}
+// Add a Figma, Jira, or other link. The designer picks the stage it belongs to; nothing is preselected.
+function linkFormHtml(r) {
+  if (linkFormFor !== r.id) return `<div class="flow-acts"><button class="btn sm" data-add-link="${attr(r.id)}">＋ ${t("Add link")}</button></div>`;
+  return `<form class="form link-form" id="link-form" data-req-id="${attr(r.id)}">
+      <label>${t("Link")}<input name="url" type="url" required maxlength="2000" placeholder="https://www.figma.com/design/…"></label>
+      <label>${t("Title (optional)")}<input name="title" maxlength="120"></label>
+      <label>${t("Type")}<select name="kind">${LINK_KINDS.map(([k, n]) => `<option value="${k}" ${k === "Link" ? "selected" : ""}>${t(n)}</option>`).join("")}</select></label>
+      <label>${t("Stage")}<select name="stage" required><option value="" selected disabled>${t("Choose a stage")}</option>
+        ${STAGES.map(([k]) => `<option value="${k}">${stageLabel(k)}</option>`).join("")}</select></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="wb-acts"><button class="pri" type="submit">${t("Add link")}</button><button type="button" data-cancel-link>${t("Cancel")}</button></div>
+    </form>`;
 }
 
-/* Activity (D70): what tracking brought in, and the design steps you made. No IDs or version numbers. */
+/* Activity: four tabs. Current situation merges the status timeline, the tracked inputs already handled, and the
+   design steps (each can reopen its conversation); To handle holds review feedback and new inputs not handled yet. */
 const sessionUrl = id => `claude://code/continue?session=${encodeURIComponent(id)}`;
-function activityEvents(r) {
+const FEEDS = [["progress", "Current situation"], ["feedback", "Review feedback"], ["items", "Items and waits"], ["decisions", "Decisions"]];
+const needsAttention = row => row.outcome === "New" || row.outcome === "To discuss";
+function activityHtml(r) {
+  const open = r.open_items.map(itemById).filter(Boolean), closed = r.closed_items.map(itemById).filter(Boolean);
+  const props = DATA.items.filter(i => i.proposed && i.requirement_id === r.id);
+  const decs = r.decisions.map(decById).filter(Boolean).sort((a, b) => (b.open - a.open) || b.date.localeCompare(a.date));
+  const pendingInputs = r.inputs.filter(x => !x.handled);
+  const counts = { progress: 0, feedback: pendingInputs.length + r.feedback.filter(needsAttention).length,
+    items: open.length + props.length, decisions: decs.filter(d => d.open).length };
+  const feed = FEEDS.some(([k]) => k === page.feed) ? page.feed : "progress";
+  const body = feed === "feedback" ? toHandleHtml(r, pendingInputs)
+    : feed === "items" ? ([...props, ...open].map(x => itemCard(x, "item")).join("") || `<div class="empty">${t("No open items on this requirement")}</div>`)
+      + (closed.length ? `<details class="wb-hist" style="margin-top:10px"><summary>${t("Closed ({count})", { count: closed.length })}</summary>${closed.map(x => itemCard(x, "item")).join("")}</details>` : "")
+    : feed === "decisions" ? (decs.length ? decs.map(x => itemCard(x, "decision")).join("") : `<div class="empty">${t("No decisions recorded yet")}</div>`)
+    : progressHtml(r);
+  return `<div class="act-bar"><h2>${t("Activity")}</h2><div class="filters" role="tablist">${FEEDS.map(([k, n]) =>
+      `<button role="tab" aria-selected="${feed === k}" class="${feed === k ? "on" : ""}" data-feed="${k}">${t(n)}${counts[k] ? ` <span class="cnt">${counts[k]}</span>` : ""}</button>`).join("")}</div></div>
+    <div class="feed">${body}</div>`;
+}
+const tlWhen = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? tlDate(d) : whenText(d);
+const tlRow = (when, source, html, acts = "") =>
+  `<div class="tl-i"><div class="tl-h"><b>${esc(tlWhen(when))}</b><span>${source}</span>${acts}</div><div class="tl-t">${html}</div></div>`;
+function progressHtml(r) {
   const ev = [];
-  const src = x => t(x.source === "board" ? "Requirement board" : "Zoom");
-  for (const x of r.inputs.filter(x => x.handled)) {
-    ev.push({ kind: "tracking", when: x.date, ty: t("Tracking"), cls: "trk",
-      html: `${esc(x.text)}<small>${src(x)} · ${mmdd(x.date)} · ${x.handled === "ignored" ? t("Ignored") : t("Taken into the design")}</small>` });
+  for (const e of r.timeline || []) {
+    if (/\b(New input|Handled): NI-/.test(e.text)) continue;   // the handled input itself is listed below
+    ev.push({ when: e.date, html: tlItem(e) });
   }
-  for (const e of r.timeline) {
-    if (e.admin || /\b(New input|Handled): NI-/.test(e.text) || !/brief|晨报/i.test(e.source)) continue;
-    ev.push({ kind: "tracking", when: e.date, ty: t("Tracking"), cls: "trk", html: `${inline(e.text)}<small>${t("Morning brief")} · ${mmdd(e.date)}</small>` });
+  for (const x of r.inputs.filter(x => x.handled)) {
+    const src = t(x.source === "board" ? "Requirement board" : "Zoom");
+    ev.push({ when: x.date, html: tlRow(x.date, `${t("Tracking")} · ${esc(src)}`,
+      `${esc(x.text)} <small class="tl-note">${x.handled === "ignored" ? t("Ignored") : t("Taken into the design")}</small>`) });
   }
   for (const v of r.versions) {
     if (v.trigger === "baseline") continue;
-    const s = v.session && r.sessions.find(x => x.session === v.session);
     const stage = v.stage ? stageLabel(v.stage) : "";
-    ev.push({ kind: "design", when: v.date, ty: t("Design"), cls: "dsg",
-      html: `${esc(v.summary || stage)}<small>${[stage, whenText(v.date)].filter(Boolean).join(" · ")}</small>`,
-      acts: v.session ? `<a class="btn sm" href="${attr(sessionUrl(v.session))}" title="${attr(t("Open the conversation"))}">${t("View")}</a>` : "" });
+    ev.push({ when: v.date, html: tlRow(v.date, [t("Design"), stage].filter(Boolean).join(" · "), esc(v.summary || stage),
+      v.session ? `<a class="btn sm tl-act" href="${attr(sessionUrl(v.session))}" title="${attr(t("Open the conversation"))}">${t("View")}</a>` : "") });
   }
   const time = x => parseStamp(x.when)?.getTime() ?? 0;
-  return ev.map((x, i) => ({ ...x, i })).sort((a, b) => (time(b) - time(a)) || (b.i - a.i));
+  const all = ev.map((x, i) => ({ ...x, i })).sort((a, b) => (time(b) - time(a)) || (a.i - b.i)).map(x => x.html);
+  const current = `<div class="tl-i now"><div class="tl-h"><b>${t("Now")}</b>${r.last_update ? `<span>${t("Last update {date}", { date: esc(tlDate(r.last_update)) })}</span>` : ""}</div><div class="tl-t md">${md(r.situation || "—")}</div></div>`;
+  const SHOW = 8;
+  const rest = all.length > SHOW ? `<details class="tl-more"><summary>${t("{count} earlier", { count: all.length - SHOW })}</summary>${all.slice(SHOW).join("")}</details>` : "";
+  return `<div class="tl">${current}${all.slice(0, SHOW).join("")}${rest}</div>`;
 }
-function activityHtml(r) {
-  const pending = r.inputs.filter(x => !x.handled);
-  const all = activityEvents(r);
-  const filters = [["all", "All"], ["tracking", "Tracking"], ["design", "Design steps"]];
-  const shown = all.filter(e => page.filter === "all" || e.kind === page.filter);
-  const pin = page.filter !== "design" ? pending.map(x => `<li class="pin"><span class="ty trk">${t("Tracking")}</span>
+function toHandleHtml(r, pending) {
+  const pins = pending.map(x => `<li class="pin"><span class="ty trk">${t("Tracking")}</span>
     <span class="tx">${esc(x.text)}<small>${esc(t(x.source === "board" ? "Requirement board" : "Zoom"))} · ${mmdd(x.date)} · ${t("Not handled")}</small></span>
     <span class="ac"><button class="btn sm pri" data-copy-text="${attr(PROMPTS.handle(r.record_id, x.id))}">${t("Hand to the AI")}</button>
-      <button class="btn sm" data-ignore="${attr(x.id)}">${t("Ignore")}</button></span></li>`).join("") : "";
-  const handleAll = pending.length > 1 ? `<button class="btn sm" data-copy-text="${attr(PROMPTS.handle(r.record_id, pending.map(x => x.id).join(zh() ? "、" : ", ")))}">${t("Hand all {count} to the AI", { count: pending.length })}</button>` : "";
-  return `<div class="act-bar"><h2>${t("Activity")}</h2><div class="filters">${filters.map(([k, n]) => `<button class="${page.filter === k ? "on" : ""}" data-afilter="${k}">${t(n)}</button>`).join("")}</div></div>
-    ${handleAll ? `<div style="text-align:right;margin-bottom:6px">${handleAll}</div>` : ""}
-    <ul class="act">${pin}${shown.map(e => `<li><span class="ty ${e.cls || ""}">${esc(e.ty)}</span><span class="tx">${e.html}</span><span class="ac">${e.acts || ""}</span></li>`).join("")
-      || (pin ? "" : `<li><span></span><span class="empty">${t("Nothing yet")}</span><span></span></li>`)}</ul>`;
+      <button class="btn sm" data-ignore="${attr(x.id)}">${t("Ignore")}</button></span></li>`).join("");
+  const handleAll = pending.length > 1 ? `<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-copy-text="${attr(PROMPTS.handle(r.record_id, pending.map(x => x.id).join(zh() ? "、" : ", ")))}">${t("Hand all {count} to the AI", { count: pending.length })}</button></div>` : "";
+  const feedback = r.folder ? requirementFeedback(r) : "";
+  return (pins ? `${handleAll}<ul class="act">${pins}</ul>` : "") + feedback
+    || `<div class="empty">${t("Nothing yet")}</div>`;
 }
 
-/* info tab (D74) */
+/* info tab (D74): product line and quarter, the board row (Delivery and Owner are on top already), scope, capabilities */
+const BOARD_ON_TOP = /^(month of delivery|owner)$/i;
 function infoTab(r) {
-  const quarter = (r.folder.split("/")[1] || "");
-  return (r.row ? card(t("Requirement information"), boardInfoHtml(r.row, quarter), syncButton()) : "")
-    + card(t("Input"), inputCardsHtml(r) + uploadZone(r.id))
+  const parts = r.folder.split("/");
+  const quarter = /^\d{4}-Q[1-4]$/.test(parts[1] || "") ? parts[1] : "";
+  const lead = `<span class="k">${t("Product line")}</span><span>${esc(parts[0])}</span>`
+    + (quarter ? `<span class="k">${t("Quarter")}</span><span>${esc(quarter)}</span>` : "");
+  return card(t("Requirement information"), r.row ? boardInfoHtml(r.row, quarter, lead, BOARD_ON_TOP) : `<div class="kv">${lead}</div>`, r.row ? syncButton() : "")
     + card(t("Scope"), scopeHtml(r.scope, r.id), r.excluded ? t("{count} excluded", { count: r.excluded }) : "")
     + card(t("Capabilities"), capsHtml(r))
     + card(t("Token use"), tokensHtml(r));
@@ -1992,20 +1992,16 @@ function infoTab(r) {
 const JIRA_BROWSE = "https://zoomvideo.atlassian.net/browse/";
 const BOARD_HIDE = /^(design needed|design status|prd)$/i;
 const BOARD_RENAME = { "month of delivery": "Target", owner: "PM" };
-function boardInfoHtml(row, quarter) {
+function boardInfoHtml(row, quarter, lead = "", skip = null) {
   const q = (/Q[1-4]/.exec(quarter || row.quarter || "") || [""])[0];
   const value = (k, v) => {
     if (/^month of delivery$/i.test(k)) return esc(q || v || "—");
     if (/^jira$/i.test(k) && /^[A-Z][A-Z0-9]+-\d+$/.test((v || "").trim())) return `<a href="${attr(JIRA_BROWSE + v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a>`;
     return linkOrText(v);
   };
-  const cols = Object.entries(row.columns || {}).filter(([k]) => !BOARD_HIDE.test(k.trim()));
-  return `<div class="kv">${cols.map(([k, v]) => `<span class="k">${esc(t(BOARD_RENAME[k.trim().toLowerCase()] || k))}</span><span>${value(k.trim(), v)}</span>`).join("")}
+  const cols = Object.entries(row.columns || {}).filter(([k]) => !BOARD_HIDE.test(k.trim()) && !(skip && skip.test(k.trim())));
+  return `<div class="kv">${lead}${cols.map(([k, v]) => `<span class="k">${esc(t(BOARD_RENAME[k.trim().toLowerCase()] || k))}</span><span>${value(k.trim(), v)}</span>`).join("")}
     <span class="k">PRD</span><span>${row.prd ? linkOrText(row.prd) : "—"}</span></div>`;
-}
-function inputCardsHtml(r) {
-  const cards = inputCards(r);
-  return cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("No input files yet")}</div>`;
 }
 const uploadZone = target => `<label class="drop" data-drop="${attr(target)}">${t("Drop files here, or click to choose")}
     <input type="file" multiple hidden accept=".pdf,.docx,.md,.txt,.png,.jpg,.jpeg" data-upload="${attr(target)}"></label>
@@ -2075,21 +2071,6 @@ function tokensHtml(r) {
     ${parts.map(p => `${t(p.label)} ${pct(p.n)}%`).join(" · ")}</div>`;
 }
 
-/* conversations tab (D42, D73): every conversation linked to this requirement; click one to open it */
-function convTab(r) {
-  const prompt = PROMPTS.continue(r);
-  const newUrl = `claude://code/new?folder=${encodeURIComponent(DATA.root)}&q=${encodeURIComponent(prompt)}`;
-  const rows = r.sessions.map(s => `<div style="display:flex;align-items:center;gap:6px">
-      <a class="cv-link" style="flex:1" href="${attr(sessionUrl(s.session))}" title="${attr(t("Open this conversation in Claude"))}">
-        <span>${t("Conversation started {start}", { start: whenText(s.first_at) })}<small>${t("Last active {last}", { last: whenText(s.last_at) })}</small></span>
-        <span class="go">${t("Open conversation")} ↗</span></a>
-      <button class="ibtn" data-copy-text="${attr(`claude --resume ${s.session}`)}" data-copy-msg="${attr(t("Copied. Paste it in a terminal."))}" title="${attr(t("Copy resume command"))}" aria-label="${attr(t("Copy resume command"))}">⧉</button>
-      <button class="ibtn" data-hide-session="${attr(s.session)}" title="${attr(t("Unlink from this requirement"))}" aria-label="${attr(t("Unlink from this requirement"))}">✕</button></div>`).join("");
-  return card(t("Conversations"), `<div style="margin-bottom:10px"><a class="btn pri" href="${attr(newUrl)}">${t("New conversation")}</a></div>
-    <div class="convs">${rows || `<p class="empty">${t("No conversation linked yet. In any conversation, type /req and pick this requirement.")}</p>`}</div>`,
-    countText(r.sessions.length, "{count} conversation", "{count} conversations"));
-}
-
 /* not-started roadmap row */
 function rowPage() {
   const idx = DATA.backlog.findIndex(x => x.name === page.name);
@@ -2114,7 +2095,7 @@ async function materialize(target) {
   const res = await post("/start", { name: entry.name, product, quarter: entry.quarter || "", slug: entry.slug, column: "Not started" }, { showError: false });
   const r = DATA.requirements.find(x => x.folder === res.folder);
   if (!r) throw new Error(t("The folder was created; refresh to continue."));
-  page = { type: "req", id: r.id, tab: "info", filter: "all", mode: page.mode, kind: page.kind };
+  page = { type: "req", id: r.id, tab: "info", feed: "progress", mode: page.mode, kind: page.kind };
   history.replaceState(null, "", pageHash());
   return r.id;
 }
@@ -2227,20 +2208,36 @@ function outputCards(r, n) {
   return cards.sort((a, b) => time(b) - time(a)).map(x => x.html).join("");
 }
 function inputCards(r) {
-  return r.materials.map(m => fileCard({ name: m.name, path: m.path, meta: [fmtSize(m.size), whenText(m.mtime)].filter(Boolean).join(" · ") })).join("")
-    + r.links.map(l => `<a class="fcard" href="${attr(l.url)}" target="_blank" rel="noopener"><span class="fi">${esc(l.kind === "Link" ? "url" : l.kind)}</span>
-        <span class="fb"><span class="fn">${esc(l.title)}</span><span class="fm">${esc(linkHost(l.url))}</span></span></a>`).join("");
+  return r.materials.map(m => fileCard({ name: m.name, path: m.path, meta: [fmtSize(m.size), whenText(m.mtime)].filter(Boolean).join(" · ") })).join("");
 }
+// A design file the stage doesn't track history for (a language copy, the shareable HTML, an unsorted file).
+function folderFileCard(r, path) {
+  const f = r.files.find(x => x.path === path);
+  return fileCard({ name: path.slice(r.folder.length + 1), path, meta: esc(whenText(f?.mtime || "")) });
+}
+const linkRow = l => `<div class="asset-link" title="${attr(t(LINK_KINDS.find(k => k[0] === l.kind)?.[1] || l.kind))}">${KIND_ICONS[l.kind] || KIND_ICONS.Link}
+    <a href="${attr(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a><span class="host">${esc(linkHost(l.url))}</span>
+    <button data-remove-link="${attr(l.url)}" title="${attr(t("Remove link"))}" aria-label="${attr(t("Remove link"))}">✕</button></div>`;
+// Stage panel: everything filed under one stage. Markdown opens here; prototypes and links open in a new tab.
 function renderStage(body) {
   const r = fullReq(view.id); if (!r) return gone(body);
+  if (view.stage === "other") {
+    const cards = r.other_files.map(p => folderFileCard(r, p)).join("");
+    body.innerHTML = `<div class="wb-h"><h1>${t("Other files")}</h1><p class="pg-note">${t("Design files in this folder that don't belong to a stage.")}</p></div>
+      ${cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("Nothing yet")}</div>`}`;
+    return;
+  }
   const n = r.stages.find(x => x.stage === view.stage); if (!n) return gone(body);
   const input = n.stage === "input";
-  const cards = input ? inputCards(r) : outputCards(r, n);
+  const cards = input ? inputCards(r) : outputCards(r, n) + (n.extra || []).map(p => folderFileCard(r, p)).join("");
+  const links = (n.links || []).map(linkRow).join("");
   body.innerHTML = `<div class="wb-h"><h1>${stageLabel(n.stage)}</h1></div>
     <div class="dt-sec">${t("Status")}</div><p class="pg-note" style="font-size:13px">${t(STATE_TEXT[n.state] || n.state)}</p>
-    ${n.stage === "research" ? `<div class="dt-sec">${t("Capabilities")}</div>${capsHtml(r)}` : ""}
     <div class="dt-sec">${t(input ? "Input" : "Outputs")}</div>
     ${cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("Nothing yet")}</div>`}
+    ${input ? uploadZone(r.id) : ""}
+    <div class="dt-sec">${t("Links")}<span>${links ? "" : ""}</span></div>
+    ${links ? `<div class="asset-links">${links}</div>` : `<div class="empty">${t("No links in this stage. Add one with “Add link” under the design process.")}</div>`}
     ${input && r.row ? `<p class="pg-note">${t("Board row")}: ${esc(r.row.name)}</p>` : ""}`;
 }
 const histDocs = new Map();
@@ -2326,7 +2323,7 @@ function pageClick(e) {
   if (el("[data-home]")) { e.preventDefault(); go(""); return true; }
   let b;
   if ((b = el("[data-tab]"))) { page.tab = b.dataset.tab; renderPage(); return true; }
-  if ((b = el("[data-afilter]"))) { page.filter = b.dataset.afilter; renderPage(); return true; }
+  if ((b = el("[data-feed]"))) { page.feed = b.dataset.feed; renderPage(); return true; }
   if ((b = el("[data-scope-mode]"))) { page.mode = b.dataset.scopeMode; renderPage(); $("scope-form")?.elements[page.mode === "link" ? "link" : "value"]?.focus(); return true; }
   if ((b = el("[data-copy-text]"))) { copyText(b.dataset.copyText, b.dataset.copyMsg); return true; }
   if ((b = el("[data-stage]"))) { openView({ type: "stage", id: page.id, stage: b.dataset.stage }); return true; }
@@ -2365,12 +2362,6 @@ function pageClick(e) {
     pageAct(async () => { await post("/sources", { action: "remove", product }, { showError: false }); toast(t("Removed")); }, b);
     return true;
   }
-  if ((b = el("[data-hide-session]"))) {
-    if (!confirm(t("Unlink this conversation from the requirement?"))) return true;
-    const session = b.dataset.hideSession;
-    pageAct(async () => { await post("/session-hide", { requirement: reqById(page.id).record_id, session }, { showError: false }); toast(t("Unlinked")); }, b);
-    return true;
-  }
   return false;
 }
 
@@ -2390,20 +2381,20 @@ document.addEventListener("click", e => {
   const of = e.target.closest("[data-open-folder]"); if (of) { openFolder(of); return; }
   const ad = e.target.closest("[data-asset-doc]"); if (ad) { openDoc(ad); return; }
   const rl = e.target.closest("[data-remove-link]"); if (rl) { removeLink(rl); return; }
-  const al = e.target.closest("[data-add-link]"); if (al) { linkFormFor = al.dataset.addLink; renderView(); $("link-form").elements.url.focus(); return; }
-  if (e.target.closest("[data-cancel-link]")) { linkFormFor = null; renderView(); return; }
+  const al = e.target.closest("[data-add-link]"); if (al) { linkFormFor = al.dataset.addLink; renderPage(); $("link-form").elements.url.focus(); return; }
+  if (e.target.closest("[data-cancel-link]")) { linkFormFor = null; renderPage(); return; }
   const v = e.target.closest("[data-vt]"); if (v) { setVT(v.dataset.vt); if (v.classList.contains("more")) $("vtabs").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const hf = e.target.closest("[data-hf]"); if (hf) { hFilter = hf.dataset.hf; renderHistory(); return; }
   const st = e.target.closest("[data-start]"); if (st) { openView({ type: "start", id: +st.dataset.start }); return; }
   const f = e.target.closest("[data-f]"); if (f) { outFilter = f.dataset.f; renderView(); return; }
-  const rqLink = e.target.closest("a[data-req]"); if (rqLink) { e.preventDefault(); openView({ type: "req", id: rqLink.dataset.req }); return; }
+  const rqLink = e.target.closest("a[data-req]"); if (rqLink) { e.preventDefault(); openReq(rqLink.dataset.req); return; }
   if (e.target.closest("a")) return;
   if (e.target.closest("#new-item")) { openView({ type: "new" }); return; }
   if (e.target.closest("#new-requirement")) { openView({ type: "new-requirement" }); return; }
   if (e.target.closest("#open-outputs")) { openView({ type: "outputs" }); return; }
   const oi = e.target.closest("[data-open-item]"); if (oi) { openView({ type: "item", id: oi.dataset.openItem }); return; }
-  const h = e.target.closest("[data-hist]"); if (h) { openView({ type: { item: "item", req: "req", dec: "dec" }[h.dataset.hist], id: h.dataset.hid }); return; }
-  const rq = e.target.closest("[data-req]"); if (rq) { openView({ type: "req", id: rq.dataset.req }); return; }
+  const h = e.target.closest("[data-hist]"); if (h) { if (h.dataset.hist === "req") openReq(h.dataset.hid); else openView({ type: h.dataset.hist === "dec" ? "dec" : "item", id: h.dataset.hid }); return; }
+  const rq = e.target.closest("[data-req]"); if (rq) { openReq(rq.dataset.req); return; }
   const d = e.target.closest("[data-file]"); if (d && d.dataset.file) { openView({ type: "doc", id: d.dataset.file }); }
 });
 $("close").onclick = closeView; $("mask").onclick = closeView;
@@ -2482,7 +2473,7 @@ function selectSearchResult(idx) {
   const item = searchMatches[idx];
   if (!item) return;
   searchDialog.close();
-  openView({ type: item.kind, id: item.id });
+  if (item.kind === "req") openReq(item.id); else openView({ type: item.kind, id: item.id });
 }
 $("open-search").addEventListener("click", openSearch);
 searchInput.addEventListener("input", () => { searchIdx = 0; renderSearch(); });

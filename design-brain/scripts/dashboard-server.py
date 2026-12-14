@@ -24,7 +24,6 @@ Main port (default 8765): the dashboard and every write.
 - POST /upload?requirement=<ID>&name=<file>   raw file bytes → the requirement's materials/ (new files only)
 - POST /profile   one settings field in personal/profile.md
 - POST /sources   add, edit, or remove an Item sources row in personal/sources.md
-- POST /session-hide      unlink a conversation from a requirement (sessions.json hidden: true)
 - POST /open-folder       open a requirement folder under workspaces/ in Finder / Explorer
 
 Preview port (main port + 1, default 8766): read only, GET only, on another origin, so old versions' scripts
@@ -321,7 +320,8 @@ class Handler(Base):
                         result = {}
                     else:
                         result = {"link": workbench.add_link(str(req.get("id", "")), req.get("url", ""),
-                                                             req.get("title", ""), req.get("kind", ""))}
+                                                             req.get("title", ""), req.get("kind", ""),
+                                                             str(req.get("stage", "")))}
                 elif self.path == "/feedback":
                     workbench.resolve_feedback(str(req.get("requirement", "")), str(req.get("id", "")),
                                                req.get("outcome", ""), req.get("detail", ""))
@@ -356,12 +356,10 @@ class Handler(Base):
             workbench.set_profile(s("field"), s("value"))
         elif path == "/sources":
             workbench.change_item_source(s("action"), s("product"), s("board"), s("slug"), s("file_id"))
-        elif path == "/session-hide":
-            workbench.hide_session(s("requirement"), s("session"))
         return {}
 
 
-NEW_ROUTES = ("/scope", "/capability", "/ignore-input", "/profile", "/sources", "/session-hide")
+NEW_ROUTES = ("/scope", "/capability", "/ignore-input", "/profile", "/sources")
 
 
 def serve_preview():

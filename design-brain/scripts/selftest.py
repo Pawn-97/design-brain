@@ -315,9 +315,14 @@ def run_checks(root):
     with step("Add and remove design links"):
         figma = "https://www.figma.com/design/AbC123/Queue-wait-flows?node-id=1-2"
         saved = workbench.add_link(requirement_id, figma)
-        check(saved == {"kind": "Figma", "title": "Queue wait flows", "url": figma}, f"Unexpected Figma link: {saved}")
+        check(saved == {"kind": "Figma", "title": "Queue wait flows", "url": figma, "stage": "input"}, f"Unexpected Figma link: {saved}")
         run_script(root, "workbench.py", "link", "--requirement", requirement_id,
-                   "--url", "https://docs.example.com/prd", "--title", "排队时长 PRD", "--kind", "PRD")
+                   "--url", "https://docs.example.com/prd", "--title", "排队时长 PRD", "--kind", "PRD", "--stage", "lofi")
+        try:
+            workbench.add_link(requirement_id, "https://example.com/x", stage="nowhere")
+            raise RuntimeError("A link with an unknown stage was accepted.")
+        except ValueError:
+            pass
         try:
             workbench.add_link(requirement_id, figma)
             raise RuntimeError("The same link was added twice.")
@@ -327,8 +332,10 @@ def run_checks(root):
         check(status.index("## Current situation") < status.index("## Assets") < status.index("## Updates"),
               "## Assets is not between Current situation and Updates.")
         data = board.build_data()
-        check([(l["kind"], l["title"]) for l in record(data, "requirements", requirement_id)["links"]]
-              == [("Figma", "Queue wait flows"), ("PRD", "排队时长 PRD")], "The links did not round-trip.")
+        check([(l["kind"], l["title"], l["stage"]) for l in record(data, "requirements", requirement_id)["links"]]
+              == [("Figma", "Queue wait flows", "input"), ("PRD", "排队时长 PRD", "lofi")], "The links did not round-trip.")
+        check("排队时长 PRD](https://docs.example.com/prd) · Stage: lofi" in status_file.read_text(encoding="utf-8"),
+              "The link stage was not written.")
         check(data["field_issues"] == [], "The Assets section triggered a field-name warning.")
         workbench.remove_link(requirement_id, figma)
         run_script(root, "workbench.py", "link", "--requirement", requirement_id,
@@ -1023,8 +1030,28 @@ def check_dashboard_backend(root):
             data = board.build_data()
             r = next(x for x in data["requirements"] if x["record_id"] == rid)
             check(set(r["detail"]) == {"scope", "excluded", "capabilities", "research", "sessions", "materials",
-                                       "row", "versions", "stages"}, f"Detail keys: {sorted(r['detail'])}")
+                                       "row", "versions", "stages", "other_files"}, f"Detail keys: {sorted(r['detail'])}")
             check([n["stage"] for n in r["detail"]["stages"]][:2] == ["input", "research"], "Flow chart stages wrong.")
+
+        with step("Flow stages carry their links, language copies, and leave unsorted files as Other files"):
+            top = Path(workbench.WORKSPACE) / req["folder"]
+            extras = [top / "discovery.en.md", top / "explainer.html"]
+            for f in extras:
+                f.write_text("# x\n", encoding="utf-8")
+            figma = "https://www.figma.com/design/Stage123/Lofi-board"
+            workbench.add_link(rid, figma, stage="lofi")
+            try:
+                r = next(x for x in board.build_data()["requirements"] if x["record_id"] == rid)
+                nodes = {n["stage"]: n for n in r["detail"]["stages"]}
+                web = req["folder"].replace(os.sep, "/")
+                check(f"{web}/discovery.en.md" in nodes["research"]["extra"], f"Language copy not in Research: {nodes['research']}")
+                check(r["detail"]["other_files"] == [f"{web}/explainer.html"], f"Other files: {r['detail']['other_files']}")
+                check([l["url"] for l in nodes["lofi"]["links"]] == [figma] and not any(l["url"] == figma for l in nodes["input"]["links"]),
+                      "The lo-fi link was not filed under Lo-fi.")
+            finally:
+                workbench.remove_link(rid, figma)
+                for f in extras:
+                    f.unlink()
             check(all(x["detail"] is None for x in data["requirements"] if not x["folder"]), "Detail on a folderless card.")
             s = data["settings"]
             check(s["profile"]["Name"] not in ("", "—") and "Requirement board" in s["capabilities"]
@@ -1062,7 +1089,7 @@ def check_dashboard_backend(root):
                 raise RuntimeError(f"save_material accepted {name}.")
             check([m["name"] for m in workbench.materials(req)] == ["notes-file-2.md", "notes-file.md"], "Materials list.")
 
-        with step("Conversations link by mention, scope list, and /req, store no prompt text, and can be hidden"):
+        with step("Conversations link by mention, scope list, and /req, and store no prompt text"):
             if (SCRIPTS.parent / "hooks/prompt_submit.py").is_file():   # the Codex package has no hooks
                 sys.path.insert(0, str(SCRIPTS.parent / "hooks"))
                 import prompt_submit
@@ -1077,10 +1104,8 @@ def check_dashboard_backend(root):
             subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "scope", "list", "--requirement", rid,
                             "--root", str(root)], cwd=root, env=env, capture_output=True, check=True, timeout=10)
             check({e["session"] for e in workbench.sessions(rid)} == {"sess-aaaa-1111", "sess-bbbb-2222"}, "scope list didn't link.")
-            workbench.hide_session(rid, "sess-aaaa-1111")
-            check([e["session"] for e in workbench.sessions(rid)] == ["sess-bbbb-2222"], "Hidden conversation shown.")
-            out = run_script(root, "workbench.py", "link-session", "--requirement", rid, "--session", "sess-aaaa-1111")
-            check(out.startswith("Linked") and len(workbench.sessions(rid)) == 2, "/req didn't link again.")
+            out = run_script(root, "workbench.py", "link-session", "--requirement", rid, "--session", "sess-cccc-3333")
+            check(out.startswith("Linked") and len(workbench.sessions(rid)) == 3, "/req didn't link.")
             listing = run_script(root, "workbench.py", "requirements")
             check(listing.startswith("1. req-") and rid in listing, f"requirements list: {listing}")
             check("sessions.json" in (root / ".design-brain/.gitignore").read_text(encoding="utf-8"),
@@ -1118,8 +1143,6 @@ def check_dashboard_backend(root):
                   and workbench.effective_capabilities(req)["Online data"]["value"] == "Off", "/capability failed.")
             check(_http(port, "/scope", {"requirement": rid, "action": "drop", "kind": "Channel", "value": "x"})[0] == 400,
                   "/scope accepted an unknown action.")
-            check(_http(port, "/session-hide", {"requirement": rid, "session": "sess-zzzz-9999"})[0] == 400,
-                  "/session-hide accepted an unknown conversation.")
             check(_http(port, "/upload?requirement=" + rid + "&name=fake.png", b"nope")[0] == 400, "/upload accepted a fake PNG.")
             code, body, _ = _http(port, "/upload?requirement=" + rid + "&name=brief.md", "# Brief".encode())
             check(code == 200 and json.loads(body)["name"] == "brief.md", f"/upload: {body[:200]}")

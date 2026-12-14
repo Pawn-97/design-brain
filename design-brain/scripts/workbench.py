@@ -22,8 +22,9 @@ Command line (for skills; prints the folder, exits 1 with the reason on failure)
   python3 <plugin>/scripts/workbench.py backfill-requirement-ids --root <workspace>
   Backfill updates only ID and Roadmap (adding "· Row: <name>") in status.md and Requirement on existing items and decisions.
   python3 <plugin>/scripts/workbench.py link --root <workspace> --requirement <ID or title> --url <link>
-      [--title "<title>"] [--kind Figma|PRD|Jira|Doc|Link] [--remove]
-  Adds the link under ## Assets in status.md (or removes it). The kind is taken from the domain when left out.
+      [--stage input|research|direction|flow|lofi|review|hifi] [--title "<title>"] [--kind Figma|PRD|Jira|Doc|Link] [--remove]
+  Adds the link under ## Assets in status.md (or removes it), filed under a design stage (default: input).
+  The kind is taken from the domain when left out.
   python3 <plugin>/scripts/workbench.py pending-changes --root <workspace> --requirement <ID or title>
       [--apply-decisions <id> ...] [--apply-feedback <FB-id> ...] [--version "<prototype version>"]
   Lists open decisions (Not in design yet / Unconfirmed) and unresolved feedback (New / To discuss) for one
@@ -101,7 +102,7 @@ from schema import (  # noqa: E402
     DISMISSAL_ID, DISMISSAL_REASONS, DISMISSAL_ROW, DISMISSAL_THRESHOLD,
     FEEDBACK_FIELDS, FEEDBACK_FILE, FEEDBACK_HEAD, FEEDBACK_OUTCOMES,
     FEEDBACK_NEW, FEEDBACK_SOURCES, FEEDBACK_UNRESOLVED, FIELD, FIELD_LABEL, IN_DESIGN, IN_PROGRESS,
-    ITEM_ACTIONS, ITEM_FIELDS, ITEM_HEAD, LINK_KINDS, MARKDOWN_FENCE,
+    ITEM_ACTIONS, ITEM_FIELDS, ITEM_HEAD, LINK_KINDS, LINK_STAGES, MARKDOWN_FENCE,
     NO_DISMISSAL_REASON, NOT_IN_DESIGN, NOT_STARTED, OPEN, OVERTURNED,
     PENDING, PREFERENCE_DISMISSALS, PROCESSED, PROFILE_FIELDS, PROPOSED,
     RECORD_FILES, REQ_HEAD, REQUIREMENT_FIELD, REQUIREMENT_ID, ROADMAP_ROW,
@@ -379,7 +380,8 @@ def _links(md):
         m = ASSET_LINK.match(line.strip())
         if m:
             kind = m.group(1) if m.group(1) in LINK_KINDS else link_kind(m.group(3))
-            out.append({"kind": kind, "title": m.group(2).strip(), "url": m.group(3)})
+            stage = m.group(4) if m.group(4) in LINK_STAGES else "input"
+            out.append({"kind": kind, "title": m.group(2).strip(), "url": m.group(3), "stage": stage})
     return out
 
 
@@ -1248,19 +1250,22 @@ def _assets_span(md):
     return m, nxt.start() if nxt else len(md)
 
 
-def add_link(requirement, url, title="", kind=""):
-    """Add a link under ## Assets in a requirement's status.md. Returns the saved link."""
+def add_link(requirement, url, title="", kind="", stage=""):
+    """Add a link under ## Assets in a requirement's status.md, filed under a design-flow stage. Returns the saved link."""
     url = _clean_url(url)
     kind = kind or link_kind(url)
     if kind not in LINK_KINDS:
         raise ValueError("Unknown link type.")
+    stage = stage or "input"
+    if stage not in LINK_STAGES:
+        raise ValueError("Pick the design stage this link belongs to.")
     title = re.sub(r"[\[\]]", "", _clean(title, 120)).strip()
     if not title:
         parts = urlsplit(url)
         segments = [s for s in parts.path.split("/") if s]
         title = (unquote(segments[2]).replace("-", " ") if kind == "Figma" and len(segments) >= 3 else parts.hostname)
         title = re.sub(r"[\[\]]", "", _clean(title, 120))
-    line = f"- {kind}: [{title}]({url})"
+    line = f"- {kind}: [{title}]({url})" + ("" if stage == "input" else f" · Stage: {stage}")
     with workspace_lock():
         req = _folder_requirement(requirement)
         if any(link["url"] == url for link in req["links"]):
@@ -1278,7 +1283,7 @@ def add_link(requirement, url, title="", kind=""):
             md = (md[:updates.start()] + section + "\n" + md[updates.start():] if updates
                   else md.rstrip("\n") + "\n\n" + section)
         _write(path, md.rstrip("\n") + "\n")
-    return {"kind": kind, "title": title, "url": url}
+    return {"kind": kind, "title": title, "url": url, "stage": stage}
 
 
 def remove_link(requirement, url):
@@ -2430,20 +2435,6 @@ def link_session(req_id, session=None, root=ROOT, unhide=False):
     return True
 
 
-def hide_session(req_id, session, root=ROOT):
-    """Unlink a conversation from a requirement on the dashboard (hidden: true; it stays in the file)."""
-    if not REQUIREMENT_ID.fullmatch(req_id or "") or not SESSION_ID.fullmatch(session or ""):
-        raise ValueError("Give a requirement ID and a conversation id.")
-    path = os.path.join(root, SESSIONS_FILE)
-    with workspace_lock(root):
-        data = _sessions_load(path)
-        entry = next((e for e in (data.get(req_id) or []) if isinstance(e, dict) and e.get("session") == session), None)
-        if not entry:
-            raise ValueError("This conversation is not linked to the requirement. Refresh and try again.")
-        entry["hidden"] = True
-        _write(path, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-
-
 def requirement_choices():
     """Requirements with a folder and an ID, for /req: In progress first, then Waiting, Not started, the rest."""
     order = {IN_PROGRESS: 0, WAITING: 1, NOT_STARTED: 2}
@@ -2476,6 +2467,7 @@ def _cli(argv):
     link.add_argument("--url", required=True)
     link.add_argument("--title", default="")
     link.add_argument("--kind", default="", choices=("",) + LINK_KINDS, help="default: from the domain")
+    link.add_argument("--stage", default="", choices=("",) + LINK_STAGES, help="design stage (default: input)")
     link.add_argument("--remove", action="store_true")
     dismissals = sub.add_parser("dismissals", help="list repeated dismissal reasons or save an approved preference")
     dismissals.add_argument("--root", help="workspace folder (default: current directory)")
@@ -2715,8 +2707,8 @@ def _cli(argv):
                 remove_link(a.requirement, a.url)
                 print(f"Removed {a.url}")
             else:
-                saved = add_link(a.requirement, a.url, a.title, a.kind)
-                print(f"Added {saved['kind']}: [{saved['title']}]({saved['url']})")
+                saved = add_link(a.requirement, a.url, a.title, a.kind, a.stage)
+                print(f"Added {saved['kind']}: [{saved['title']}]({saved['url']}) · Stage: {saved['stage']}")
             return 0
         rel = new_requirement(a.name, a.product, a.quarter, a.slug, a.column, a.source, a.via)
     except (OSError, ValueError) as e:

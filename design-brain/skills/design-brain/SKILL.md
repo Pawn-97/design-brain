@@ -31,7 +31,7 @@ Use one folder per requirement. With a known quarter, use `workspaces/<product l
 
 Existing files show progress; do not create separate state files. The dashboard lists these files on the requirement automatically.
 
-When the designer shares a link to this requirement's Figma file, PRD, Jira ticket, or spec doc, record it with `python3 "<plugin>/scripts/workbench.py" link --root . --requirement <ID from status.md> --url "<link>" --title "<document title>"`. The command takes the kind from the domain; add `--kind PRD` or `--kind Doc` when the domain doesn't show it. Besides `workbench.py scope` and `workbench.py capability` (Capabilities and scope below), this is the only change design-brain makes to `status.md` after creating it.
+When the designer shares a link to this requirement's Figma file, PRD, Jira ticket, or spec doc, record it with `python3 "<plugin>/scripts/workbench.py" link --root . --requirement <ID from status.md> --url "<link>" --title "<document title>"`. The command takes the kind from the domain; add `--kind PRD` or `--kind Doc` when the domain doesn't show it. Add `--stage lofi|hifi|flow|direction|research|review` when the link clearly belongs to one design stage (a Figma file of the lo-fi prototype → `lofi`); leave it out for source material (PRD, Jira, spec), which files it under Input. Besides `workbench.py scope` and `workbench.py capability` (Capabilities and scope below), this is the only change design-brain makes to `status.md` after creating it.
 
 ## Route
 

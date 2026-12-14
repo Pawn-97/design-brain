@@ -133,6 +133,8 @@ FEEDBACK_OUTCOMES: tuple[FeedbackOutcome, ...] = ("Changed", "Won't change", "To
 FEEDBACK_NEW = "New"  # imported, no outcome recorded yet
 FEEDBACK_UNRESOLVED: tuple[str, ...] = (FEEDBACK_NEW, "To discuss")
 LINK_KINDS: tuple[LinkKind, ...] = ("Figma", "PRD", "Jira", "Doc", "Link")
+# Design-flow stage a link belongs to (" · Stage: <stage>" after the link). A line without one is an Input.
+LINK_STAGES: tuple[str, ...] = ("input", "research", "direction", "flow", "lofi", "review", "hifi")
 
 # --- Design taste aggregation ---
 TASTE_THRESHOLD = 3
@@ -166,7 +168,7 @@ TABLE_START = re.compile(r"^\|", re.M)
 REQUIREMENT_ID = re.compile(r"req-\d{4}-\d{2,}")
 REQUIREMENT_FIELD = re.compile(r"^- Requirement:[^\S\n]*(.*?)[^\S\n]*$", re.M)
 ROADMAP_ROW = re.compile(r"· Row: (.+?)\s*$")
-ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)\s*$")
+ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)(?: · Stage: (\w+))?\s*$")
 ASSETS_HEAD = re.compile(r"^## Assets[ \t]*\n", re.M)
 
 # --- Naming & safety regexes (used by lint.py) ---
@@ -231,6 +233,7 @@ def as_dict() -> dict:
         "feedback_sources": list(FEEDBACK_SOURCES),
         "feedback_outcomes": list(FEEDBACK_OUTCOMES),
         "link_kinds": list(LINK_KINDS),
+        "link_stages": list(LINK_STAGES),
         "dismissal_reasons": list(DISMISSAL_REASONS),
         "connectors": list(CONNECTORS),
         "data_tools": list(DATA_TOOLS),

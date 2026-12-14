@@ -251,11 +251,11 @@ def _history_state():
 
 def _stages(req, stale, row, mats):
     """Flow-chart nodes. Stage states come from history.stale (formal versions only); without history, from files."""
-    inputs = len(mats) + len(req.get("links") or []) + (1 if row else 0)
+    inputs = len(mats) + sum(1 for l in req.get("links") or [] if l.get("stage", "input") == "input") + (1 if row else 0)
     nodes = [{"stage": "input", "state": "done" if inputs else "not_started", "files": [m["path"] for m in mats],
               "versions": [], "reason": None, "count": inputs}]
     if stale:
-        return nodes + stale["stages"]
+        return nodes + [dict(n) for n in stale["stages"]]   # copies: stale is cached and the nodes get links added
     top = os.path.join(workbench.WORKSPACE, req["folder"])
     present = {s_: [n for n in history.STAGE_FILES[s_] if os.path.exists(os.path.join(top, n.rstrip("/")))]
                for s_ in history.STAGES}
@@ -264,6 +264,32 @@ def _stages(req, stale, row, mats):
         state = "in_progress" if present[s_] else "skipped" if s_ == "direction" and i < last else "not_started"
         nodes.append({"stage": s_, "state": state, "files": present[s_], "versions": [], "reason": None})
     return nodes
+
+
+LANG_COPY = re.compile(r"^(.+?)\.[a-z]{2}(?:-[a-z]{2,4})?\.(md|html)$", re.I)   # discovery.en.md → discovery.md
+EXTRA_STAGE_FILES = {"prototype-hifi-share.html": "hifi"}
+
+
+def _place_files(nodes, req):
+    """Give each flow node its links and its extra files (language copies such as discovery.en.md, the shareable
+    hi-fi HTML). Returns the design files that match no stage."""
+    owner = {name.rstrip("/"): s_ for s_ in history.STAGES for name in history.STAGE_FILES[s_]}
+    owner.update(EXTRA_STAGE_FILES)
+    staged = {f.rstrip("/") for n in nodes for f in (n["files"] if n["stage"] != "input" else [])}
+    by_stage = {n["stage"]: n for n in nodes}
+    for n in nodes:
+        n["links"] = [l for l in req.get("links") or [] if l.get("stage", "input") == n["stage"]]
+        n["extra"] = []
+    other = []
+    for f in req.get("files") or []:
+        name = f["path"][len(req["folder"]) + 1:]
+        top = name.split("/")[0]
+        if top in staged:
+            continue
+        copy = LANG_COPY.match(name)
+        stage = owner.get(name) or owner.get(top) or (owner.get(f"{copy.group(1)}.{copy.group(2)}") if copy else None)
+        (by_stage[stage]["extra"] if stage in by_stage else other).append(f["path"])
+    return other
 
 
 def requirement_detail(req, versions_ok, token=None):
@@ -278,13 +304,15 @@ def requirement_detail(req, versions_ok, token=None):
     row = workbench.board_row(req)
     mats = workbench.materials(req)
     versions, stale = _history_of(req, token) if versions_ok and req["record_id"] else ([], None)
+    stages = _stages(req, stale, row, mats)
+    other = _place_files(stages, req)
     return {
         "scope": entries, "excluded": len(excluded),
         "capabilities": workbench.effective_capabilities(req),
         "research": workbench.parse_research(req),
         "sessions": workbench.sessions(req["record_id"]) if req["record_id"] else [],
         "materials": mats, "row": row, "versions": versions,
-        "stages": _stages(req, stale, row, mats),
+        "stages": stages, "other_files": other,
     }
 
 
