@@ -1,0 +1,37 @@
+design-brain/.claude-plugin/plugin.json
+  s_3f7143a917e2c1::t_4b6b1ab3eb7684 3
+design-brain/rules/formats.md
+  s_3f7143a917e2c1::t_7b8dc95e0f6561 12
+design-brain/scripts/board.py
+  s_3f7143a917e2c1::t_29236a7a891030 254,258,269-294,307-308,315
+design-brain/scripts/dashboard-copy.js
+  s_3f7143a917e2c1::t_98561222fb2856 434-443
+design-brain/scripts/dashboard-server.py
+  s_3f7143a917e2c1::t_494b7aec67cc2a 323-324,362
+design-brain/scripts/dashboard-template.html
+  s_3f7143a917e2c1::t_39aeed8cfd3f85 366-373,461,1382,1444,1510,1530,1640,1650,1658,1668,1672,1678,1688,1768-1771,1791,1852,1855-1856,1861-1863,1865-1866,1868-1880,1883,1885,1888,1890-1892,1894-1895,1899-1916,1919-1920,1922-1944,1946-1948,1950-1953,1958-1959,1962-1966,1968-1969,1972-1976,1979-1980,1982-1986,1995,2002-2003,2098,2211-2216,2218-2221,2224-2229,2232-2233,2238-2240,2326,2384-2385,2390,2396-2397,2476
+design-brain/scripts/schema.py
+  s_3f7143a917e2c1::t_ffb8d6cf15a3d5 136-137,171,236
+design-brain/scripts/selftest.py
+  s_3f7143a917e2c1::t_e075e98f6a386f 318,320-325,335-338,1033,1035-1054,1092,1107-1108
+design-brain/scripts/workbench.py
+  s_3f7143a917e2c1::t_9f919aa85c4c90 25-27,105,383-384,1253-1254,1259-1261,1268,1286,2470,2710-2711
+design-brain/skills/design-brain/SKILL.md
+  s_3f7143a917e2c1::t_c4df567f30002e 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "f4a04dc6eb093724a4ca025d168ee7bbb2ce54b1",
+  "prompts": {},
+  "sessions": {
+    "s_3f7143a917e2c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "48ba8a6c-a532-4c00-8df2-baffb2779699",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
