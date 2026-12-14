@@ -1480,6 +1480,105 @@ def check_proto_verify(root):
     shutil.rmtree(req)
 
 
+def check_map_engine(root):
+    import shutil
+
+    directory = SCRIPTS / "vendor" / "archify"
+    for name in ("engine.mjs", "NOTICE", "LICENSE", "LICENSE-MIT", "THIRD_PARTY_NOTICES.md"):
+        check((directory / name).is_file(), f"Missing Archify dependency: {name}")
+
+    node = shutil.which("node")
+    if not node or int(subprocess.check_output(
+            [node, "-p", "process.versions.node.split('.')[0]"], text=True, timeout=5)) < 18:
+        print("SKIP Requirement map SVG checks (Node.js 18+ unavailable)")
+        return
+    for filename, description in (
+        ("map-engine.test.mjs", "six offline renderers, localized SVG and input validation"),
+        ("requirement-map.test.mjs", "template, language, job previews and references"),
+    ):
+        with step("Requirement map: " + description):
+            result = subprocess.run(
+                [node, str(SCRIPTS / filename)], cwd=root,
+                capture_output=True, encoding="utf-8", timeout=30,
+            )
+            # Node can echo an entire minified source line before the useful error.
+            check(result.returncode == 0, result.stderr[-3000:] or f"{filename} failed")
+
+    with step("Requirement map: Discovery preview, publication, refresh, dashboard and history"):
+        check_map_workflow(root, node)
+
+
+def check_map_workflow(root, node):
+    import history
+    import workbench
+
+    folder = root / "workspaces" / workbench.new_requirement("Map check", "Report tools", "2027-Q1")
+    status = (folder / "status.md").read_text(encoding="utf-8")
+    req_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", status, re.M)[1]
+    source = folder / "discovery.md"
+    page = folder / "requirement-map.html"
+    drawing, preview = root / "map.json", root / "preview.html"
+    guide = (SCRIPTS / "runtime/requirement-map.md").read_text(encoding="utf-8")
+    spec = json.loads(re.search(r"```json\n(.*?)\n```", guide, re.S)[1])
+    spec.pop("jobs")
+    drawing.write_text(json.dumps(spec), encoding="utf-8")
+    source.write_text("### J10 · Must · Retry an export\r\n- *Threat:* Lost filters.\r\n", encoding="utf-8")
+    workbench.set_profile("Document language", "English")
+    command = [node, str(SCRIPTS / "requirement-map.mjs"), "--root", str(root), "--discovery", str(source)]
+
+    def run(*args, error=""):
+        result = subprocess.run([*command, *args], cwd=root, capture_output=True, encoding="utf-8", timeout=15)
+        if error:
+            check(result.returncode and error in result.stderr, f"Expected failure: {error}. {result.stderr[-300:]}")
+            return
+        check(result.returncode == 0, result.stderr[-500:])
+        return json.loads(result.stdout)
+
+    def assert_state(expected):
+        check(run("--check")["status"] == expected, f"Wrong CLI map status, expected {expected}")
+        req = record(dashboard_data(root), "requirements", req_id)
+        asset = next(f for f in req["files"] if f["label"] == "Requirement map")
+        check(asset["map_source"] == expected, f"Wrong dashboard map status: {asset}")
+        research = next(n for n in req["detail"]["stages"] if n["stage"] == "research")
+        check(page.name in research["files"], "Map missing from Discovery stage")
+        return research
+
+    render = ["--input", str(drawing), "--output", str(preview)]
+    publish = ["--input", str(drawing), "--publish", str(preview)]
+    check(run("--check")["status"] == "missing", "Expected no map yet")
+    page.write_text("Old map", encoding="utf-8")
+    assert_state("legacy")
+    run(*render)
+    check(page.read_text(encoding="utf-8") == "Old map", "Preview overwrote the original")
+    run(*publish)
+    first = page.read_bytes()
+    check(first == preview.read_bytes() and b"Lost filters." in first, "Published map missed the reviewed content")
+    if history.git_available():
+        history.snapshot(str(root), req_id, stage="research", trigger="milestone pause-1", summary="First discovery")
+    workbench.set_profile("Prototype language", "Chinese")
+    assert_state("current")
+    workbench.set_profile("Document language", "Chinese")
+    assert_state("changed")
+    run(*publish, error="no longer matches")
+    workbench.set_profile("Document language", "English")
+    source.write_text(source.read_text(encoding="utf-8").replace("Lost filters.", "Lost selection."), encoding="utf-8")
+    assert_state("changed")
+    run(*publish, error="no longer matches")
+    check(page.read_bytes() == first, "Old map was lost after rejected updates")
+    run(*render)
+    run(*publish)
+    check(b"Lost selection." in page.read_bytes(), "Updated task did not reach the map")
+    if history.git_available():
+        history.snapshot(str(root), req_id, stage="research", trigger="designer", summary="Refresh map",
+                         affects=[page.name])
+        check(history.show(str(root), req_id, "v1", page.name) == first, "Earlier map was lost from history")
+    research = assert_state("current")
+    if history.git_available():
+        check(len(research["history"][page.name]) == 2, "Dashboard lost the map revision")
+    check((folder / "status.md").read_text(encoding="utf-8") == status, "Drawing changed status")
+    check(set(folder.iterdir()) == {source, page, folder / "status.md"}, "Unexpected map artifacts")
+
+
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
     started = monotonic()
@@ -1502,6 +1601,7 @@ def main():
             check_dashboard_backend(root)
             check_studio(root)
             check_proto_verify(root)
+            check_map_engine(root)
     except Exception as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1

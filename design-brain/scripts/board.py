@@ -5,6 +5,7 @@ requirement folders under workspaces/ that hold a status.md (and the names of th
 .design-brain/connectors.json, and personal/profile.md (name, language, and timezone).
 No data lives in this script; everything on the page comes from those files.
 """
+import hashlib
 import json
 import os
 import re
@@ -327,6 +328,20 @@ def settings_data():
             "doctor": report}
 
 
+def map_source_state(folder, language):
+    """Compare map inputs on refresh. Legacy maps carry no provenance."""
+    try:
+        with open(os.path.join(folder, "requirement-map.html"), "rb") as page:
+            source = re.search(rb'<meta name="design-brain-source" content="([a-f0-9]{64})"', page.read(1024))
+        if not source:
+            return "legacy"
+        with open(os.path.join(folder, "discovery.md"), "rb") as document:
+            digest = hashlib.sha256((language + "\n").encode("utf-8") + document.read()).hexdigest()
+        return "current" if source[1].decode("ascii") == digest else "changed"
+    except OSError:
+        return "unavailable"
+
+
 def build_data():
     today = date.today()
     name = owner()
@@ -351,12 +366,16 @@ def build_data():
     build_requirements(reqs, items, decisions)
     versions_ok, history_reason = _history_state()
     token = _history_token() if versions_ok else None
+    profile = read(workbench.PROFILE)
+    language = workbench.profile_settings(profile)["Document language"] or "—"
     for r in reqs:
+        for asset in r.get("files", []):
+            if asset["label"] == "Requirement map":
+                asset["map_source"] = map_source_state(os.path.join(workbench.WORKSPACE, r["folder"]), language)
         r["detail"] = requirement_detail(r, versions_ok, token) if r["folder"] else None
     outputs = parse_outputs()
     rows, _, _ = workbench.parse_snapshot()
     products = sorted(set(workbench.products()) | {r["section"] for r in rows if r["section"] not in ("", "—")})
-    profile = read(workbench.PROFILE)
     timezone_field = re.search(r"^- Timezone:[ \t]*(.+)$", profile, re.M)
     timezone = timezone_field[1].strip() if timezone_field else ""
     return {

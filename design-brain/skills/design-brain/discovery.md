@@ -91,7 +91,7 @@ Use these sections in this order and translate section headings into the output 
 - **Summary:** 3–5 sentences: what changes for whom, the core capability, what is settled, and the single biggest open question and when it will be decided. Add the *Terms* line here when needed. Someone who reads only this paragraph should still retell the requirement correctly.
 - **Problem:** one sentence from the user's perspective, without a solution: what the jobs below have in common. When the jobs belong to different roles, write it for the role of the Must jobs.
 - **Decide first:** *(only when one open question changes several jobs or the whole design)* the question, the options side by side with their benefits and costs, and the questions to ask, with whom and when. Jobs then refer to it instead of repeating it.
-- **Jobs to be done:** one entry per job, numbered J1, J2, … so later files can cite them. Start each heading with its priority: **Must** (this design must solve it) or **Should** (this design may also solve it). List Must jobs first. Each entry has:
+- **Jobs to be done:** give each job a stable ID so later files can cite it. Use headings like `### J1 · Must · Recover a failed export` with the title in the document language. List **Must** jobs (this design must solve them) before **Should** jobs (this design may also solve them). Preserve IDs when revising. Write each part as a bullet like `- *Today:* …` so task previews can reuse it. Each entry has:
   - *Job story:* "As a [role], when [trigger], I want to [task], so that [outcome or decision]." No interface or solution in it.
   - *Today:* who does it, with what method or workaround, and the step where they most often get stuck. Each product fact links its Technical Library page or is marked unconfirmed; workarounds learned from the user or from Zoom name their source and are not written as product facts.
   - *Threat:* what the user worries about and how that worry changes what they do, and so what the design must also show or allow. Example: a supervisor fears mistaking a holiday wait-time swing for a staffing problem, so they go back to the raw report to check; the design must show the time range and the comparison baseline, not only flag the anomaly.
@@ -127,17 +127,21 @@ Review the document before finishing:
 
 ## 5. Draw the requirement map
 
-Follow the Requirement map section of `<plugin>/skills/show-me/SKILL.md` to draw `requirement-map.html` from the finished `discovery.md`. If its retell check shows that `discovery.md` itself is unclear (not just the figure), fix `discovery.md` first, then the map. If the map cannot be built, tell the designer why in one sentence and continue to Pause 1.
+Run the Requirement map section of `<plugin>/skills/show-me/SKILL.md` on the final `discovery.md`, including after revisions. Work in the same requirement folder. Check the map against this revision even if an HTML file already exists. Fix any ambiguity in Discovery within the agreed scope first, then redraw from the corrected text. Never fill gaps with guessed decisions.
+
+Return the result to the calling workflow. For a revision outside a Discovery review, keep the caller's existing confirmation and version schedule. For initial Discovery and re-entry at Discovery, continue below even if rendering failed.
 
 ## Pause 1
 
-Tell the user that `discovery.md` and `requirement-map.html` are ready (link both) and Design comes next, then wait for confirmation. They confirm the two together; if they change `discovery.md`, update the map to match. If an unconfirmed item can only be answered by a PM or engineer, offer to use `to-questionnaire` and save the questionnaire in this requirement folder.
+Link the current `discovery.md`. If the map succeeded, link `requirement-map.html` and ask the designer to confirm them together. If the map is unavailable, explain why, mention any older copy left in place and ask them to confirm Discovery alone. Never present an old file as this revision. Mention any skipped checks. State that Design comes next, then wait.
 
-After confirmation, write the settled constraints to the requirement's `decisions.md`, save a formal version (`--stage research --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions), then read [design.md](design.md).
+If the designer changes Discovery at this pause, repeat step 5 and present the revised result before proceeding. A visual correction alone changes only the map. If an unconfirmed item can only be answered by a PM or engineer, offer to use `to-questionnaire` and save the questionnaire in this requirement folder.
+
+After confirmation, write the settled constraints to the requirement's `decisions.md`, save one formal version (`--stage research --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions) and refresh the dashboard. Include only changed files in `--affects`. Mention an unavailable map in the version summary if an older copy remains. Then read [design.md](design.md).
 
 **Writing settled constraints.** Confirming `discovery.md` confirms its list of settled constraints; write only the ones still in the confirmed file. Follow `<plugin>/rules/record-keeping.md` section 6 and the decision format in `<plugin>/rules/formats.md`:
 
 - Create `decisions.md` with its header if missing. Before adding one, search the file for the same decision (a meeting follow-up or morning brief may have recorded it from the same source); if it exists, add only new details to that entry with a date.
 - One entry per constraint, dated the day it was decided: Decided by, Source (the link from line B), Points, Impact (what it constrains in the design), `- Status: Not in design yet`, and `- Update: YYYY-MM-DD · design-brain discovery · recorded from discovery.md`.
 - If it overturns an older entry, mark the older one per section 6; never delete it.
-- Then regenerate the dashboard: `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If either step fails, tell the designer why and continue.
+- After the snapshot, regenerate the dashboard with `python3 "<plugin>/scripts/build-dashboard.py" --root .`. If a record, history or dashboard step fails, tell the designer why and continue.

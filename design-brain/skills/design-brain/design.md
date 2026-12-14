@@ -133,7 +133,7 @@ A revision changes an existing design because of new information: a PM suggestio
 
 | The new information changes… | Re-enter at | Then |
 |---|---|---|
-| users, jobs, success criteria, threats, the problem | Discovery (update `discovery.md`) | Pause 1 again, then `ux-flow.md`, low fidelity, Pause 2 |
+| users, jobs, success criteria, threats, the problem | Discovery (update `discovery.md` and run [step 5](discovery.md#5-draw-the-requirement-map) for its map) | Pause 1 again, then `ux-flow.md`, low fidelity, Pause 2 |
 | information architecture, entry points, the core path | direction (redraw the affected part of `wireframes.html`, settle it with the designer) | `ux-flow.md`, low fidelity, Pause 2 |
 | steps, states, edge cases | flow (`ux-flow.md`) | low fidelity (and high fidelity if it exists), Pause 2 |
 | only interface, copy, visuals | low fidelity, or high fidelity when only it changes | Pause 2 for low fidelity; none for high fidelity only |

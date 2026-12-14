@@ -35,6 +35,9 @@ When the designer shares a link to this requirement's Figma file, PRD, Jira tick
 
 ## Route
 
+- **Map only:** to draw, redraw, translate to the current document language or upgrade an existing requirement map, locate the existing requirement and follow the Requirement map section of `<plugin>/skills/show-me/SKILL.md` directly. Skip intake, new discussions, track selection and design changes. Opening a map alone does not regenerate it.
+- **Keep Discovery and its map together:** whenever you write or revise `discovery.md`, including agreed discussion updates and Apply changes, run [Discovery step 5](discovery.md#5-draw-the-requirement-map) once after the final edit and before the next handoff or snapshot. Respect requests to edit only specific files and the explicit restore scope in Versions. If the map is excluded, leave it alone and flag any mismatch.
+
 - **Before creating a folder:** search `workspaces/` for an existing folder whose `status.md` title matches this requirement. Chief of Staff creates such folders with only `status.md` inside. If one exists, work in it instead of creating a second folder, and read its `status.md` first for background (owner, roadmap link, current situation).
 - **Create the folder** with `python3 "<plugin>/scripts/workbench.py" new --root . --name "<requirement name>" --product "<product line>"`. Use the exact roadmap title when available. Add `--quarter <YYYY-QN>` with the quarter from the snapshot or the designer (see Requirement folder; `--quarter ""` only when they say it has none) and `--slug <short-name>` for a specific folder name. The command creates `status.md` (Column `In progress`) so the card appears on the dashboard. To add status to an older folder, pass its product line and folder name as `--slug`, and its quarter or `--quarter ""` if it sits directly under the product line. Use the command for every new `status.md`. If the command says a card already exists, use its folder. If it fails for another reason, tell the designer why and continue the design work.
 - **Record shared links right away:** whenever the designer includes a Figma, PRD, Jira, or spec link, attach it to the requirement with `workbench.py link` (see Requirement folder) before starting the track.
@@ -62,7 +65,7 @@ When the designer shares a link to this requirement's Figma file, PRD, Jira tick
 
 Pause for user confirmation at most twice:
 
-1. **Standard:** after writing `discovery.md`. **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1 (only one brief clarification round if needed, then straight to the prototype).
+1. **Standard:** after writing `discovery.md` and attempting its map ([Discovery](discovery.md) → Pause 1). **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1 (only one brief clarification round if needed, then straight to the prototype).
 2. After clicking through the low-fidelity prototype yourself.
 
 At each pause, say what you produced and what comes next. Continue directly between pauses.

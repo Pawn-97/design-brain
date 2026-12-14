@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: Create a concise visual explanation of a hard-to-understand output, draw a requirement map (requirement-map.html) from discovery.md, or assemble a presentation-ready critique walkthrough page (walkthrough.html) from a requirement folder.
+description: Create a concise visual explanation of a hard-to-understand output, draw or refresh a requirement map (requirement-map.html) from discovery.md, or assemble a presentation-ready critique walkthrough page (walkthrough.html) from a requirement folder.
 disable-model-invocation: true
 ---
 
@@ -80,36 +80,15 @@ Save it as `show-me-<topic>.html` in the current requirement folder, or in the w
 
 ## Requirement map (`requirement-map.html`)
 
-When `discovery.md` is written (Discovery calls this section before Pause 1), or when the designer asks for a **requirement map** or to "draw the whole requirement", turn that requirement's `discovery.md` into one self-contained HTML file saved as `requirement-map.html` in the requirement folder. The dashboard lists it under Design assets as **Requirement map**.
+Use for Discovery step 5 or when the designer asks to draw, refresh or upgrade the whole requirement. Read the current requirement's `discovery.md` and document language. If the document is missing, say what is needed and leave existing files untouched. For a map-only request, preserve Discovery, decisions, status and prototypes. Do not restart research or advance to Design.
 
-The reader is a colleague who was not in any of the conversations. After paging through the map, they should retell the requirement correctly: what is being built, for whom, why, what is settled, what is still open, and what is out of scope. Pictures carry what prose buries: design requirements drawn as their own boxes get retold; the same requirements inside a job paragraph get dropped.
+Follow **[Author a requirement map](../../shared/requirement-map.md)**, including the source check, preview, retell, interaction checks and publication. The general HTML examples above do not apply. When replacing an existing map in Codex, first run `python3 "<plugin>/scripts/workbench.py" history autosave --root .` unless already saved before this edit. Keep version history optional as in the design-brain skill.
 
-**Pick the figures.** Draw only what `discovery.md` contains, usually 2–5 figures, in this order:
+- **Called from Discovery or a revision:** return the outcome to the caller, who handles confirmation and formal history. Do not create an extra milestone.
+- **Standalone:** link the published file. For a successful redraw of an already versioned requirement, save one research snapshot using [Versions](../design-brain/SKILL.md#versions) with `--trigger designer --affects requirement-map.html` and a short summary. A map alone never confirms Discovery.
+- **On failure:** report the reason, leave the last map in place and warn it may be out of date. Never claim a successful refresh or fall back to hand-written HTML.
 
-| Draw | When `discovery.md` has | Shows |
-| --- | --- | --- |
-| Before / after | Problem, and Today of the Must jobs | Today's steps and where they get stuck, next to the new path; who uses it and who enables it |
-| Flow with trust points | Jobs with Threats | One end user's path from asking to getting the result, drawn as steps joined by arrows (see Flow below) |
-| Fork | A Decide first section | The question, who decides and when, the options side by side (benefit and cost), and what the choice decides downstream |
-| Scope | Must, Should, and Out of scope, or open boundary questions | Must inside Should, Out of scope apart, neighboring Zoom products apart from both, and only the open questions that block design, on the edge |
-
-Skip a figure whose content is not in `discovery.md`. Don't draw screens or states the design has not reached.
-
-**Flow.** Follow the end user of the Must jobs through one attempt, from the trigger to the result they act on; when several Must jobs share that path, draw it once and tag each step with its J-IDs. Join the steps with arrows. Draw each place where the path is blocked or fails as a side branch from the step where it happens, labeled with what the user sees and what they can do next. When `discovery.md` has no interface copy, write the design requirement instead ("says the admin has not enabled the app") and never invent UI text. Admin-only work (setup, monitoring) goes on a branch or in another figure, not in the main path. Put each Threat's design requirement in its own green box beside the step it protects.
-
-**Keep boxes short.** One plain sentence per box, about 20 Chinese characters or 12 English words, plus its J-ID. Details stay in `discovery.md`; a box that needs a second line of explanation is two points or too much.
-
-**Stay faithful.** Every box traces to a section or J-ID in `discovery.md`; add no facts, people, or dates it does not have. Use the same words as `discovery.md` and its *Terms* line. Draw unconfirmed items with a dashed amber border. A step that holds only under one option of an open question (for example, users connect their own account only under option 1) also gets the dashed amber border, plus "depends on figure N". When a whole grouping is still unconfirmed (for example, the Must/Should split awaits the designer), say so in that figure's caption instead of dashing every box. Write prose in the document language set in `personal/profile.md`; keep product terms, UI strings, and quoted user questions exactly as `discovery.md` writes them.
-
-**Lay it out as slides.** One figure per screen, switched with Left/Right keys and a bottom row of named buttons; the URL hash (`#2`) opens a figure directly. Each screen repeats a header with the requirement name and ID, two sentences rebuilt from the Summary (what is being built and for whom; the biggest open question and when it will be decided), and a legend with five kinds: solid = settled or in scope; dashed amber = unconfirmed or depends on an open question; green = design requirement that builds trust; grey = out of scope; dotted blue-grey = existing neighbor (a Zoom product next to this requirement, neither in nor out of scope). Unconfirmed wins over every other style: a neighbor whose role is unconfirmed is dashed amber. Each figure has a short title and a one-sentence caption. Build boxes and arrows with plain HTML and CSS (inline SVG is fine). Load nothing from the network: no Mermaid or other script CDNs, no web fonts.
-
-**Check before showing it:**
-
-- Open it in the host's browser tool: no console errors, every figure reachable by keys and buttons.
-- At 1440 px and 375 px wide nothing overflows horizontally and no text is clipped.
-- Screenshot each figure at 1440×900 and give only the screenshots to a fresh subagent with no context: "Retell this requirement in at most 400 words: what is being built, for whom, why, what is settled, what is open, and what is out of scope." Compare the retelling with the Summary, the Must jobs' Threats, and Out of scope in `discovery.md`. If it misses or distorts a point, fix the figure that should carry it (usually by giving that point its own box) and check again.
-
-Then give the designer a clickable link and rebuild the dashboard (`python3 "<plugin>/scripts/build-dashboard.py" --root .`).
+After either outcome run `python3 "<plugin>/scripts/build-dashboard.py" --root .` so the Discovery stage shows the current files and any warning. Report dashboard or history issues separately from the map result.
 
 ## Critique walkthrough (`walkthrough.html`)
 

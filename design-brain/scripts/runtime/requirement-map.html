@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="__LANG__">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="design-brain-source" content="__SOURCE__" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>__TITLE__</title>
+    <style>
+      __CSS__
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="10" fill="#464cd5" />
+          <path
+            d="M8 9h3q5 0 5 6v2q0 6 5 6h3M8 23h3q5 0 5-6v-2q0-6 5-6h3"
+            stroke="#fff"
+            stroke-width="2.2"
+          />
+          <g fill="#fff">
+            <circle cx="8" cy="9" r="2.5" />
+            <circle cx="24" cy="9" r="2.5" />
+            <circle cx="8" cy="23" r="2.5" />
+            <circle cx="24" cy="23" r="2.5" />
+          </g></svg
+        >Design Brain<span class="crumb" data-text="Requirement map"></span>
+      </div>
+      <div class="tools">
+        <button class="ctl" id="jobs" data-do="jobs">
+          <i data-i="list"></i><span data-text="User tasks"></span><span class="cnt" id="count"></span>
+        </button>
+        <button class="ctl" id="scope" data-do="scope">
+          <i data-i="layers"></i><span data-text="Scope &amp; decisions"></span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="top">
+        <h1 id="name"></h1>
+        <span class="phase" id="phase"></span>
+      </div>
+      <p class="desc" id="description"></p>
+      <section>
+        <nav>
+          <div class="tabs" id="tabs"></div>
+          <div class="row navkeys">
+            <button class="square" data-label="Previous view" data-do="prev"><i data-i="left"></i></button>
+            <span id="page" class="kicker"></span>
+            <button class="square" data-label="Next view" data-do="next"><i data-i="right"></i></button>
+          </div>
+        </nav>
+        <div class="workspace">
+          <div class="canvas">
+            <div class="intro">
+              <h2 id="title"></h2>
+              <p id="summary"></p>
+            </div>
+            <div class="viz" id="viz"></div>
+            <div class="mobile" id="mobile"></div>
+            <div class="foot">
+              <div class="legend" id="legend"></div>
+              <div class="row" id="zoom">
+                <button class="square" data-label="Zoom out" data-do="minus">−</button>
+                <button data-do="fit" data-text="Fit"></button>
+                <button class="square" data-label="Zoom in" data-do="plus">+</button>
+              </div>
+              <div class="hint">
+                <i data-i="pointer"></i><span data-text="Select a node to preview its details"></span>
+              </div>
+            </div>
+          </div>
+          <aside id="side" aria-live="polite"></aside>
+        </div>
+      </section>
+      <footer>
+        <span id="identity"></span
+        ><span class="keyhelp"
+          ><span class="key">←</span> <span class="key">→</span>
+          <span data-text="Switch views"></span></span
+        ><span>Archify × Design Brain</span>
+      </footer>
+    </main>
+    <dialog class="sheet" id="modal" aria-labelledby="mt">
+      <div class="dh row spread">
+        <div class="row">
+          <button class="square" id="back" data-label="Back" data-do="back"><i data-i="left"></i></button>
+          <b id="mt"></b>
+        </div>
+        <button class="square" data-do="close" data-label="Close"><i data-i="close"></i></button>
+      </div>
+      <div class="db" id="body"></div>
+    </dialog>
+    <script type="application/json" id="map-data">
+      __DATA__
+    </script>
+    <script>
+      __JS__;
+    </script>
+    __NOTICES__
+  </body>
+</html>

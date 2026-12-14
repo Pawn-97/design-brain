@@ -2199,8 +2199,11 @@ function outputCards(r, n) {
     const file = r.files.find(x => x.path === path);
     const hist = (n.history || {})[f] || [];
     const top = hist[0];
-    cards.push({ when: file?.mtime || top?.date || "", html: fileCard({ name: rel, path, fresh: true,
-      meta: esc(whenText(file?.mtime || top?.date || "")), desc: histDesc(top) }) });
+    const warning = file?.map_source === "changed" ? t("Discovery or its language changed. Redraw this map.")
+      : file?.map_source === "legacy" ? t("Earlier map. Check it against Discovery.")
+      : file?.map_source === "unavailable" ? t("Could not verify this map against Discovery.") : "";
+    cards.push({ when: file?.mtime || top?.date || "", html: fileCard({ name: rel, path, fresh: !warning,
+      meta: esc(whenText(file?.mtime || top?.date || "")), desc: warning || histDesc(top) }) });
     hist.slice(1).forEach(h => cards.push({ when: h.date, html: fileCard({ name: rel, path: h.path, old: h.version, id: r.record_id,
       meta: esc(whenText(h.date)), desc: histDesc(h) }) }));
   }
