@@ -12,9 +12,12 @@ import re
 import sys
 from datetime import date, datetime, timedelta
 
+import asset_health
+import draft
 import history
 import identity
 import workbench
+from wb_records import read_batch, _read as read
 import workspace
 from workspace import IS_CODEX
 
@@ -28,13 +31,6 @@ PAGE = os.path.join(ROOT, "dashboard.html")
 OUTPUT_TYPES = {"meeting-prep": "Meeting prep", "message-draft": "Message drafts"}
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 STAGE_LABELS = ("Discovery", "Wireframes", "UX flow", "Lo-fi prototype", "Lo-fi reviews", "Hi-fi prototype")
-
-
-def read(path):
-    if not os.path.exists(path):
-        return ""
-    with open(path, encoding="utf-8") as f:
-        return f.read()
 
 
 def owner():
@@ -100,6 +96,14 @@ def build_requirements(reqs, items, decisions):
         r["closed_items"] = [i["id"] for i in linked_items if not i["open"] and not i["proposed"]]
         r["open_decisions"] = [d["id"] for d in linked_decisions if d["open"]]
         r["decisions"] = [d["id"] for d in linked_decisions]
+        for old in r["legacy_inputs"]:
+            # Never infer an outcome. Only connect a unique direct source on the same requirement.
+            matches = [(kind, row) for kind, rows in (("decision", linked_decisions), ("feedback", r["feedback"]))
+                       for row in rows if row["source"].startswith("https://")
+                       and row["source"] in re.findall(r"https://[^\s)]+", old["text"])]
+            if len(matches) == 1:
+                kind, row = matches[0]
+                old["related"] = {"kind": kind, "id": row["id"], "title": row.get("title") or row.get("summary")}
         file_labels = {f["label"] for f in r.get("files", []) if f.get("label")}
         r["stages"] = [label in file_labels for label in STAGE_LABELS]
         r["pending_feedback"] = sum(
@@ -122,9 +126,9 @@ def _is_mine(designer, names):
     return any(re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", designer) for n in names if n)
 
 
-def build_backlog(reqs, my_names):
+def build_backlog(reqs, my_names, snapshot=None):
     """Roadmap requirements assigned to the designer that have no card yet (and are not completed)."""
-    rows, quarter, _ = workbench.parse_snapshot()
+    rows, quarter, _ = snapshot or workbench.parse_snapshot()
     names = {r["name"] for r in reqs}
     started = {workbench.roadmap_row_name(r["roadmap"]) for r in reqs} - {""}   # survives renaming the card
     normed = {workbench.norm_name(r["name"]) for r in reqs}
@@ -230,7 +234,7 @@ def _history_of(req, token):
     key = (token, req["record_id"], req["folder"], present)
     if token is None or key not in _HISTORY_CACHE:
         try:
-            value = (history.list_versions(ROOT, req["record_id"])["versions"], history.stale(ROOT, req["record_id"]))
+            value = (history.list_versions(ROOT, req["record_id"])["versions"], history.stale(ROOT, req["record_id"], folder="workspaces/" + req["folder"]))
         except (history.HistoryError, OSError, ValueError):
             value = ([], None)
         if token is None:
@@ -293,27 +297,22 @@ def _place_files(nodes, req):
     return other
 
 
-def requirement_detail(req, versions_ok, token=None):
-    """Detail-page data for a requirement with a folder (v2.2): scope, capabilities, research, the board row,
-    materials, formal versions, flow-chart stages, and linked conversations."""
+def requirement_detail(req, versions_ok, token=None, rows=None):
+    """Research, access, board, materials, versions and conversations for one requirement."""
     md = read(os.path.join(workbench.WORKSPACE, req["folder"], "status.md"))
-    entries, _ = workbench._scope_entries(md)
-    try:
-        excluded = workbench.excluded(req)
-    except ValueError:
-        excluded = []
-    row = workbench.board_row(req)
+    row = workbench.board_row(req, rows)
     mats = workbench.materials(req)
     versions, stale = _history_of(req, token) if versions_ok and req["record_id"] else ([], None)
     stages = _stages(req, stale, row, mats)
-    other = _place_files(stages, req)
+    linked = {ref["path"] for ref in req.get("explorations", [])}
+    other = [p for p in _place_files(stages, req) if p not in linked]
     return {
-        "scope": entries, "excluded": len(excluded),
-        "capabilities": workbench.effective_capabilities(req),
+        "capabilities": workbench.effective_capabilities(req, status_text=md),
         "research": workbench.parse_research(req),
         "sessions": workbench.sessions(req["record_id"]) if req["record_id"] else [],
         "materials": mats, "row": row, "versions": versions,
         "stages": stages, "other_files": other,
+        "health": asset_health.inspect_assets(ROOT, req, versions, stages),
     }
 
 
@@ -342,11 +341,13 @@ def map_source_state(folder, language):
         return "unavailable"
 
 
+@read_batch()
 def build_data():
     today = date.today()
     name = owner()
     with workbench.workspace_lock():
         reqs = workbench.parse_requirements()
+        explorations = draft.catalog(reqs)
         items = workbench.parse_items()
         decisions = workbench.parse_decisions(reqs)
         for req in reqs:
@@ -366,15 +367,22 @@ def build_data():
     build_requirements(reqs, items, decisions)
     versions_ok, history_reason = _history_state()
     token = _history_token() if versions_ok else None
+    snapshot = workbench.parse_snapshot()
+    rows = snapshot[0]
     profile = read(workbench.PROFILE)
     language = workbench.profile_settings(profile)["Document language"] or "—"
     for r in reqs:
         for asset in r.get("files", []):
             if asset["label"] == "Requirement map":
                 asset["map_source"] = map_source_state(os.path.join(workbench.WORKSPACE, r["folder"]), language)
-        r["detail"] = requirement_detail(r, versions_ok, token) if r["folder"] else None
+        r["detail"] = requirement_detail(r, versions_ok, token, rows) if r["folder"] else None
+    by_id = {r["id"]: r for r in reqs}
+    for decision in decisions:
+        req = by_folder.get(decision["src"]) or by_id.get(decision["requirement_id"])
+        if req and req.get("detail") and decision.get("record_id"):
+            decision["checks"] = [c for c in req["detail"]["health"]["checks"]
+                                  if c["decision"] == decision["record_id"]]
     outputs = parse_outputs()
-    rows, _, _ = workbench.parse_snapshot()
     products = sorted(set(workbench.products()) | {r["section"] for r in rows if r["section"] not in ("", "—")})
     timezone_field = re.search(r"^- Timezone:[ \t]*(.+)$", profile, re.M)
     timezone = timezone_field[1].strip() if timezone_field else ""
@@ -393,11 +401,11 @@ def build_data():
         "today": parse_today(),
         "field_issues": field_issues,
         "requirements": reqs, "items": items, "decisions": decisions,
-        "backlog": build_backlog(reqs, [name] + identity.profile_aliases(ROOT)), "products": products,
-        "pending_notes": workbench.pending_notes(),
+        "backlog": build_backlog(reqs, [name] + identity.profile_aliases(ROOT), snapshot), "products": products,
+        "pending_notes": workbench.pending_notes(reqs),
         "types": [[k, v] for k, v in OUTPUT_TYPES.items() if any(o["type"] == k for o in outputs)]
                  + sorted({(o["type"], o["type_name"]) for o in outputs if o["type"] not in OUTPUT_TYPES}),
-        "outputs": outputs,
+        "outputs": outputs, "explorations": explorations,
         "board_read_at": workbench.snapshot_read_at(),
         "history": {"ok": versions_ok, "reason": history_reason},
         "settings": settings_data(),
@@ -408,6 +416,7 @@ def write_page(data=None):
     """Fill the template with the data and write dashboard.html in the workspace root."""
     data = data or build_data()
     tpl = read(TEMPLATE).replace("/*__COPY__*/", read(COPY), 1)
+    tpl = tpl.replace("/*__EXPLORATIONS__*/", read(os.path.join(workbench.PLUGIN, "scripts/dashboard-explorations.js")), 1)
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     with open(PAGE, "w", encoding="utf-8") as f:
         f.write(tpl.replace("/*__DATA__*/null", payload, 1))

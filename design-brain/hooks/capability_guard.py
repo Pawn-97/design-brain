@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude PreToolUse hook: enforce a requirement's capability switches. Never blocks anything else.
 
-When this conversation works on a requirement (`workbench.py scope list` recorded it in
+When this conversation works on a requirement (`workbench.py context` recorded it in
 .design-brain/active-requirements.json, at most ACTIVE_HOURS ago), deny the tools of a capability that is Off
 for that requirement: "Zoom assets" -> Zoom connector tools; "Online data" -> shell commands that run a data
 tool (mms-semantic-cli, mms-dashboard-cli, mms-telemetry-cli). The check runs for subagents too: they share
@@ -71,18 +71,18 @@ def decision(data):
     sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
     import workbench
     req_id = workbench.active_requirement(str(data.get("session_id") or ""), root)
-    if not req_id:
-        return None
-    req = workbench.resolve_requirement(req_id, workbench.parse_requirements())
-    if not req or not req.get("folder"):
-        return None
-    if workbench.effective_capabilities(req)[capability]["value"] != "Off":
-        return None
-    reason = (f"Design Brain: the {capability} capability is Off for {req_id} ({req['name']}), so this tool is blocked "
-              f"in this conversation. Do not try another way to get this information. Record {LINES[capability]} as Off in "
-              f"research.md and continue without it. The designer can turn it on with: workbench.py capability "
-              f"--scope requirement --requirement {req_id} --name \"{capability}\" --value On. If this call is not "
-              f"for {req_id} (other work in the same conversation), run `workbench.py active --clear` and retry.")
+    try:
+        candidates = [r for r in workbench.parse_requirements(assets=False, archived=False)
+                      if r["id"] == req_id or "ws:" + r["folder"] == req_id] if req_id else []
+        req = candidates[0] if len(candidates) == 1 else None
+        if (not req_id or req) and workbench.effective_capabilities(req)[capability]["value"] == "On":
+            return None
+    except (OSError, ValueError):
+        pass  # Missing or unreadable permissions cannot authorize this source.
+    target = req_id or "this workspace"
+    reason = (f"Design Brain: {capability} is disabled or access could not be verified for {target}. "
+              f"Skip {LINES[capability]} and report the gap. Do not retry via another tool. "
+              "When leaving a requirement, run workbench.py active --clear.")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": reason}}
 

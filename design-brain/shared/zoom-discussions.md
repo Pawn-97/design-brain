@@ -13,15 +13,9 @@ Use the Zoom connector's tools. If they are not available in this session (`sear
 - **My Notes:** `search` with datasource `zoom_my_notes`; many meetings have My Notes but no summary. Read a note with `my_notes_get_note_content`. My Notes are the designer's own notes: a line may be quoted verbatim (mark it `My Notes`).
 - **Zoom Docs:** `search` with datasource `zoom_canvas`; read candidate requirement docs, specs, and PRDs with `get_file_content` (`markdown` format). Large results are saved to a file; read only the parts you need.
 
-## Scope first, then keywords
+## Source selection
 
-The caller passes the requirement's scope (`## Scope` in `status.md`): confirmed and proposed people, channels, meeting series, and docs, plus keywords. Search in this order and stop adding results once the groups below are full:
-
-1. **Links you were given**, whatever their date: the request, `status.md` (Roadmap, Discussion, Assets, scope links), `materials/` and `INPUT.md` if present.
-2. **In scope**, confirmed entries before proposed ones: messages in the listed channels and in direct chats with the listed people; the listed meeting series (summaries and My Notes); the listed docs. Use names when an entry has no link.
-3. **Keyword fallback:** the requirement name, its board row name, and the keywords, across all meetings, chats, My Notes, and docs.
-
-Tag every result `in scope` (it came from step 1 or 2) or `keyword` (step 3). For each proposed scope entry, also report whether it produced any result (`hit` / `no hit`), so the caller can update the scope. Never search entries the caller lists as excluded.
+Respect the request's boundaries. Start with supplied links, the requirement's linked assets and confirmed references. Never search excluded sources, even through another tool. Historical candidates are not references. Only when a wider search is permitted, use the requirement name and product terms to find related material. Label direct references `in scope` and broader matches `keyword`. Report the actual scope and gaps.
 
 ## Window
 
@@ -38,7 +32,7 @@ Use the designer's timezone; convert to UTC when calling the tools.
 2. **Open questions.** Disagreements, options still on the table, "suggest / could consider / discuss next time", and settled points later questioned. Say who holds which view. These become questions for the designer. Tag an unsettled design review point from a meeting or chat as `Review feedback (Meeting)` or `Review feedback (Chat)`, with the direct source link, so the caller can record it under the requirement.
 3. **People and materials.** Who is involved and in what role (PM, engineering lead, other designer), and docs, specs, or recordings worth opening.
 
-**4. Scope.** Proposed entries with `hit` or `no hit`; new people, channels, meeting series, or docs that clearly belong to this requirement, as `Kind · name · link (if known) · role (people) · why`; at most 5 new ones.
+**4. Coverage.** Identify sources and search terms used, material gaps and dates.
 
 **5. Status per source.** One line each for Meeting, Chat, My Notes, Doc: `OK`, `No results`, `Incomplete` (more than you read), or `Failed` with the reason; the number of results and how many were in scope.
 

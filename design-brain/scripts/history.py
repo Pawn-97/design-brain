@@ -56,7 +56,7 @@ STAGE_FILES = {
     "review": ("review-lofi.md", "walkthrough.html"),
     "hifi": ("prototype-hifi/", "handoff-spec.md"),
 }
-TRIGGER = re.compile(r"(milestone (pause-1|pause-2|hifi)|feedback FB-\d+|decision \d{4}-\d{2}-\d{2}|new-input NI-\d+"
+TRIGGER = re.compile(r"(milestone (pause-1|pause-2|hifi)|feedback FB-\d+|decision \d{4}-\d{2}-\d{2}"
                      r"|designer|revert v[1-9]\d*|baseline)")
 TRAILERS = ("Folder", "Stage", "Trigger", "Re-entered", "Affects", "Confirmed", "Skipped", "Session")
 SESSION = re.compile(r"[A-Za-z0-9_-]{8,80}")
@@ -109,7 +109,7 @@ def ensure_repo(root):
     _ignore_in_designer_git(root)
 
 
-IGNORE_LINES = ("history.git/", "history.lock", "active-requirements.json", "sessions.json")
+IGNORE_LINES = ("history.git/", "history.lock", "active-requirements.json", "sessions.json", "brief.json", "drafts/")
 
 
 def _ignore_in_designer_git(root):
@@ -403,11 +403,11 @@ def _stage_file(path):
     return None
 
 
-def stale(root, req_id):
+def stale(root, req_id, *, folder=None):
     """Stage states for the flow chart (D69: no stale marks): not started, skipped, in progress (files exist but are
     in no formal version yet), or done. Each node also lists, per stage file, the formal versions that changed it,
     newest first, so the dashboard can show dated output cards. The name is kept for callers."""
-    folder = _folder(root, req_id)
+    folder = folder or _folder(root, req_id)
     top = os.path.join(root, folder)
     present = {s: [n for n in STAGE_FILES[s] if os.path.exists(os.path.join(top, n.rstrip("/")))] for s in STAGES}
     versions = [c for c in _log(root, req_id) if c["version"]]
@@ -483,7 +483,7 @@ def snapshot(root, req_id, *, stage, trigger, summary, affects=(), confirmed=(),
         raise HistoryError(f"Stage must be one of: {', '.join(STAGES)}.")
     if not TRIGGER.fullmatch(trigger or ""):
         raise HistoryError("Trigger must be milestone pause-1|pause-2|hifi, feedback FB-n, decision YYYY-MM-DD, "
-                           "new-input NI-n, designer, or revert vN.")
+                           "designer, or revert vN.")
     if reentered and reentered not in STAGES:
         raise HistoryError(f"Re-entered must be one of: {', '.join(STAGES)}.")
     summary = _one_line(summary, 120)

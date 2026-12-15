@@ -26,9 +26,7 @@ from __future__ import annotations
 import argparse
 import html as htmllib
 import json
-import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from browser import find_chrome
 import studio  # noqa: E402
 
 CONFIG_RE = re.compile(r'<script type="application/json" id="db-studio-config">(.*?)</script>', re.S)
@@ -174,17 +173,6 @@ def verify(input_path: Path, flow_path: Path | None = None, lofi_path: Path | No
     return report
 
 
-def find_chrome() -> str | None:
-    """Chrome or Chromium for the rendered check; None when none is installed."""
-    candidates = [os.environ.get("CHROME", ""),
-                  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-                  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-                  r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-                  r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"]
-    candidates += [shutil.which(n) or "" for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")]
-    return next((c for c in candidates if c and Path(c).is_file()), None)
-
-
 RESULT_RE = re.compile(r'<pre id="db-render-result">(.*?)</pre>', re.S)
 RUNNER = """<script>addEventListener("load", function () { setTimeout(function () {
   var out = function (v) { var p = document.createElement("pre"); p.id = "db-render-result"; p.textContent = JSON.stringify(v); document.body.appendChild(p); };
@@ -193,7 +181,7 @@ RUNNER = """<script>addEventListener("load", function () { setTimeout(function (
 }, 100); });</script>"""
 
 
-def run_audit(input_path: Path, chrome: str, timeout: int = 180) -> dict:
+def run_audit(input_path: Path, chrome: str, timeout: int = 180, *, runner=RUNNER) -> dict:
     """Run the Self-check on a copy of the page in headless Chrome and return its result.
 
     The copy lives in a temporary folder with a <base> pointing at the page's folder, so the page's own
@@ -206,7 +194,7 @@ def run_audit(input_path: Path, chrome: str, timeout: int = 180) -> dict:
         head = re.search(r"<head[^>]*>", page, re.I)
         page = page[:head.end()] + base + page[head.end():] if head else base + page
     close = page.lower().rfind("</body>")
-    page = page[:close] + RUNNER + page[close:] if close != -1 else page + RUNNER
+    page = page[:close] + runner + page[close:] if close != -1 else page + runner
     with tempfile.TemporaryDirectory(prefix="db-render-") as tmp:
         copy = Path(tmp) / "page.html"
         copy.write_text(page, encoding="utf-8")
@@ -265,20 +253,40 @@ def main(argv=None) -> int:
     parser.add_argument("--lofi", type=Path, help="Lo-fi page to compare a Hi-fi page against (default: sibling prototype-lofi)")
     parser.add_argument("--render", action="store_true", help="also run the Self-check in headless Chrome at 1280px")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
+    parser.add_argument("--behavior", type=Path, help="run observable outcomes on Lo-fi and the selected prototype")
+    parser.add_argument("--record-behavior", action="store_true", help="save evidence against current prototype content")
     args = parser.parse_args(argv)
+    if args.record_behavior and not args.behavior:
+        parser.error("--record-behavior requires --behavior")
     for p in (args.input, args.flow, args.lofi):
         if p is not None and not p.is_file():
             print(f"error: {p} does not exist.", file=sys.stderr)
             return 2
     report = verify(args.input, args.flow, args.lofi)
     audit = check_render(args.input, kind_of(args.input), report) if args.render else None
+    status = "not run"
+    evidence = None
+    if args.behavior:
+        import behavior
+        chrome = find_chrome()
+        if not chrome:
+            report.error("behavior", "Chrome unavailable. Behavior was not verified.")
+        else:
+            try:
+                evidence = behavior.execute(args.input.resolve(), args.behavior, chrome, run_audit, report,
+                                            record=args.record_behavior)
+                status = "failed" if any(f["check"] == "behavior" for f in report.errors) else "passed"
+            except (ValueError, OSError, TypeError, KeyError) as exc:
+                report.error("behavior", str(exc))
     if args.json:
         out = {"input": str(args.input), "checks": report.ran, "findings": report.findings, "ok": not report.errors}
+        out["behavior"] = {"status": status, "evidence": evidence}
         if audit is not None:
             out["audit"] = audit
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         print(render(report, args.input))
+        print("Behavior:", status)
     return 1 if report.errors else 0
 
 

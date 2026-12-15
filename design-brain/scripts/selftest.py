@@ -224,6 +224,27 @@ def run_checks(root):
         check(item["archived"] and item_id in requirement["closed_items"],
               "The archived item is missing from the requirement's history.")
 
+    with step("A failed restore preserves the archive and active file"):
+        main = Path(workbench.ITEMS)
+        old = Path(workbench.archives("open-items")[0])
+        before = [main.read_bytes(), old.read_bytes()]
+        replace = os.replace
+        for target in (main, old):
+            def fail_one(src, dest):
+                if Path(dest) == target:
+                    raise OSError("simulated disk error")
+                replace(src, dest)
+
+            with patch("wb_records.os.replace", side_effect=fail_one):
+                try:
+                    workbench.apply("item", item_id, "reopen")
+                except OSError:
+                    pass
+                else:
+                    raise RuntimeError("Unexpected successful restore.")
+            check(before == [main.read_bytes(), old.read_bytes()], "Restore lost or duplicated a record.")
+            check(not list(root.rglob(".record-*")), "Failed write leaked a temporary file.")
+
     with step("Restore archived item"):
         workbench.apply("item", item_id, "reopen")
         data = board.build_data()
@@ -231,6 +252,17 @@ def run_checks(root):
         check(item["status"] == "Open" and not item["archived"] and item["note"] == note,
               "The restored item did not return to the active file with its original note.")
         check_links(data, requirement_id, item_id, decision_id)
+
+    with step("Concurrent writers allocate distinct IDs and preserve both items"):
+        def add(index):
+            return json.loads(run_script(root, "workbench.py", "item", "add", "--kind", "reply",
+                                         "--title", f"Concurrent {index}"))["id"]
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pair = list(pool.map(add, range(2)))
+        data = board.build_data()
+        check(len(set(pair)) == 2 and all(record(data, "items", key) for key in pair),
+              "Concurrent additions collided.")
 
     with step("Dismissal evidence survives archiving and is consumed on approval"):
         ledger = root / "memory/dismissals.md"
@@ -245,7 +277,7 @@ def run_checks(root):
                              "- Source: [Channel discussion](https://example.com/chat/example)\n"
                              "- Note: Internal context stays on the item.\n")
 
-        with patch.object(workbench, "_now", return_value=(base.isoformat(), "")):
+        with patch("wb_memory._now", return_value=(base.isoformat(), "")):
             for item in findings[:2]:
                 workbench.apply("item", item, "discard", reason=reason)
             workbench.apply("item", findings[3], "discard")
@@ -257,7 +289,7 @@ def run_checks(root):
             raise RuntimeError("An invalid reason was accepted.")
         except ValueError:
             check(record(board.build_data(), "items", findings[2])["proposed"], "The invalid discard changed the item.")
-        with patch.object(workbench, "_now", return_value=(today, "")):
+        with patch("wb_memory._now", return_value=(today, "")):
             workbench.apply("item", findings[2], "discard", reason=reason)
         groups = json.loads(run_script(root, "workbench.py", "dismissals"))
         ids = [f"{item}/1" for item in findings[:3]]
@@ -516,33 +548,46 @@ def run_checks(root):
               f"Closed or self requirement leaked into siblings: {sibs}")
         check(board.build_data()["field_issues"] == [], "ux-patterns.md or sibling cards caused field warnings.")
 
-    with step("Aggregate recurring review feedback into personal/design-taste.md (threshold 3)"):
+    with step("Design taste uses resolved choices across requirements, deduplicates events and needs approval"):
         sib_id = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (root / sib_path).read_text(encoding="utf-8"), re.M).group(1)
-        # Existing requirement already has 1 empty-state pin ("Empty state"); add 1 more (still < 3)
-        workbench.import_feedback(sib_id, [
-            {"source_type": "Meeting", "source": "https://example.com/m-empty-2", "summary": "Add loading and empty state copy."},
-        ])
-        groups_before = json.loads(run_script(root, "workbench.py", "design-taste"))
-        check(not any(g["theme"] == "Empty & edge states" for g in groups_before),
-              f"Theme triggered before 3 signals: {groups_before}")
-        # Add 3rd empty/edge-state signal
-        workbench.import_feedback(sib_id, [
-            {"source_type": "Chat", "source": "https://example.com/c-empty-3", "summary": "Handle no permission error state clearly."},
-        ])
+        taste = root / "personal/design-taste.md"
+        prior = taste.read_bytes()
+        cases = []
+        def evidence(req_id, event, summary, outcome="Changed", kind="personal", choice="Keep confirmation"):
+            source = f"https://example.com/{len(cases)}"
+            fid = workbench.import_feedback(req_id, [{"source_type": "Meeting", "source": source,
+                                                     "summary": summary}])["added"][0]
+            workbench.resolve_feedback(req_id, fid, outcome, "Lo-fi v2" if outcome == "Changed" else "Prevent loss")
+            data = {"topic": "Confirmation", "context": "Permanent deletion", "reason": "Prevent loss",
+                    "choice": choice, "event": event, "kind": kind}
+            cases.append((req_id, fid, data))
+            if outcome != "To discuss":
+                run_script(root, "workbench.py", "feedback", "--requirement", req_id, "--evidence", fid,
+                           input_text=json.dumps(data))
+        evidence(sib_id, "meeting-1", "Keep confirmation")
+        evidence(sib_id, "meeting-2", "Remove confirmation", "Won't change")
+        evidence(sib_id, "meeting-3", "Allow undo", "To discuss")
+        evidence(requirement_id, "meeting-1", "Keep the same confirmation")
+        evidence(requirement_id, "meeting-4", "Team requires this", kind="team")
+        evidence(requirement_id, "meeting-5", "Special case", kind="exception")
+        check(not workbench.taste_suggestions(), "A duplicate, team rule, exception or unresolved comment counted.")
+        evidence(sib_id, "meeting-6", "Keep warning")
+        check(not workbench.taste_suggestions(), "One requirement produced a global preference.")
+        evidence(requirement_id, "meeting-7", "Preserve confirmation")
         groups = json.loads(run_script(root, "workbench.py", "design-taste"))
-        empty_group = next((g for g in groups if g["theme"] == "Empty & edge states"), None)
-        check(empty_group is not None and empty_group["count"] == 3,
-              f"Expected Empty & edge states theme with 3 signals: {groups}")
-        eids = [row["id"] for row in empty_group["records"]]
-        taste_rule = "Always include concrete empty, loading, and no-permission states on draft 1."
+        check(len(groups) == 1 and groups[0]["count"] == 4 and groups[0]["reason"] == "Prevent loss", str(groups))
+        ids = [r["id"] for r in groups[0]["records"]]
+        evidence(requirement_id, "meeting-8", "Remove confirmation", choice="Remove confirmation")
+        check(not workbench.taste_suggestions(), "Conflicting evidence was ignored.")
+        req_id, fid, data = cases[-1]
+        workbench.record_evidence(req_id, fid, {**data, "kind": "exception"})
+        check(taste.read_bytes() == prior, "Suggestions changed preferences without approval.")
+        rule = "Keep confirmation for permanent deletion to prevent data loss."
         for _ in range(2):
-            run_script(root, "workbench.py", "design-taste", "--accept", *eids, "--rule", taste_rule)
-        taste_text = (root / "personal/design-taste.md").read_text(encoding="utf-8")
-        check(taste_text.count(taste_rule) == 1, "Retrying design-taste --accept saved a duplicate rule.")
-        groups_after = json.loads(run_script(root, "workbench.py", "design-taste"))
-        check(not any(g["theme"] == "Empty & edge states" for g in groups_after),
-              f"Consumed theme still appeared in suggestions: {groups_after}")
-        check(board.build_data()["field_issues"] == [], "personal/design-taste.md caused field warnings.")
+            run_script(root, "workbench.py", "design-taste", "--accept", *ids, "--rule", rule)
+        check(taste.read_text(encoding="utf-8").count(rule) == 1, "Duplicate preference.")
+        check(not workbench.taste_suggestions(), "Consumed suggestions reappeared.")
+        check(board.build_data()["field_issues"] == [], "Preference evidence failed schema validation.")
 
     with step("Run workspace doctor and export clean offline handover zip"):
         doc = json.loads(run_script(root, "workspace.py", "doctor", "--json"))
@@ -658,6 +703,84 @@ def run_checks(root):
         flow.unlink()
 
 
+def check_drafts(root):
+    import board
+    import history
+    import workbench
+    with step("Three explorations appear in the gallery and only the chosen reference enters the card"):
+        baseline = board.build_data()["requirements"]
+        req = next(r for r in baseline if r["folder"] and r["record_id"])
+        target = root / "workspaces" / req["folder"]
+        before = history._files(str(root), str(target.relative_to(root)))
+        for slug in ("entry", "filter", "confirm"):
+            run_script(root, "draft.py", "save", "--name", slug, input_text=f"<p>{slug}</p>")
+        check(history._files(str(root), str(target.relative_to(root))) == before, "Draft entered history.")
+        data = dashboard_data(root)
+        check(data["requirements"] == baseline, "Draft changed the board.")
+        check({"filter", "confirm", "entry"} <= {d["name"] for d in data["explorations"]}, "Draft absent from gallery.")
+        check("function previewExploration(" in (root / "dashboard.html").read_text(), "Missing gallery script.")
+        for _ in range(2):
+            run_script(root, "draft.py", "keep", "--name", "filter", "--requirement", req["record_id"])
+        row = record(board.build_data(), "requirements", req["id"])
+        previous = {f["path"] for f in req["files"]}
+        chosen = {f["path"] for f in row["files"]} - previous
+        check(chosen == {req["folder"].replace(os.sep, "/") + "/exploration-filter.html"}, "Wrong draft adopted.")
+        check((target / "exploration-filter.html").read_text() == "<p>filter</p>", "Selected draft changed.")
+
+        check({d["path"] for d in row["explorations"]} == {d["path"] for d in req.get("explorations", [])} | chosen,
+              "Incorrect linked references.")
+        check(chosen.isdisjoint(row["detail"]["other_files"]), "Reference shown twice.")
+        check(row["stages"] == req["stages"], "Reference advanced a formal stage.")
+        check(not json.loads(run_script(root, "draft.py", "list", "--query", "missing-draft")), "Bad search.")
+        alias = "筛选 & filter"
+        run_script(root, "draft.py", "rename", "--name", "filter", "--title", alias)
+        entry = next(c for c in json.loads(run_script(root, "draft.py", "list", "--query", "筛选")) if c["name"] == "filter")
+        check(entry["links"] == [req["id"]] and entry["title"] == alias, "Rename lost a link.")
+        linked = json.loads(run_script(root, "draft.py", "list", "--requirement", req["id"]))
+        check(any(c["name"] == c["title"] == "filter" for c in linked), "Draft rename changed the earlier snapshot.")
+        run_script(root, "draft.py", "unlink", "--name", "filter", "--requirement", req["id"])
+        check(not (target / "exploration-filter.html").exists() and (root / ".design-brain/drafts/filter.html").exists(),
+              "Unlink did not preserve the original.")
+        check(record(board.build_data(), "requirements", req["id"]).get("explorations") == req.get("explorations"),
+              "Unlink disturbed existing references.")
+        import draft
+        try:
+            workbench.new_requirement("Never created", "CX", exploration="missing-draft")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Missing draft created an empty requirement.")
+        check(not (root / "workspaces/CX/never-created").exists(), "Leftover requirement.")
+        icon = "<svg><title>Filter icon</title></svg>"
+        legacy = draft.change("save", "legacy-icon", text=icon)
+        draft.change("rename", "legacy-icon", title="Panel")
+        check(legacy.read_text() == "<title>Panel</title>" + icon, "Rename changed an SVG title.")
+        from wb_records import _write
+        def fail_status(path, text):
+            if str(path).endswith("status.md"):
+                raise OSError("write failed")
+            _write(path, text)
+        with patch("wb_requirements._write", side_effect=fail_status):
+            try:
+                workbench.new_requirement("Failed write", "CX", exploration="filter")
+            except OSError:
+                pass
+            else:
+                raise AssertionError("Expected a failed write.")
+        check(not (root / "workspaces/CX/failed-write").exists(), "Leftover files on failed write.")
+        if os.name != "nt":
+            bad = draft.directory() / "outside.html"
+            bad.symlink_to(root / "personal/profile.md")
+            check(not any(d["name"] == "outside" for d in draft.catalog([])), "Gallery followed symlink.")
+            try:
+                draft.change("delete", "outside")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Draft symlink accepted.")
+            bad.unlink()
+
+
 def check_history(root):
     """Version history (Design Git): autosave, formal versions, reading old files, the prompt hook, no migration."""
     import history
@@ -754,8 +877,8 @@ def check_history(root):
             check(result.returncode == 0 and result.stdout == "", "The prompt hook failed on bad input or outside a workspace.")
 
 
-def check_scope_capabilities(root):
-    """Scope, capability switches, research.md, and the Claude capability guard (v2.2 port)."""
+def check_source_access(root):
+    """Source access, research.md, and the Claude capability guard (v2.2 port)."""
     import workbench
 
     def guard(tool, session, cwd=None, command=None):
@@ -779,28 +902,9 @@ def check_scope_capabilities(root):
         check(caps["Zoom assets"]["value"] == "On" and caps["Online data"]["value"] == "On",
               "Zoom assets and Online data should default to On.")
 
-    with step("Scope: propose, confirm, remove to Excluded, two misses, never proposed again"):
-        workbench.scope_change(record_id, "add", "Person", "Alice Chen", role="PM")
-        workbench.scope_change(record_id, "add", "Channel", "phone-ux", link="https://zoom.us/launch/chat/abc")
-        workbench.scope_change(record_id, "add", "Meeting", "Phone weekly")
-        workbench.scope_change(record_id, "add", "Keyword", "queue wait")
-        workbench.scope_change(record_id, "confirm", "Person", "Alice Chen")
-        workbench.scope_change(record_id, "remove", "Channel", "https://zoom.us/launch/chat/abc")
-        workbench.scope_change(record_id, "miss", "Meeting", "Phone weekly")
-        entries = workbench.scope_change(record_id, "miss", "Meeting", "Phone weekly")
-        names = {(e["kind"], e["name"], e["state"]) for e in entries}
-        check(names == {("Person", "Alice Chen", "confirmed"), ("Keyword", "queue wait", "confirmed")}, f"Wrong scope: {names}")
-        status_md = (folder / "status.md").read_text(encoding="utf-8")
-        check("- Person: Alice Chen · PM · confirmed" in status_md and status_md.index("## Scope") < status_md.index("## Updates"),
-              "## Scope is not written before ## Updates.")
-        excluded = {(k, n) for k, n, _ in workbench.excluded(req)}
-        check(excluded == {("Channel", "phone-ux"), ("Meeting", "Phone weekly")}, f"Wrong Excluded: {excluded}")
-        try:
-            workbench.scope_change(record_id, "add", "Meeting", "Phone weekly")
-        except ValueError:
-            pass
-        else:
-            raise RuntimeError("An excluded entry was proposed again.")
+    with step("New requirements have no tracked sources or input queue"):
+        status = (folder / "status.md").read_text(encoding="utf-8")
+        check("## Scope" not in status and "NI-" not in status and not req["legacy_inputs"], "Tracking state created.")
 
     with step("research-log writes research.md; bad rows are refused"):
         workbench.research_log(record_id, {"checked_through": "2026-12-07 10:00", "status": [
@@ -823,19 +927,19 @@ def check_scope_capabilities(root):
     with step("Capability switches: requirement override and workspace default"):
         run_script(root, "workbench.py", "capability", "--scope", "requirement", "--requirement", record_id,
                    "--name", "Zoom assets", "--value", "Off")
-        check("- Capability: Zoom assets · Off" in (folder / "status.md").read_text(encoding="utf-8"), "Override not written.")
+        check("- Zoom assets: Off" in (folder / "status.md").read_text(encoding="utf-8"), "Override not written.")
         check(workbench.effective_capabilities(req)["Zoom assets"]["overridden"], "Override not read.")
         workbench.set_capability("Zoom assets", "Off")
         check(workbench.profile_capabilities()["Zoom assets"] == "Off", "Workspace default not written.")
         workbench.set_capability("Zoom assets", "Off", record_id)      # same as the default: the override goes away
-        check("Capability:" not in (folder / "status.md").read_text(encoding="utf-8"), "A redundant override was kept.")
+        check("Capability:" not in (folder / "status.md").read_text(encoding="utf-8"), "Access setting was not updated.")
         workbench.set_capability("Zoom assets", "On")
         workbench.set_capability("Zoom assets", "Off", record_id)
         workbench.set_capability("Online data", "Off", record_id)
         caps = workbench.effective_capabilities(req)
         check(caps["Online data"]["value"] == "Off" and caps["Zoom assets"]["value"] == "Off", f"Wrong switches: {caps}")
         workbench.set_capability("Online data", "On", record_id)
-        check("Online data" not in (folder / "status.md").read_text(encoding="utf-8"), "A redundant override was kept.")
+        check("- Online data: On" in (folder / "status.md").read_text(encoding="utf-8"), "Access setting was not updated.")
         import lint
         errors = [e for e in lint.lint_workspace(root, check_dashboard=False) if "Scope" in e or "research" in e or "Capabilit" in e]
         check(not errors, f"Workspace lint rejects the new sections: {errors}")
@@ -850,12 +954,12 @@ def check_scope_capabilities(root):
                 "mcp__b488c866-0000__canvas_get_spec")
         check(all(guard(t, session) == "allow" for t in zoom), "Blocked before the conversation picked a requirement.")
         env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session}
-        listed = subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "scope", "list", "--root", str(root),
+        listed = subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "context", "--root", str(root),
                                  "--requirement", record_id], cwd=root, env=env, capture_output=True, encoding="utf-8",
                                 timeout=20, check=True)
         listed = json.loads(listed.stdout)
-        check(listed["capabilities"]["Zoom assets"]["value"] == "Off", "scope list lost the switch.")
-        check(set(listed["data_tools"]) >= {"installed", "ready", "status"}, "scope list lost the data tools state.")
+        check(listed["capabilities"]["Zoom assets"]["value"] == "Off", "context lost the switch.")
+        check(set(listed["data_tools"]) >= {"installed", "ready", "status"}, "context lost the data tools state.")
         check(all(guard(t, session) == "deny" for t in zoom), "A Zoom tool was allowed while Zoom assets is Off.")
         check(guard(zoom[0], session, cwd=folder) == "deny", "The guard missed the workspace from a subfolder.")
         for allowed in ("mcp__zoom-technical-library__askQuestion", "mcp__plugin_design-brain_figma__get_screenshot",
@@ -879,7 +983,7 @@ def check_scope_capabilities(root):
         workbench.set_capability("Online data", "Off", record_id)
         for cmd in (data_cmd, "cd x && mms-semantic-cli metrics list", "mms-telemetry-cli events"):
             check(guard("Bash", session, command=cmd) == "deny", f"Data tool allowed while Online data is Off: {cmd}")
-        for cmd in ("ls -la", "python3 workbench.py scope list", ""):
+        for cmd in ("ls -la", "python3 workbench.py context", ""):
             check(guard("Bash", session, command=cmd) == "allow", f"An ordinary command was blocked: {cmd!r}")
         check(guard("Bash", "other000-sess", command=data_cmd) == "allow", "Another conversation's data command was blocked.")
         workbench.set_capability("Online data", "On", record_id)
@@ -895,7 +999,7 @@ def check_scope_capabilities(root):
 
 
 def check_requirement_boards(root):
-    """Several requirement boards, the quarter-grouped snapshot, and board new inputs, ported from v2.2."""
+    """Several requirement boards, the quarter-grouped snapshot, and board changes."""
     import json as _json
     import workbench
     import board
@@ -970,14 +1074,6 @@ def check_requirement_boards(root):
             check([r["Product line"] for r in workbench.item_sources()] == ["Reporting"], "Remove failed.")
             check("## Roadmap" in sources.read_text(encoding="utf-8"), "The old Roadmap section was removed.")
 
-        with step("Board new input is On by default and skipped when Requirement board is Off"):
-            check(workbench.effective_capabilities(req)["Requirement board"]["value"] == "On", "Requirement board should default to On.")
-            check(workbench.add_new_input("Board row", "board", "Owner: Pat → Sam") == "NI-001", "Board input not recorded.")
-            workbench.set_capability("Requirement board", "Off", req["record_id"])
-            check(run_script(root, "workbench.py", "new-input", "--requirement", req["record_id"], "--source", "board",
-                             "--text", "Month: Feb → Mar").startswith("Not recorded"), "Board input written with the switch Off.")
-            check(workbench.add_new_input(req["record_id"], "zoom", "PM changed scope") == "NI-002",
-                  "The board switch blocked a Zoom input.")
     finally:
         if saved_snap is None:
             snap.unlink(missing_ok=True)
@@ -1029,8 +1125,8 @@ def check_dashboard_backend(root):
         with step("Dashboard data carries the detail and settings pages without changing existing fields"):
             data = board.build_data()
             r = next(x for x in data["requirements"] if x["record_id"] == rid)
-            check(set(r["detail"]) == {"scope", "excluded", "capabilities", "research", "sessions", "materials",
-                                       "row", "versions", "stages", "other_files"}, f"Detail keys: {sorted(r['detail'])}")
+            check(set(r["detail"]) == {"capabilities", "research", "sessions", "materials",
+                                       "row", "versions", "stages", "other_files", "health"}, f"Detail keys: {sorted(r['detail'])}")
             check([n["stage"] for n in r["detail"]["stages"]][:2] == ["input", "research"], "Flow chart stages wrong.")
 
         with step("Flow stages carry their links, language copies, and leave unsorted files as Other files"):
@@ -1054,7 +1150,7 @@ def check_dashboard_backend(root):
                     f.unlink()
             check(all(x["detail"] is None for x in data["requirements"] if not x["folder"]), "Detail on a folderless card.")
             s = data["settings"]
-            check(s["profile"]["Name"] not in ("", "—") and "Requirement board" in s["capabilities"]
+            check(s["profile"]["Name"] not in ("", "—") and set(s["capabilities"]) == {"Zoom assets", "Online data"}
                   and "capabilities" in s["doctor"], f"Settings data: {s}")
             check(data["columns"] == workbench.COLUMNS and "history" in data, "Columns or history state changed.")
 
@@ -1089,7 +1185,7 @@ def check_dashboard_backend(root):
                 raise RuntimeError(f"save_material accepted {name}.")
             check([m["name"] for m in workbench.materials(req)] == ["notes-file-2.md", "notes-file.md"], "Materials list.")
 
-        with step("Conversations link by mention, scope list, and /req, and store no prompt text"):
+        with step("Conversations link by mention, context, and /req, and store no prompt text"):
             if (SCRIPTS.parent / "hooks/prompt_submit.py").is_file():   # the Codex package has no hooks
                 sys.path.insert(0, str(SCRIPTS.parent / "hooks"))
                 import prompt_submit
@@ -1101,9 +1197,9 @@ def check_dashboard_backend(root):
             else:
                 workbench.link_session(rid, "sess-aaaa-1111")
             env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "sess-bbbb-2222"}
-            subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "scope", "list", "--requirement", rid,
+            subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "context", "--requirement", rid,
                             "--root", str(root)], cwd=root, env=env, capture_output=True, check=True, timeout=10)
-            check({e["session"] for e in workbench.sessions(rid)} == {"sess-aaaa-1111", "sess-bbbb-2222"}, "scope list didn't link.")
+            check({e["session"] for e in workbench.sessions(rid)} == {"sess-aaaa-1111", "sess-bbbb-2222"}, "context didn't link.")
             out = run_script(root, "workbench.py", "link-session", "--requirement", rid, "--session", "sess-cccc-3333")
             check(out.startswith("Linked") and len(workbench.sessions(rid)) == 3, "/req didn't link.")
             listing = run_script(root, "workbench.py", "requirements")
@@ -1139,17 +1235,44 @@ def check_dashboard_backend(root):
                   "/sources accepted a non-Zoom board.")
             check(_http(port, "/sources", {"action": "add", "product": "Phone", "board": "https://docs.zoom.us/doc/p"})[0] == 200,
                   "/sources add failed.")
-            check(_http(port, "/capability", {"name": "Online data", "value": "Off", "requirement": rid})[0] == 200
-                  and workbench.effective_capabilities(req)["Online data"]["value"] == "Off", "/capability failed.")
-            check(_http(port, "/scope", {"requirement": rid, "action": "drop", "kind": "Channel", "value": "x"})[0] == 400,
-                  "/scope accepted an unknown action.")
+            for retired in ("/scope", "/ignore-input", "/capability"):
+                check(_http(port, retired, {"requirement": rid, "action": "add"})[0] == 404, retired + " still enabled")
+            check(_http(port, "/access", {"name": "Online data", "value": "Off"})[0] == 200
+                  and workbench.profile_capabilities()["Online data"] == "Off", "Access update failed.")
             check(_http(port, "/upload?requirement=" + rid + "&name=fake.png", b"nope")[0] == 400, "/upload accepted a fake PNG.")
             code, body, _ = _http(port, "/upload?requirement=" + rid + "&name=brief.md", "# Brief".encode())
             check(code == 200 and json.loads(body)["name"] == "brief.md", f"/upload: {body[:200]}")
             check(_http(port, "/history-files?requirement=nope&version=v1")[0] == 400, "history route accepted a bad ID.")
-            ni = workbench.add_new_input(rid, "zoom", "PM changed scope")
-            check(_http(port, "/ignore-input", {"requirement": rid, "input": ni})[0] == 200
-                  and ni not in workbench._folder_requirement(rid)["pending_inputs"], "/ignore-input failed.")
+        with step("Gallery endpoints isolate HTML and preserve linked copies across rename and deletion"):
+            from urllib.parse import urlencode
+            name = "panel-test"
+            markup = "<!doctype html><title>Drawer preview</title><h1>Filters</h1>"
+            run_script(root, "draft.py", "save", "--name", name, input_text=markup)
+            path = "/exploration?name=" + name
+            code, body, headers = _http(port, path)
+            check(code == 200 and body == markup and "sandbox" in headers["Content-Security-Policy"],
+                  "Missing draft or sandbox.")
+            check(_http(port, "/exploration?name=..%2Fprofile")[0] == 404, "Draft traversal allowed.")
+            check(_http(port, "/exploration", {"action":"delete", "name": name}, {"Origin":"null"})[0] == 403,
+                  "Sandboxed page could write.")
+            check(_http(port, "/exploration", {"action":"keep", "name":name, "requirement":rid})[0] == 200,
+                  "Link failed.")
+            check(_http(port, "/exploration", {"action":"rename", "name":name, "title":"New name"})[0] == 200,
+                  "Rename failed.")
+            check(_http(port, "/exploration", {"action":"keep", "name":name, "requirement":rid})[0] == 400,
+                  "Conflicting copy replaced.")
+            code, result, _ = _http(port, "/new-requirement", {"name":"New drawer design", "product":"CX", "exploration":name})
+            check(code == 200, result[:120])
+            new = json.loads(result)
+            gallery = next(d for d in new["data"]["explorations"] if d["name"] == name)
+            check(len(gallery["links"]) == 2, "Multiple requirement links lost.")
+            check(_http(port, "/exploration", {"action":"delete", "name":name})[0] == 200, "Delete failed.")
+            check(_http(port, path)[0] == 404 and _http(port, path + "&" + urlencode({"folder":folder}))[1] == markup,
+                  "Deleting a draft changed a linked copy.")
+            check("New name" in _http(port, path + "&" + urlencode({"folder":new["folder"]}))[1],
+                  "New requirement did not keep the selected revision.")
+            check(_http(port, "/exploration", {"action":"unlink", "name":name, "requirement":rid})[0] == 200,
+                  "Unlink after deletion failed.")
     finally:
         if server:
             server.terminate()
@@ -1160,87 +1283,62 @@ def check_dashboard_backend(root):
             workbench.change_item_source("remove", r["Product line"])
 
 
-def check_new_input_tracking(root):
-    """New input (NI) records and the continuous tracking switch, ported from v2.2."""
-    import workbench
+def check_legacy_access(root):
+    import board
     import history
-    with step("New input is numbered, listed as pending, and handled once"):
-        rel = workbench.new_requirement("Tracking check", "Reporting", "", column="In progress")
-        folder = root / "workspaces" / rel
-        rid = re.search(r"^- ID: (req-\d{4}-\d{2,})$", (folder / "status.md").read_text(encoding="utf-8"), re.M).group(1)
-        check(run_script(root, "workbench.py", "new-input", "--requirement", rid, "--source", "zoom",
-                         "--text", "PM asked to drop bulk delete") == "NI-001", "First input is not NI-001.")
-        check(workbench.add_new_input(rid, "zoom", "Eng · limit of 50 rows", via="Phone weekly") == "NI-002",
-              "Second input is not NI-002.")
-        req = workbench._folder_requirement(rid)
-        check(req["pending_inputs"] == ["NI-001", "NI-002"], f"Pending inputs wrong: {req['pending_inputs']}")
-        check(req["inputs"][1]["text"] == "Eng - limit of 50 rows", f"Input text not cleaned: {req['inputs'][1]}")
-        workbench.handle_input(rid, "NI-001", "ignored")
-        for bad in (("NI-001", "v2"), ("NI-009", "v2"), ("NI-002", "v0"), ("NI-2", "ignored")):
-            try:
-                workbench.handle_input(rid, *bad)
-            except ValueError:
-                continue
-            raise RuntimeError(f"handle-input accepted {bad}.")
-        run_script(root, "workbench.py", "handle-input", "--requirement", rid, "--input", "NI-002", "--outcome", "v3")
-        req = workbench._folder_requirement(rid)
-        check(req["pending_inputs"] == [] and req["inputs"][1]["handled"] == "v3", f"Handled wrong: {req['inputs']}")
-        status_md = (folder / "status.md").read_text(encoding="utf-8")
-        check(status_md.count("New input: NI-00") == 2 and "Handled: NI-002 → v3" in status_md,
-              "New input lines were edited instead of appended.")
-        check(workbench.add_new_input(rid, "zoom", "Another point") == "NI-003", "NI numbers were reused.")
-        try:
-            workbench.add_new_input(rid, "email", "x")
-        except ValueError:
-            pass
-        else:
-            raise RuntimeError("new-input accepted an unknown source.")
-        check(history.TRIGGER.fullmatch("new-input NI-003"), "A version cannot name a new input as its trigger.")
+    import workbench
 
-    with step("Continuous tracking is Off by default; tracking-targets lists only On, live, Zoom-allowed requirements"):
-        req = workbench._folder_requirement(rid)
-        check(workbench.effective_capabilities(req)["Continuous tracking"]["value"] == "Off", "Tracking should default to Off.")
-        check(workbench.tracking_targets()["track"] == [], "A requirement was tracked with the switch Off.")
-        workbench.scope_change(rid, "add", "Person", "Li Wei", role="PM", state="confirmed")
-        workbench.scope_change(rid, "add", "Channel", "phone-ux")
-        workbench.scope_change(rid, "add", "Keyword", "bulk delete")
-        workbench.set_capability("Continuous tracking", "On", rid)
-        targets = workbench.tracking_targets()
-        mine = [t for t in targets["track"] if t["requirement"] == rid]
-        check(len(mine) == 1, f"The tracked requirement is missing: {targets}")
-        check({(e["kind"], e["name"]) for e in mine[0]["scope"]} == {("Person", "Li Wei"), ("Keyword", "bulk delete")},
-              f"Tracking should search confirmed entries and keywords only: {mine[0]['scope']}")
-        check(mine[0]["pending_inputs"] == ["NI-003"], "tracking-targets lost the pending inputs.")
-        workbench.set_capability("Zoom assets", "Off", rid)
-        targets = workbench.tracking_targets()
-        check(not any(t["requirement"] == rid for t in targets["track"])
-              and any(t["requirement"] == rid and t["reason"] == "Zoom assets Off" for t in targets["skipped"]),
-              "Tracking searched a requirement whose Zoom assets is Off.")
-        check(workbench.tracking_targets(rid)["track"][0]["zoom_assets"] == "Off", "One-requirement mode hid the switch.")
-        workbench.set_capability("Zoom assets", "On", rid)
-        session = "sess0000-track"
-        env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session}
-        subprocess.run([sys.executable, str(SCRIPTS / "workbench.py"), "tracking-targets", "--root", str(root)],
-                       cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=20, check=True)
-        check(workbench.active_requirement(session, str(root)) == "", "tracking-targets marked the conversation.")
-        workbench.research_log(rid, {"checked_through": "2026-12-08 09:00", "status": [
-            {"line": "Tracking", "source": "Chat", "status": "OK", "results": 1, "in_scope": 1}],
-            "tracking": ["- 2026-12-07 · Chat · PM asked about undo · [source](https://zoom.us/x)"]})
-        research = (folder / "research.md").read_text(encoding="utf-8")
-        check("## Tracking log" in research and "PM asked about undo" in research, "Tracking log not written.")
+    with step("Upgrade keeps restrictions, exclusions, old versions and unhandled entries read-only"):
+        profile = Path(workbench.PROFILE)
+        before = profile.read_text(encoding="utf-8")
+        rel = workbench.new_requirement("Legacy access", "Reporting", "")
+        folder = root / "workspaces" / rel
+        status = folder / "status.md"
+        research = folder / "research.md"
+        original = status.read_text(encoding="utf-8")
+        rid = workbench._folder_requirement("Legacy access")["record_id"]
         try:
-            workbench.research_log(rid, {"tracking": ["no dash"]})
-        except ValueError:
-            pass
-        else:
-            raise RuntimeError("research-log accepted a tracking line without '- '.")
-        workbench.set_capability("Continuous tracking", "On")
-        check("- Continuous tracking: On" in (root / "personal/profile.md").read_text(encoding="utf-8"),
-              "Workspace default not written.")
-        workbench.set_capability("Continuous tracking", "Off")
-        import lint
-        errors = [e for e in lint.lint_workspace(root, check_dashboard=False) if "Tracking" in e or "input" in e.lower()]
-        check(not errors, f"Workspace lint rejects the new records: {errors}")
+            profile.write_text(before.split("## Source access")[0] +
+                               "\n## Capabilities\n- Zoom assets: Off\n- Online data: On\n", encoding="utf-8")
+            check(workbench.source_context()["capabilities"]["Zoom assets"]["value"] == "Off", "Lost workspace Off")
+            md = original.replace("## Updates", "## Scope\n- Capability: Zoom assets · On\n"
+                "- Capability: Online data · Off\n- Capability: Continuous tracking · On\n"
+                "- Channel: confirmed-channel · confirmed\n- Channel: proposed-channel · proposed\n"
+                "- Doc: private-doc · confirmed\n\n## Updates")
+            md += ("- 2026-11-01 · board · New input: NI-001 · board · Owner changed\n"
+                   "- 2026-11-02 · chat · New input: NI-002 · zoom · Export selection\n"
+                   "- 2026-11-03 · dashboard · Handled: NI-001 → v3\n")
+            status.write_text(md, encoding="utf-8")
+            research.write_text("# Research\n- Checked through: 2026-11-01\n\n## Excluded\n"
+                                "- Doc: private-doc · removed · 2026-10-31\n", encoding="utf-8")
+            files = [profile, status, research]
+            initial = [x.read_bytes() for x in files]
+            ctx = json.loads(run_script(root, "workbench.py", "context", "--requirement", rid))
+            check(ctx["capabilities"]["Zoom assets"]["value"] == "On" and
+                  ctx["capabilities"]["Online data"]["value"] == "Off", "Legacy overrides lost")
+            check([e["name"] for e in ctx["references"]] == ["confirmed-channel"] and
+                  ctx["excluded"][0]["name"] == "private-doc", "Proposed/denied sources leaked")
+            audit = json.loads(run_script(root, "workbench.py", "upgrade-report"))
+            row = record(audit, "requirements", rid)
+            check(row["pending"] == 1 and row["tracking_retired"] and row["restricted"] == ["Online data"],
+                  "Migration report omitted affected requirement")
+            req = record(board.build_data(), "requirements", rid)
+            check(req["legacy_inputs"][0]["handled"] == "v3" and req["legacy_inputs"][1]["text"] == "Export selection"
+                  and not req["legacy_inputs"][1]["handled"], "Old inputs lost or implicitly closed")
+            check(initial == [x.read_bytes() for x in files], "Inspecting old records modified them")
+            check(not history.TRIGGER.fullmatch("new-input NI-001"), "Retired trigger still writable")
+            if history.git_available():
+                with patch.object(history, "TRIGGER", re.compile(r"new-input NI-001")):
+                    history.snapshot(str(root), rid, stage="research", trigger="new-input NI-001", summary="Old version")
+                check(history.list_versions(str(root), rid)["versions"][0]["trigger"] == "new-input NI-001", "Lost legacy trigger")
+            status.write_text(md.replace("Zoom assets · On", "Zoom assets · ?"), encoding="utf-8")
+            state = workbench.effective_capabilities(req)["Zoom assets"]
+            check(state["value"] == "Off" and state.get("warning"), "Ambiguous access was silently granted")
+            workbench.research_log(rid, {"checked_through": "2026-11-03", "status": [
+                {"line": "B · Zoom assets", "source": "Chat", "status": "Failed"}]})
+            check(workbench.parse_research(req)["checked_through"] == "2026-11-01", "Failure advanced coverage")
+        finally:
+            profile.write_text(before, encoding="utf-8")
 
 
 def check_studio(root):
@@ -1384,7 +1482,7 @@ def check_lofi_quality(folder, run_studio):
           "proto-verify --render changed the page or left files beside it.")
     out = json.loads(res.stdout)
     check("render" in out["checks"] and "audit" in out and not out["audit"].get("failed"), f"The rendered check did not run: {out.get('audit')}")
-    check(any(f["check"] == "render" and f["level"] == "error" and "[nested-box]" in f["message"] for f in out["findings"]),
+    check(any(f["check"] == "render" and f["level"] == "warning" and "[nested-box]" in f["message"] for f in out["findings"]),
           "Rendered findings are missing from the proto-verify report.")
     audit = out["audit"]
     got = {}
@@ -1402,7 +1500,9 @@ def check_lofi_quality(folder, run_studio):
             wrong.append(f"{case}: expected {sorted(want) or 'nothing'}, got {sorted(have) or 'nothing'}")
     check(not wrong, "Self-check misjudged Lo-fi quality cases:\n  " + "\n  ".join(wrong))
     levels = {f["type"]: f["level"] for f in audit["findings"]}
-    check(levels.get("nested-box") == "error" and levels.get("subtitle") == "warning",
+    check(all(levels.get(key) == "warning" for key in ("nested-box", "divider-edge", "divider-double",
+              "subtitle", "secondary-visible")) and all(levels.get(key) == "error" for key in
+              ("covered", "secondary-unreachable", "secondary-no-focus")),
           f"Lo-fi quality findings have the wrong level: {levels}")
 
 
@@ -1969,8 +2069,8 @@ def main():
             sys.dont_write_bytecode = True
             run_checks(root)
             check_history(root)
-            check_scope_capabilities(root)
-            check_new_input_tracking(root)
+            check_source_access(root)
+            check_legacy_access(root)
             check_requirement_boards(root)
             check_dashboard_backend(root)
             check_studio(root)
@@ -1978,6 +2078,13 @@ def main():
             check_map_engine(root)
             check_memory_cli(root)
             check_legacy_memory_compat()
+            check_drafts(root)
+            with step("Prototype behavior, asset freshness and decision traceability"):
+                subprocess.run([sys.executable, str(SCRIPTS / "design_checks_test.py")], cwd=root,
+                               check=True, timeout=180)
+            with step("Morning brief scan, record replay, board failure and source recovery"):
+                subprocess.run([sys.executable, str(SCRIPTS / "brief_test.py")], cwd=root,
+                               check=True, timeout=90)
     except Exception as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1

@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Open, refresh, or explain the designer's Chief of Staff dashboard (Today, My items, the requirement board, History), process notes, and save approved preference suggestions. Also use when the designer asks to check or sync a requirement's Figma comments, see its review feedback, or record a feedback outcome.
+description: Open, refresh, or explain the designer's Chief of Staff dashboard (Today, My items, the requirement board, Explorations, History), process notes, and save approved preference suggestions. Also use when the designer asks to check or sync a requirement's Figma comments, see its review feedback, or record a feedback outcome.
 ---
 
 # Dashboard
@@ -48,5 +48,6 @@ If the designer confirms an outcome in conversation, use the acceptance command 
 - **My items:** To do and Waiting on others. AI findings marked To confirm sit at the top of each column with Confirm / Discard. Discard offers an optional reason. Waits show workdays waited; 5 or more turn red.
 - **Requirement board:** Not started → In progress → Waiting → Delivered → Closed. Dragging a card changes Column in `status.md`. Under Not started, a collapsed list shows roadmap requirements assigned to them; Start creates the folder and `status.md`. Closed shows the last 30 days.
 - **Review feedback:** in requirement details, pending and confirmed review feedback with its source and outcome. Saving an outcome adds it to the requirement's `decisions.md`.
+- **Explorations:** find drafts with search or ⌘K, preview, rename, delete, create a requirement or link a copy. Requirement pages show saved copies under Design explorations. Unlink removes only that copy. For conversational lookup and editing, follow `<plugin>/skills/design-brain/explore.md`. Local thumbnails require Chrome or Chromium and the dashboard server.
 - **History:** closed items, closed requirements, settled decisions by month; filter, search, restore.
 - Buttons write files directly. The assistant handles notes and saves approved preferences.

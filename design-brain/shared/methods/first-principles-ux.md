@@ -41,7 +41,8 @@ Existing habits carry transition cost but do not make a harmful pattern correct.
 
 ## Classify findings
 
-- **Must fix** — the design cannot proceed: language needs decoding, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. In wireframes and the low-fidelity prototype, a broken Lo-fi quality rule is also Must fix: boxes nested in boxes, extra dividers, decorative text, repeated row actions that are always shown or that keyboard users cannot reach, and submenus that switch or close while the pointer moves toward them. Fix these before showing the prototype.
+- **Must fix** — the design cannot proceed: language needs decoding, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. In wireframes and Lo-fi, obscured content, inaccessible actions, focus loss and submenus that close on the way to a target also block delivery.
+- **Visual suggestions** — evaluate nested groups, dividers, secondary text and repeated actions in context. Keep justified exceptions for familiar patterns, task frequency, clarity or touch access.
 - **Worth discussing** — an impact still needs the designer's judgment: a low-value extra action, weak state visibility, a missing first-use cue, an inherited interaction defended only by habit, or underspecified feedback. Raise these with the designer.
 
 When the design space is open, state the issue and its user impact without prescribing the fix; when the target behavior is narrow, give the concrete correction. One local observation justifies one local fix, not a general rule.

@@ -313,9 +313,6 @@ def capability_report(root, wb):
         connectors[name] = {**entry, "age_days": age, "stale": age > STALE_DAYS}
     tools = {t: bool(shutil.which(t)) for t in wb.DATA_TOOLS}
     caps = wb.profile_capabilities()
-    has_board = any(r["Board"] not in ("", "—") for r in wb.item_sources()) or \
-        "https://" in wb._section(wb._read(wb.SOURCES), "Roadmap")
-
     def connector_state(name, missing="not checked yet", bad="not connected"):
         c = connectors.get(name)
         if not c:
@@ -328,8 +325,7 @@ def capability_report(root, wb):
         return connector_state("data", bad="needs sign-in")
 
     zoom = connector_state("zoom")
-    states = {"Zoom assets": zoom, "Continuous tracking": zoom, "Online data": data_state(),
-              "Requirement board": zoom if has_board else (False, "no board link in personal/sources.md")}
+    states = {"Zoom assets": zoom, "Online data": data_state()}
     capabilities = {name: {"allowed": value == "On", "available": states.get(name, (True, ""))[0],
                            "reason": states.get(name, (True, ""))[1]} for name, value in caps.items()}
     git_version = _git_version()
@@ -384,10 +380,16 @@ def doctor(root):
         })
 
     if st["state"] == "workspace" and st.get("has_profile"):
-        os.environ["DESIGN_BRAIN_WORKSPACE"] = root
-        import importlib
+        # Modules bind paths at import. Isolate a second workspace from a running dashboard.
+        import subprocess
+        if "wb_records" in sys.modules and sys.modules["wb_records"].ROOT != os.path.realpath(root):
+            res = subprocess.run([sys.executable, __file__, "doctor", "--root", root, "--json"],
+                                 capture_output=True, text=True, timeout=30)
+            if res.returncode not in (0, 1) or not res.stdout:
+                raise RuntimeError(res.stderr or "Could not inspect the requested workspace.")
+            return json.loads(res.stdout)
+        os.environ["DESIGN_BRAIN_WORKSPACE"] = str(root)
         import workbench as wb
-        wb = importlib.reload(wb)
         reqs = wb.parse_requirements()
         issues = wb.field_issues(reqs)
         checks.append({

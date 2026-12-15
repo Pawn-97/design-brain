@@ -45,6 +45,8 @@ Never apply design edits or write feedback outcomes / decision status updates be
 2. **Update the prototype:** apply all confirmed changes to `prototype-lofi/index.html` (and `prototype-hifi/index.html` if a Hi-fi prototype already exists and the designer wants it updated too). Follow first-principles UX (`<plugin>/shared/methods/first-principles-ux.md`) and fix any blocking findings introduced by the edits. Keep `db-meta` in step with the updated `ux-flow.md` (new or removed scenarios, states, jobs), then re-run `python3 "<plugin>/scripts/studio.py" inject` on each edited prototype so the review controls match.
 3. **Verify:** run `python3 "<plugin>/scripts/proto-verify.py" --input <page> --render` on each modified prototype (it includes the self-check, [design.md](design.md) step 4) until it reports no errors. Then open the modified prototype in the host's browser tool and click through every modified path, scenario, and edge state. Confirm zero console errors and zero dead controls. If `prototype-hifi/index.html` was modified, re-run ZoomKit's `check.mjs` until `clean`.
 
+For behavior changes run `<plugin>/shared/behavior-checks.md` with the affected decision IDs. Only settle confirmed changes after checking the requested targets. If only Lo-fi was updated, identify any remaining Hi-fi checks. Never record an untested stage as verified.
+
 ## 5. Batch-settle records and rebuild dashboard
 
 Only after the modified prototype passes verification:
@@ -74,4 +76,4 @@ Give the designer:
 1. **Clickable link** to the updated prototype (and `ux-flow.md`).
 2. **Version diff summary (`v1 → v2`):** concise bullet list of what changed, why, and which decision / `FB-NNN` each change closed — plus any items marked `Won't change` or `To discuss`.
 3. **Ready-to-paste reply drafts:** short, polite replies grouped by channel (e.g., per Figma comment thread or a single Team Chat update) that the designer can copy and paste. Label them clearly as drafts; never post or send any message automatically.
-4. **Recurring pitfall check (optional):** run `python3 "<plugin>/scripts/workbench.py" design-taste --root .`. If any theme reached 3+ distinct signals, suggest a concise one-sentence pitfall rule and ask whether to save it to `personal/design-taste.md` via `workbench.py design-taste --root . --accept <IDs> --rule "<approved rule>"`. Never write to `personal/design-taste.md` without confirmation.
+4. **Optional preference check.** Use the evidence rules in `<plugin>/shared/review-feedback.md`. Only suggest confirmed, consistent choices with matching context and reasons across requirements. Show evidence and wait for approval before saving.

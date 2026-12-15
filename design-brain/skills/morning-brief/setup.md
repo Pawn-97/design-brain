@@ -1,0 +1,8 @@
+# Optional sources and scheduling
+
+**First-time setup** (onboarding doesn't ask these). Before gathering, if `personal/sources.md` still has `—` for Current roadmap (and no `## Item sources` table with a Board), or for Chats and channels I follow:
+
+- **The designer is in the conversation:** ask once, in one message: the link to their current roadmap and how it marks a requirement as theirs (default: Designer is them and Design needed is Yes), and which chats or channels to watch. Both are optional. Write the answers to `personal/sources.md` (Zoom Docs fileId too, for a Zoom Doc). If they give more than one board (for example one per product line), write them as the `## Item sources` table instead (see [boards.md](boards.md)). For a skipped one, write `none (skipped YYYY-MM-DD)` so it isn't asked again; they can add it later by telling you.
+- **A scheduled run with no one to answer:** don't ask. Skip the roadmap read, and add one line under "Not retrieved": the roadmap isn't set up, say "morning brief" in a conversation to set it up.
+
+- **Schedule offer, once:** in Claude, if this was a full brief in a conversation and `memory/preferences.md` has no preference about the morning brief schedule, ask whether to run it automatically on workdays (suggest 09:00 in their timezone). If yes and the session offers scheduled tasks, create one in this folder with the prompt "morning brief". Either way, record the answer via `python3 "<plugin>/scripts/workbench.py" preference set-schedule --root . --value "workdays 09:00"` (or `declined`) so it isn't asked again. In Codex, which has no scheduled tasks here, tell them instead to say "morning brief" each morning, and record `--value "manual"` the same way.

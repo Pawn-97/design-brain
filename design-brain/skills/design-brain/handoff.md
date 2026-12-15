@@ -13,7 +13,8 @@ Read every file that exists in the requirement folder:
 - `discovery.md` (Must/Should jobs, Threats, Technical Library sourced facts, unconfirmed items)
 - `ux-flow.md` (steps, system feedback, edge states, Jobs check)
 - `decisions.md` and `review-feedback.md` (settled decisions, `Not in design yet` warnings, feedback outcomes)
-- Latest prototype (`prototype-hifi/index.html` if present, otherwise `prototype-lofi/index.html`) for exact visible UI strings.
+- Run `python3 "<plugin>/scripts/asset_health.py" --root . --requirement <ID>` before choosing the prototype. Examine only relevant changed controls, flow and evidence in the actual files. A later timestamp alone never establishes a mismatch. If local history or Figma cannot be checked, mark that source unchecked. Never infer synchronization from a missing warning.
+- If a relevant Lo-fi or flow change is missing in Hi-fi, or a behavior check disagrees, pause selection. Explain the discrepancy and ask whether to synchronize first or which version to deliver. Record that choice and unresolved differences in the spec. Otherwise use current Hi-fi when present, then Lo-fi. Only after checking a flagged target against the current upstream design, save a formal snapshot with `--confirmed prototype-hifi/index.html` (or the corresponding Lo-fi path).
 
 Never invent backend behavior, permissions, or product limits not supported by a Zoom Technical Library source (`<plugin>/shared/technical-library.md`); mark unverified assumptions explicitly as `Unconfirmed`.
 

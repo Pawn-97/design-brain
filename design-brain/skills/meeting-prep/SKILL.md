@@ -40,7 +40,7 @@ In parallel; take only what you need.
 
 **b. Which requirement, and how far along**
 - Match it in the requirement records; if nothing matches, search `workspaces/` for keywords from the meeting name, agenda, or summary.
-- See which stage the requirement folder has reached (file list; stages in the `morning-brief` skill, step 2e) and when it last changed.
+- See which stage the requirement folder has reached (file list; stages in the `morning-brief` skill, Gather once) and when it last changed.
 - Check the decision records for related decisions not yet in the design.
 
 **c. What happened since**

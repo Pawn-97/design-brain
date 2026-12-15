@@ -6,7 +6,7 @@
 2. Autosave: commit every requirement folder that changed since its last version-history commit
    (scripts/history.py). Without git this does nothing.
 Codex has no such hook; there the skills run `workbench.py history autosave` before editing a requirement folder,
-and `scope list` links the conversation when it can.
+and `context` links the conversation when it can.
 """
 import json
 import os

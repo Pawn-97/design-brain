@@ -8,9 +8,9 @@ Read only. Never change a metric, dashboard, event, or any other data definition
 
 All of these hold, otherwise it does not run and `research.md` gets one `C · Online data` row saying why:
 
-1. The requirement's Online data capability is On (`scope list` → `capabilities`). On only means *allowed*. Otherwise: `Off`.
+1. The requirement's Online data capability is On (`context` → `capabilities`). On only means *allowed*. Otherwise: `Off`.
 2. Discovery step 1 produced at least one research question tagged `[data]`: a question whose answer is a count, a share, a frequency, or a path through the product. **At most 3 `[data]` questions per requirement.** Otherwise: `Not triggered`.
-3. The data tools are installed (`scope list` → `data_tools.ready`). Otherwise: `Not installed`. A sign-in the subagent finds invalid: `Needs sign-in`; access refused: `No permission`.
+3. The data tools are installed (`context` → `data_tools.ready`). Otherwise: `Not installed`. A sign-in the subagent finds invalid: `Needs sign-in`; access refused: `No permission`.
 
 On an iteration, if the `[data]` questions are unchanged, reuse `data-report.md` and do not query again; write a row with status `OK` and note `reused <date>`.
 

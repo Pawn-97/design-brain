@@ -11,7 +11,7 @@ Stay on Quick when the requirement touches one focused surface, the direction is
 ## 1. Ground the change (fast, parallel)
 
 1. **Current UI baseline & UX patterns (optional but encouraged):** if `product-packs/<slug>/ux-patterns.md` exists, read it so the change matches established product UI conventions; run `python3 "<plugin>/scripts/workbench.py" siblings --root . --requirement <ID>` to spot any active sibling requirement touching the same surface. If the designer shared a screenshot or Figma link of the existing screen, inspect it first (`<plugin>/shared/figma.md` for Figma links; record the link with `workbench.py link`). Note the real entry point, surrounding layout, visible controls, and exact UI labels. Screenshots and Figma frames ground the **visual UI baseline**, not backend product rules. If none was shared and the change edits an existing Zoom screen, ask once in step 2 whether they have a screenshot or Figma link to paste — never block if they don't.
-2. **Product facts (only what could change the design):** if the change depends on a Zoom capability, permission, or limit, dispatch 1–2 focused Technical Library agents (per [discovery.md](discovery.md) step 2, line A). Skip line B (internal Zoom discussions) unless the designer mentions recent debate or shares a Zoom link, and run it only when the Zoom assets capability is On: check with `workbench.py scope list --root . --requirement <ID>` first (it also records this conversation's requirement so an Off switch is enforced), and use its confirmed scope entries if any. No scope extraction on Quick. Cite Technical Library pages for verified facts; mark anything unverified as unconfirmed.
+2. **Product facts (only what could change the design):** if the change depends on a Zoom capability, permission, or limit, dispatch 1–2 focused Technical Library agents (per [discovery.md](discovery.md) step 2, line A). Skip line B (internal Zoom discussions) unless the designer mentions recent debate or shares a Zoom link, and run it only when the Zoom assets capability is On: check with `workbench.py context --root . --requirement <ID>` first (it also records this conversation's requirement so an Off switch is enforced), and use only permitted links and references. Cite Technical Library pages for verified facts; mark anything unverified as unconfirmed.
 
 ## 2. One focused clarification round
 
@@ -25,7 +25,9 @@ Wait for the designer's reply. If everything is already unambiguous from their i
 
 ## 3. Write concise ux-flow.md
 
-Write a short, half-page `ux-flow.md` in the language set in `personal/profile.md` (translate headings to that language). Keep it tight so later revisions and handoff can read it directly:
+For a copy-only or local state adjustment in an existing requirement, update only affected passages and screens. When the existing flow still describes the behavior, leave it alone. With no flow, describe this bounded adjustment and its verification in the change summary. Keep the existing clarification and prototype checks. Restore the flow requirement for changes to permissions, user consequences, multi-screen behavior, or explicitly requested formal deliverables.
+
+Otherwise write a short, half-page `ux-flow.md` in the language set in `personal/profile.md` (translate headings to that language). Keep it tight so later revisions and handoff can read it directly:
 
 - **Jobs:** `J1 (Must)` one-line job story, its **Threat** (`J1.threat`), and observable **Success criteria**. Use the IDs from [design.md](design.md) step 3, including `` `state:empty` ``-style IDs for the states the flow covers.
 - **Current UI baseline:** *(omit if greenfield or none provided)* the Figma link or screenshot reference and a brief bullet list of the existing screen's entry point, layout, and controls being modified.

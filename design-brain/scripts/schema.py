@@ -51,7 +51,7 @@ DECISION_FIELDS: set[str] = {
     "Status", "Last checked", "Update", "Supplement",
 }
 FEEDBACK_FIELDS: set[str] = {
-    "Feedback key", "Source type", "Source", "First seen", "Outcome", "Detail", "Update",
+    "Feedback key", "Source type", "Source", "First seen", "Outcome", "Detail", "Preference evidence", "Update",
 }
 PROFILE_FIELDS: set[str] = {"Name", "Aliases", "Role", "Timezone", "Location"}
 SNAPSHOT_FIELDS: set[str] = {"Source", "Quarter", "Read at"}
@@ -149,14 +149,6 @@ TASTE_RECEIPTS = re.compile(
     rf"^- \*\*\d{{4}}-\d{{2}}-\d{{2}}\*\*: .+ <!-- feedback: ({TASTE_EVIDENCE_ID}(?: {TASTE_EVIDENCE_ID})*) -->$",
     re.M,
 )
-TASTE_THEMES: tuple[tuple[str, str], ...] = (
-    ("Empty & edge states", r"\b(?:empty|blank|loading|error|fail(?:ed|ure)?|permission|unauthoriz|fallback|no data|edge state|zero state)\b|空态|空状态|加载|报错|错误|权限|无数据|边界"),
-    ("Confirmation & destructive safety", r"\b(?:confirm(?:ation)?|delete|remove|undo|destruct|warning|irreversible)\b|确认|二次确认|删除|撤销|警示"),
-    ("Filtering & search", r"\b(?:filter|search|sort|date range|time range|preset|queue)\b|筛选|搜索|排序|时间范围|队列"),
-    ("Copy & terminology", r"\b(?:copy|label|wording|sentence case|terminology|naming|phrasing|title|button text)\b|文案|术语|命名|措辞|标签"),
-    ("Hierarchy & layout", r"\b(?:clutter|dense|hierarchy|layout|spacing|fold|collapse|visible|prominent|scroll|overflow|sticky|freeze)\b|层级|布局|间距|折叠|显眼|滚动|溢出|信息密度"),
-)
-
 # --- Compiled record regexes ---
 ITEM_HEAD = re.compile(r"^## ([RW]-\d+) · (.*)$", re.M)
 DECISION_HEAD = re.compile(r"^## (\d{4}-\d{2}-\d{2}) · (.*)$", re.M)
@@ -179,26 +171,17 @@ ASSET_LINK = re.compile(r"^- (?:(\w+): )?\[([^\]\n]+)\]\((https?://[^\s)]+)\)(?:
 ASSETS_HEAD = re.compile(r"^## Assets[ \t]*\n", re.M)
 
 # --- Naming & safety regexes (used by lint.py) ---
-# Capabilities (v2.2 port): workspace defaults in profile.md "## Capabilities", a requirement override as
-# "- Capability: <name> · On|Off" under "## Scope" in its status.md. A missing line means the default here.
-CAPABILITIES: dict[str, str] = {"Zoom assets": "On", "Online data": "On", "Continuous tracking": "Off",
-                                "Requirement board": "On"}
+# Research access only. Legacy tracking flags and source lists are read-only.
+CAPABILITIES: dict[str, str] = {"Zoom assets": "On", "Online data": "On"}
 CAPABILITY_VALUES: tuple[str, ...] = ("On", "Off")
-SCOPE_HEAD = re.compile(r"^## Scope[ \t]*\n", re.M)
-SCOPE_KINDS: tuple[str, ...] = ("Person", "Channel", "Meeting", "Doc", "Keyword")
-SCOPE_STATES: tuple[str, ...] = ("proposed", "confirmed")
-SCOPE_LINE = re.compile(r"^- (Capability|Person|Channel|Meeting|Doc|Keyword): (.+?)\s*$")
-SCOPE_NO_HITS_LIMIT = 2
 RESEARCH_FILE = "research.md"
-RESEARCH_LINES: tuple[str, ...] = ("A · Technical Library", "B · Zoom assets", "C · Online data", "Tracking")
+RESEARCH_LINES: tuple[str, ...] = ("A · Technical Library", "B · Zoom assets", "C · Online data")
 RESEARCH_STATUSES: tuple[str, ...] = ("OK", "No results", "Failed", "Incomplete", "Not used", "Off", "Not triggered",
                                       "Not connected", "Not installed", "Needs sign-in", "No permission")
 RESEARCH_STATUS_HEADER = "| Date | Line | Source | Status | Results | In scope | Tokens | Note |"
 ACTIVE_FILE = ".design-brain/active-requirements.json"   # conversation -> requirement it works on (Claude only)
 ACTIVE_HOURS = 12
-# New input (v2.2 port): Updates lines in status.md that flag something that may change the design.
-#   "- date · source · New input: NI-003 · board|zoom · what changed"  then  "- date · source · Handled: NI-003 → v4|ignored"
-INPUT_SOURCES: tuple[str, ...] = ("board", "zoom")
+# Read legacy status timelines. Never emit new input flags.
 NEW_INPUT = re.compile(r"\bNew input: (NI-(\d{3,})) · (board|zoom) · (.*)$")
 HANDLED = re.compile(r"\bHandled: (NI-\d{3,}) → (v[1-9]\d*|ignored)\b")
 # Requirement boards (v2.2 port): optional "## Item sources" table in personal/sources.md (several boards). Without it,
@@ -250,10 +233,7 @@ def as_dict() -> dict:
         "admin_prefixes": list(ADMIN_PREFIX),
         "archive_days": ARCHIVE_DAYS,
         "capabilities": dict(CAPABILITIES),
-        "scope_kinds": list(SCOPE_KINDS),
-        "scope_states": list(SCOPE_STATES),
         "research_lines": list(RESEARCH_LINES),
-        "input_sources": list(INPUT_SOURCES),
         "item_source_columns": list(ITEM_SOURCE_COLUMNS),
         "research_statuses": list(RESEARCH_STATUSES),
     }

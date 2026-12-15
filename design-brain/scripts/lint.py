@@ -80,6 +80,7 @@ def _check_dashboard_i18n(errors: list[str]) -> None:
 
     copy_js = copy_path.read_text(encoding="utf-8")
     tpl = tpl_path.read_text(encoding="utf-8")
+    tpl = tpl.replace("/*__EXPLORATIONS__*/", (SCRIPTS / "dashboard-explorations.js").read_text(encoding="utf-8"))
     match = re.search(r"const chinese = \{(.*?)\n\};", copy_js, re.S)
     if not match:
         errors.append("L5 dashboard-copy.js missing `const chinese = { ... };` block")
@@ -112,6 +113,11 @@ def _check_dashboard_i18n(errors: list[str]) -> None:
 
     node_bin = shutil.which("node")
     if node_bin:
+        for script in re.findall(r"<script>(.*?)</script>", tpl, re.S):
+            compiled = script.replace("/*__COPY__*/", copy_js)
+            result = subprocess.run([node_bin, "--check"], input=compiled, capture_output=True, text=True)
+            if result.returncode:
+                errors.append(f"L5 invalid dashboard script: {result.stderr.strip()}")
         res = subprocess.run([node_bin, "--check", str(copy_path)], capture_output=True, text=True)
         if res.returncode != 0:
             errors.append(f"L5 node --check failed for dashboard-copy.js: {res.stderr.strip()}")

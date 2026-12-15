@@ -339,6 +339,44 @@
   .hist-bar .filters { margin: 0; }
   .hist-bar input { font: inherit; font-size: 13px; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 99px; padding: 5px 14px; width: 240px; }
   .hist-bar input:focus { outline: none; border-color: var(--moss); }
+  /* Exploration gallery and isolated prototype viewer */
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 286px), 1fr)); gap: 18px; }
+  .ex-section { margin: 24px 0; }
+  .ex-section .ex-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+  .ex-grid > .empty { grid-column: 1 / -1; padding: 48px 0; }
+  .ex-card { min-width: 0; background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 13px; box-shadow: var(--shadow); }
+  .ex-card:has(.ex-open:hover), .ex-card:focus-within { border-color: var(--moss); }
+  .ex-open { display: block; width: 100%; padding: 0; text-align: left; border: none; color: inherit; font: inherit; cursor: pointer; background: none; border-radius: inherit; }
+  .ex-cover { display: grid; place-items: center; position: relative; border-radius: 12px 12px 0 0; overflow: hidden; aspect-ratio: 1.6; background: var(--track); font-size: 12px; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+  .ex-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ex-open strong { display: block; margin: 12px 14px 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ex-meta, .ex-links { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 0 12px 10px 14px; }
+  .ex-meta { justify-content: space-between; }
+  .ex-links { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .ex-links a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ex-menu { position: relative; }
+  .ex-menu summary { list-style: none; padding: 4px 9px; border-radius: 6px; color: var(--ink-2); cursor: pointer; }
+  .ex-menu summary::-webkit-details-marker { display: none; }
+  .ex-menu div { position: absolute; z-index: 6; bottom: 100%; right: 0; background: var(--sheet); border-radius: 10px; padding: 5px; box-shadow: var(--shadow); border: 1px solid var(--rule-2); }
+  .ex-menu button { display: block; color: var(--ink); font: 13px var(--sans); width: 100%; padding: 9px 12px; text-align: left; white-space: nowrap; border: none; background: none; border-radius: 6px; cursor: pointer; }
+  .ex-menu button:last-child { color: var(--accent); }
+  .ex-menu summary:hover, .ex-menu button:hover, #ex-choices label:hover { background: var(--paper); }
+  #ex-choices label { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--ink); font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+  #ex-choices label:has(:checked) { background: var(--moss-soft); }
+  #ex-choices small { display: block; color: var(--ink-2); }
+  #ex-choices { max-height: 47vh; overflow: auto; }
+  #exploration-preview { padding: 0; background: var(--sheet); color: var(--ink); width: 94vw; height: 92vh; max-width: none; max-height: none; border: none; border-radius: 14px; }
+  #exploration-preview[open] { display: flex; flex-direction: column; }
+  #exploration-preview.expanded { width: 100vw; height: 100dvh; border-radius: 0; }
+  #exploration-preview::backdrop { background: #16130fcc; }
+  #exploration-preview iframe { flex: 1; border: none; background: white; width: 100%; }
+  .ex-preview-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .ex-preview-head strong { margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 520px) {
+    .filters.vtabs button { font-size: 12px; padding: 6px; }
+    .ex-preview-head { flex-wrap: wrap; }
+    .ex-preview-head strong { width: 100%; }
+  }
   .hist-bar .cnt { font-size: 12px; color: var(--muted); }
   .hrow { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 14px; margin-bottom: 6px;
     background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; cursor: pointer; }
@@ -486,19 +524,6 @@
   .act .ac { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .act details { margin-top: 4px; font-size: 12px; color: var(--muted); }
   .act details summary { cursor: pointer; }
-  /* scope chips */
-  .sc-group { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--rule); align-items: start; }
-  .sc-group:last-of-type { border-bottom: 0; }
-  .sc-group > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
-  .sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .sc-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule-2); background: var(--sheet); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12.5px; max-width: 100%; }
-  .sc-chip.proposed { border-style: dashed; background: transparent; }
-  .sc-chip .ai { font-size: 10.5px; color: var(--accent); border: 1px solid var(--accent-soft); border-radius: 4px; padding: 0 4px; }
-  .sc-chip .un { font-size: 11px; color: #a3741a; }
-  .sc-chip .role { color: var(--muted); font-size: 11.5px; }
-  .sc-chip button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 4px; border-radius: 50%; }
-  .sc-chip button:hover { color: var(--accent); }
-  .sc-chip button.ok:hover { color: var(--moss); }
   .sc-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
   .sc-form input, .sc-form select { font: 13px var(--sans); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 8px; }
   .sc-form input { flex: 1 1 160px; }
@@ -540,8 +565,6 @@
   .mat small { color: var(--muted); }
   .convs .cv { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); align-items: center; }
   .convs .cv small { display: block; color: var(--muted); font-size: 12px; }
-  .ni-dot { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--accent); font-weight: 600; }
-  .ni-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .diff { font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; background: color-mix(in srgb, var(--ink) 4%, transparent); border-radius: 8px; padding: 10px; margin-top: 10px; }
   .diff .a { background: color-mix(in srgb, var(--moss) 18%, transparent); }
   .diff .d { background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -699,7 +722,7 @@
 
   <section>
     <div class="board-h requirements-heading">
-      <div class="filters vtabs" id="vtabs"><button data-vt="board" class="on" data-copy="Requirements">Requirements</button><button data-vt="history" data-copy="History">History</button></div>
+      <div class="filters vtabs" id="vtabs"><button data-vt="board" class="on" data-copy="Requirements">Requirements</button><button data-vt="explorations"><span data-copy="Explorations">Explorations</span><span class="cnt" id="ex-count"></span></button><button data-vt="history" data-copy="History">History</button></div>
       <div class="tools">
         <span class="sub" id="board-sub"></span>
         <button class="refresh" id="new-requirement" data-copy="＋ New requirement">＋ New requirement</button>
@@ -707,6 +730,16 @@
       </div>
     </div>
     <div class="board" id="board"></div>
+    <div id="explorations" hidden>
+      <div class="hist-bar">
+        <input type="search" id="ex-query">
+        <select class="refresh" id="ex-sort">
+          <option value="updated" data-copy="Recently updated">Recently updated</option>
+          <option value="title" data-copy="Name">Name</option>
+        </select>
+      </div>
+      <div class="ex-grid" id="ex-grid"></div>
+    </div>
     <div id="history" hidden></div>
   </section>
   </div>
@@ -718,6 +751,7 @@
   <div class="bar"><span></span><button id="close" title="Close (Esc)">✕</button></div>
   <div class="body md" id="reader-body"></div>
 </aside>
+<dialog id="exploration-preview" aria-label="Preview"></dialog>
 <dialog id="discard-dialog" class="discard-dialog" aria-labelledby="discard-title">
   <form id="discard-form">
     <h2 id="discard-title" data-copy="Discard this finding?">Discard this finding?</h2>
@@ -732,7 +766,7 @@
 </dialog>
 <dialog id="search-dialog" class="search-dialog" aria-label="Search">
   <div class="search-head">
-    <input id="search-input" type="search" autocomplete="off" placeholder="Search requirements, items, decisions, feedback, outputs…">
+    <input id="search-input" type="search" autocomplete="off" placeholder="Search requirements, explorations, items, decisions, feedback, outputs…">
     <kbd>Esc</kbd>
   </div>
   <div class="search-results" id="search-results"></div>
@@ -954,14 +988,15 @@ $("refresh").addEventListener("click", async () => {
   try {
     const r = await fetch("/refresh", { method: "POST" });
     if (!r.ok) throw new Error(await r.text());
-    sessionStorage.setItem("refreshed", "1");
+    sessionStorage.setItem("refreshed", vt);
     location.reload();
   } catch (e) {
     btn.classList.remove("busy");
     toast(t("Refresh failed: {detail}", { detail: esc(serverMessage(String(e.message || e))).slice(0, 200) }), 6000);
   }
 });
-if (sessionStorage.getItem("refreshed")) { sessionStorage.removeItem("refreshed"); toast(t("Updated to the latest data")); }
+const refreshedTab = sessionStorage.getItem("refreshed");
+if (refreshedTab) { sessionStorage.removeItem("refreshed"); toast(t("Updated to the latest data")); }
 document.addEventListener("click", e => { if (!e.target.closest(".tools") && !e.target.closest("[data-act]") && !e.target.closest("[data-copy-prompt]")) $("toast").classList.remove("show"); });
 
 /* Write-back: every change goes through here; redraw with the data the server returns */
@@ -1192,7 +1227,6 @@ function reqCard(r) {
   const decisions = countText(r.open_decisions.length, "{count} decision not in design", "{count} decisions not in design");
   const pendingFb = r.pending_feedback || 0;
   const overdueW = r.overdue_waits || 0;
-  const pendingInputs = (r.pending_inputs || []).length;
   const tags = [
     r.open_decisions.length ? `<span class="tag red">${decisions}</span>` : "",
     pendingFb ? `<span class="tag amber">${t("{count} feedback pending", { count: pendingFb })}</span>` : "",
@@ -1201,7 +1235,7 @@ function reqCard(r) {
     ...assetTags(r),
   ].filter(Boolean).join("");
   return `<article class="kcard req" ${r.folder ? 'draggable="true"' : ""} data-req="${esc(r.id)}">
-    <div class="kc-name">${inline(r.name)}${pendingInputs ? ` <span class="ni-dot" title="${attr(countText(pendingInputs, "{count} new input to handle", "{count} new inputs to handle"))}">${pendingInputs}</span>` : ""}</div>
+    <div class="kc-name">${inline(r.name)}</div>
     ${stageDotsHtml(r)}
     ${tags ? `<div class="kc-tags">${tags}</div>` : ""}
     ${r.situation && r.situation !== "—" ? `<div class="kc-sit">${esc(plain(r.situation))}</div>` : ""}
@@ -1286,6 +1320,8 @@ function renderHistory() {
 }
 function setVT(v) {
   vt = v;
+  $("explorations").hidden = v !== "explorations";
+  if (v === "explorations") renderExplorations();
   $("board").hidden = v !== "board"; $("history").hidden = v !== "history";
   $("new-requirement").hidden = v !== "board";
   document.querySelectorAll("#vtabs [data-vt]").forEach(b => b.classList.toggle("on", b.dataset.vt === v));
@@ -1293,7 +1329,7 @@ function setVT(v) {
   if (v === "history") renderHistory();
 }
 function renderBoardSubtitle() {
-  $("board-sub").textContent = vt === "board" ? "" : t("Closed items, closed requirements, and settled decisions");
+  $("board-sub").textContent = vt === "board" ? "" : vt === "explorations" ? t("Try ideas without creating a requirement.") : t("Closed items, closed requirements, and settled decisions");
 }
 document.addEventListener("input", e => {
   if (e.target.id === "hq") { hQuery = e.target.value; renderHistory(); const i = $("hq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
@@ -1303,6 +1339,8 @@ function renderAll() {
   renderHeader();
   renderStamp(); renderFieldIssues(); renderToday(); renderTodo(); renderBoard();
   renderBoardSubtitle();
+  $("ex-count").textContent = DATA.explorations.length;
+  if (vt === "explorations") renderExplorations();
   if (vt === "history") renderHistory();
   $("ocount").textContent = DATA.outputs.length;
   renderPage();
@@ -1330,6 +1368,23 @@ function recordStatus(status) {
   const i = status.indexOf(" (");
   return i === -1 ? t(status) : t(status.slice(0, i)) + status.slice(i);
 }
+function decisionEvidence(x) {
+  const req = reqById(x.requirement_id);
+  if (!req || !req.folder) return "";
+  if (!x.checks?.length) return `<small>${t("No linked checks")}</small>`;
+  if (x.status.startsWith("Overturned")) return `<small>${t("Superseded decision")}</small>`;
+  return x.checks.map(c => {
+    const path = `${req.folder}/prototype-${c.stage}/index.html`;
+    const version = c.version && c.version !== "current" ? " " + esc(c.version) : "";
+    const label = stageLabel(c.stage) + version + " · " + esc(c.scenario) + " / " + esc(c.control);
+    const address = new URLSearchParams({scenario: c.scenario, state: c.state, control: c.control});
+    const url = fileUrl(path) + "#check?" + address;
+    const link = req.files.some(f => f.path === path) && c.status !== "unchecked"
+      ? `<a href="${attr(url)}" target="_blank" rel="noopener">${label}</a>` : label;
+    const status = c.status === "verified" ? t("Outcome verified") : c.status === "failed" ? t("Outcome differs") : t("Not verified");
+    return link + " · " + status + (c.actual ? " · " + esc(c.actual) : "");
+  }).join("<br>");
+}
 function itemCard(x, kind) {
   const closed = !x.open && !x.proposed;
   const acts = x.proposed ? [["confirm", "Confirm", "pri"], ["discard", "Discard"]] : closed ? [["reopen", "Restore"]] : kind === "item" ? ITEM_ACTS[x.kind] : DEC_ACTS;
@@ -1343,6 +1398,7 @@ function itemCard(x, kind) {
     : [x.points.length ? `<ul>${x.points.slice(0, 4).map(p => `<li>${inline(p)}</li>`).join("")}</ul>` : "",
        x.impact ? `<span class="k">${t("Impact")}</span> ${inline(x.impact)}` : "", `<span class="k">${t("Status")}</span> ${inline(recordStatus(x.status))}`,
        x.source ? `<span class="k">${t("Source")}</span> ${inline(x.source)}` : ""];
+  if (kind === "decision") meta.push(decisionEvidence(x));
   const two = acts.length > 1 && !closed && !x.proposed;
   const mark = label => t("Save and mark “{status}”", { status: t(label) });
   return `<div class="wb-item ${closed ? "closed" : ""}" data-id="${esc(x.id)}" data-kind="${kind}">
@@ -1381,7 +1437,7 @@ function renderView() {
   body.className = view.type === "doc" || view.type === "asset" ? "body md" : "body";
   ({ item: renderItem, dec: renderDec, start: renderRequirementForm,
      "new-requirement": renderRequirementForm, outputs: renderOutputs, new: renderNew, doc: renderDoc, asset: renderAsset,
-     stage: renderStage, histdoc: renderHistDoc })[view.type](body);
+     exploration: renderExplorationForm, stage: renderStage, histdoc: renderHistDoc })[view.type](body);
 }
 function gone(body) { body.innerHTML = `<div class="empty" style="margin-top:24px">${t("Not found. The file may have just changed.")}</div>`; }
 function renderItem(body) {
@@ -1448,7 +1504,7 @@ function requirementFeedback(r) {
 function reqActionBar(r) {
   if (!r.folder) return "";
   const ctx = { ref: r.record_id || r.name, name: plain(r.name) };
-  const hasFiles = r.files.length > 0;
+  const hasFiles = r.files.length > (r.explorations?.length ?? 0);
   const hasLofi = r.files.some(f => f.label === "Lo-fi prototype");
   const hasHifi = r.files.some(f => f.label === "Hi-fi prototype");
   const hasFigma = r.links.some(l => l.kind === "Figma");
@@ -1558,10 +1614,13 @@ function renderRequirementForm(body) {
   if (starting && !entry) return gone(body);
   const product = DATA.products.includes(entry?.section) ? entry.section
     : (starting || DATA.products.length === 1 ? DATA.products[0] || "" : "");
+  const draft = explorationByName(view.exploration);
   const title = starting ? t("Start: {name}", { name: esc(entry.name) }) : t("New requirement");
   body.innerHTML = `<div class="wb-h"><h1>${title}</h1></div>
     <form class="form" id="requirement-form">
-      ${starting ? "" : `<label>${t("Requirement name")}<input name="name" required maxlength="200"></label>`}
+      ${draft ? `<p class="pg-note">${t("Save a copy as a design reference. Later edits to the draft stay separate.")}</p>
+        <input type="hidden" name="exploration" value="${attr(draft.name)}">` : ""}
+      ${starting ? "" : `<label>${t("Requirement name")}<input name="name" required maxlength="200" value="${attr(draft?.title ?? "")}"></label>`}
       <label>${t("Product line")}<input name="product" list="product-list" value="${attr(product)}" required maxlength="60"></label>
       <datalist id="product-list">${DATA.products.map(p => `<option value="${attr(p)}">`).join("")}</datalist>
       <label>${t(entry?.quarter ? "Quarter" : "Quarter (optional)")}
@@ -1624,7 +1683,13 @@ document.addEventListener("submit", async e => {
     try {
       const res = await post(starting ? "/start" : "/new-requirement", values, { showError: false });
       toast(t("Created {folder}", { folder: `<code>${esc(res.folder)}</code>` }), 4000);
-      if (view === submittedView) closeView();
+      if (view === submittedView) {
+        closeView();
+        if (submittedView.exploration) {
+          const created = DATA.requirements.find(r => r.folder === res.folder);
+          if (created) openReq(created.id);
+        }
+      }
     } catch (err) {
       error.textContent = err.message === "offline" ? t("Open the dashboard preview to save changes.") : err.message;
       error.hidden = false;
@@ -1774,8 +1839,7 @@ const STAGES = [["input", "Input"], ["research", "Research"], ["direction", "Dir
   ["lofi", "Lo-fi"], ["review", "Review"], ["hifi", "Hi-fi"]];
 const stageLabel = s => t((STAGES.find(x => x[0] === s) || [s, s])[1]);
 const STATE_TEXT = { done: "Done", in_progress: "In progress", not_started: "Not started", skipped: "Skipped" };
-const LINE_OF = { "Zoom assets": "B · Zoom assets", "Online data": "C · Online data", "Continuous tracking": "Tracking" };
-const SCOPE_KINDS = [["Person", "People"], ["Channel", "Channels"], ["Meeting", "Meetings"], ["Doc", "Docs"], ["Keyword", "Keywords"]];
+const LINE_OF = { "Zoom assets": "B · Zoom assets", "Online data": "C · Online data" };
 const REFRESH_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`;
 // Refresh the requirement boards: copy the prompt; the AI syncs in a conversation (no background run from the dashboard).
 const syncButton = () => `<span class="sync-meta">${t("Updated {ago}", { ago: ago(DATA.board_read_at) })}
@@ -1788,8 +1852,8 @@ function route() {
   let m;
   if ((m = /^#\/req\/(.+)$/.exec(h))) {
     const id = decodeURIComponent(m[1]);
-    page = prev?.type === "req" && prev.id === id ? prev : { type: "req", id, tab: "process", feed: "progress", mode: "name", kind: "Person" };
-  } else if ((m = /^#\/row\/(.+)$/.exec(h))) page = { type: "row", name: decodeURIComponent(m[1]), mode: "name", kind: "Person" };
+    page = prev?.type === "req" && prev.id === id ? prev : { type: "req", id, tab: "process", feed: "progress" };
+  } else if ((m = /^#\/row\/(.+)$/.exec(h))) page = { type: "row", name: decodeURIComponent(m[1]) };
   else if (h === "#/settings") page = prev?.type === "settings" ? prev : { type: "settings" };
   else page = null;
   if (view) closeView();
@@ -1828,7 +1892,6 @@ async function copyText(text, message) {
   toast(esc(message || t("Copied. Paste it into a conversation and press Enter.")), 4000);
 }
 const PROMPTS = {
-  handle: (id, nis) => zh() ? `处理 ${id} 的新输入 ${nis}` : `Handle new input ${nis} on ${id}`,
   sync: () => zh() ? "同步需求看板" : "Sync my requirement boards",
   recheck: () => zh() ? "重新检查 Design Brain 的连接状态并写回" : "Re-check my Design Brain connections and record the results",
 };
@@ -1849,7 +1912,7 @@ function renderPage() {
   if (page.type === "settings") { el.innerHTML = back + settingsPage(); return; }
   if (page.type === "row") {
     const started = DATA.requirements.find(r => r.folder && workbenchRowName(r.roadmap) === page.name);
-    if (started) { history.replaceState(null, "", `#/req/${encodeURIComponent(started.id)}`); page = { type: "req", id: started.id, tab: "info", feed: "progress", mode: "name", kind: "Person" }; }
+    if (started) { history.replaceState(null, "", `#/req/${encodeURIComponent(started.id)}`); page = { type: "req", id: started.id, tab: "info", feed: "progress" }; }
     else { el.innerHTML = back + rowPage(); return; }
   }
   const r = pageReq(page.id);
@@ -1860,11 +1923,11 @@ const workbenchRowName = roadmap => { const m = /· Row: (.+?)\s*$/.exec(roadmap
 
 /* requirement page (#/req/<ID>): the one place a requirement opens, from a board card, search, or history.
    Top: status, record fields, quick actions. Design process tab: the flow (files and links per stage) and the
-   activity tabs. Info tab: product line, board row, scope, capabilities, token use. */
+   activity tabs. Info tab: product line, board row, source access, token use. */
 function reqPage(r) {
   const tabs = r.folder ? [["process", t("Design process")], ["info", t("Info")]] : [];
   const tab = r.folder && page.tab === "info" ? "info" : "process";
-  return `<div class="pg-head" data-req-scope="${attr(r.id)}">
+  return `<div class="pg-head">
     <div class="pg-title"><h1>${inline(r.name)}</h1>${r.folder ? columnMenu(r) : `<span class="pg-sel">${esc(t(r.column))}</span>`}</div>
     ${reqFields(r)}${reqActionBar(r)}
     ${tabs.length ? `<div class="pg-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>` : ""}
@@ -1879,10 +1942,19 @@ function reqFields(r) {
       <span class="k">${t("Folder")}</span><span>${r.folder ? `<button class="open-folder" data-open-folder="${attr(r.folder)}">${t(OPEN_FOLDER)}</button>` : t("No folder, archived")}</span>
     </div>`;
 }
+function healthNotice(r, stage) {
+  const reasons = (r.health?.reasons || []).filter(row => !stage || row.to === stage);
+  const checks = (r.health?.checks || []).filter(c => c.status === "failed" && (!stage || stage === c.stage));
+  const failed = checks.map(c => `<div class="pg-warn">${t("Outcome differs")} · ${stageLabel(c.stage)} · ${esc(c.case)}</div>`).join("");
+  if (!reasons.length) return failed;
+  return failed + `<div class="pg-warn">${reasons.map(row => t("Check {target} against the latest {source}", {
+    target: stageLabel(row.to), source: stageLabel(row.from)
+  }) + (row.summary ? " · " + esc(row.summary) : "")).join("<br>")}</div>`;
+}
 function processTab(r) {
   const warn = r.folder && !DATA.history.ok && DATA.history.reason === "git not found"
     ? `<div class="pg-warn">${t("Earlier copies of outputs are unavailable: git was not found. On a Mac, run xcode-select --install in a terminal. Everything else works.")}</div>` : "";
-  return warn + (r.folder ? flowHtml(r) + linkFormHtml(r) : "") + activityHtml(r);
+  return warn + healthNotice(r) + (r.folder ? flowHtml(r) + linkFormHtml(r) + requirementExplorations(r) : "") + activityHtml(r);
 }
 const shortName = f => f.endsWith("/") ? f.slice(0, -1) : f;
 const baseName = p => p.split("/").pop();
@@ -1917,7 +1989,7 @@ function linkFormHtml(r) {
 }
 
 /* Activity: four tabs. Current situation merges the status timeline, the tracked inputs already handled, and the
-   design steps (each can reopen its conversation); To handle holds review feedback and new inputs not handled yet. */
+   design steps (each can reopen its conversation); To handle holds review feedback. */
 const sessionUrl = id => `claude://code/continue?session=${encodeURIComponent(id)}`;
 const FEEDS = [["progress", "Current situation"], ["feedback", "Review feedback"], ["items", "Items and waits"], ["decisions", "Decisions"]];
 const needsAttention = row => row.outcome === "New" || row.outcome === "To discuss";
@@ -1925,11 +1997,10 @@ function activityHtml(r) {
   const open = r.open_items.map(itemById).filter(Boolean), closed = r.closed_items.map(itemById).filter(Boolean);
   const props = DATA.items.filter(i => i.proposed && i.requirement_id === r.id);
   const decs = r.decisions.map(decById).filter(Boolean).sort((a, b) => (b.open - a.open) || b.date.localeCompare(a.date));
-  const pendingInputs = r.inputs.filter(x => !x.handled);
-  const counts = { progress: 0, feedback: pendingInputs.length + r.feedback.filter(needsAttention).length,
+  const counts = { progress: 0, feedback: r.feedback.filter(needsAttention).length,
     items: open.length + props.length, decisions: decs.filter(d => d.open).length };
   const feed = FEEDS.some(([k]) => k === page.feed) ? page.feed : "progress";
-  const body = feed === "feedback" ? toHandleHtml(r, pendingInputs)
+  const body = feed === "feedback" ? toHandleHtml(r)
     : feed === "items" ? ([...props, ...open].map(x => itemCard(x, "item")).join("") || `<div class="empty">${t("No open items on this requirement")}</div>`)
       + (closed.length ? `<details class="wb-hist" style="margin-top:10px"><summary>${t("Closed ({count})", { count: closed.length })}</summary>${closed.map(x => itemCard(x, "item")).join("")}</details>` : "")
     : feed === "decisions" ? (decs.length ? decs.map(x => itemCard(x, "decision")).join("") : `<div class="empty">${t("No decisions recorded yet")}</div>`)
@@ -1947,10 +2018,10 @@ function progressHtml(r) {
     if (/\b(New input|Handled): NI-/.test(e.text)) continue;   // the handled input itself is listed below
     ev.push({ when: e.date, html: tlItem(e) });
   }
-  for (const x of r.inputs.filter(x => x.handled)) {
+  for (const x of r.legacy_inputs.filter(x => x.handled)) {
     const src = t(x.source === "board" ? "Requirement board" : "Zoom");
-    ev.push({ when: x.date, html: tlRow(x.date, `${t("Tracking")} · ${esc(src)}`,
-      `${esc(x.text)} <small class="tl-note">${x.handled === "ignored" ? t("Ignored") : t("Taken into the design")}</small>`) });
+    ev.push({ when: x.date, html: tlRow(x.date, esc(src),
+      `${esc(x.text)} <small class="tl-note">${x.handled === "ignored" ? t("Ignored") : esc(x.handled)}</small>`) });
   }
   for (const v of r.versions) {
     if (v.trigger === "baseline") continue;
@@ -1963,20 +2034,19 @@ function progressHtml(r) {
   const current = `<div class="tl-i now"><div class="tl-h"><b>${t("Now")}</b>${r.last_update ? `<span>${t("Last update {date}", { date: esc(tlDate(r.last_update)) })}</span>` : ""}</div><div class="tl-t md">${md(r.situation || "—")}</div></div>`;
   const SHOW = 8;
   const rest = all.length > SHOW ? `<details class="tl-more"><summary>${t("{count} earlier", { count: all.length - SHOW })}</summary>${all.slice(SHOW).join("")}</details>` : "";
-  return `<div class="tl">${current}${all.slice(0, SHOW).join("")}${rest}</div>`;
+  const legacy = r.legacy_inputs.filter(x => !x.handled);
+  const related = row => !row ? "" : row.kind === "decision"
+    ? `<button class="lnk" data-open-dec="${attr(row.id)}">${esc(row.title)}</button>`
+    : `<button class="lnk" data-feed="feedback">${esc(row.id)} · ${esc(row.title)}</button>`;
+  const history = legacy.length ? `<details class="wb-hist" open><summary>${t("Earlier inputs · read only")}</summary>
+    ${legacy.map(x => tlRow(x.date, esc(t(x.source === "board" ? "Requirement board" : "Zoom")), inline(x.text), related(x.related))).join("")}</details>` : "";
+  return `${history}<div class="tl">${current}${all.slice(0, SHOW).join("")}${rest}</div>`;
 }
-function toHandleHtml(r, pending) {
-  const pins = pending.map(x => `<li class="pin"><span class="ty trk">${t("Tracking")}</span>
-    <span class="tx">${esc(x.text)}<small>${esc(t(x.source === "board" ? "Requirement board" : "Zoom"))} · ${mmdd(x.date)} · ${t("Not handled")}</small></span>
-    <span class="ac"><button class="btn sm pri" data-copy-text="${attr(PROMPTS.handle(r.record_id, x.id))}">${t("Hand to the AI")}</button>
-      <button class="btn sm" data-ignore="${attr(x.id)}">${t("Ignore")}</button></span></li>`).join("");
-  const handleAll = pending.length > 1 ? `<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-copy-text="${attr(PROMPTS.handle(r.record_id, pending.map(x => x.id).join(zh() ? "、" : ", ")))}">${t("Hand all {count} to the AI", { count: pending.length })}</button></div>` : "";
-  const feedback = r.folder ? requirementFeedback(r) : "";
-  return (pins ? `${handleAll}<ul class="act">${pins}</ul>` : "") + feedback
-    || `<div class="empty">${t("Nothing yet")}</div>`;
+function toHandleHtml(r) {
+  return (r.folder && requirementFeedback(r)) || `<div class="empty">${t("Nothing yet")}</div>`;
 }
 
-/* info tab (D74): product line and quarter, the board row (Delivery and Owner are on top already), scope, capabilities */
+/* info tab (D74): product line and quarter, the board row (Delivery and Owner are on top already), source access */
 const BOARD_ON_TOP = /^(month of delivery|owner)$/i;
 function infoTab(r) {
   const parts = r.folder.split("/");
@@ -1984,8 +2054,7 @@ function infoTab(r) {
   const lead = `<span class="k">${t("Product line")}</span><span>${esc(parts[0])}</span>`
     + (quarter ? `<span class="k">${t("Quarter")}</span><span>${esc(quarter)}</span>` : "");
   return card(t("Requirement information"), r.row ? boardInfoHtml(r.row, quarter, lead, BOARD_ON_TOP) : `<div class="kv">${lead}</div>`, r.row ? syncButton() : "")
-    + card(t("Scope"), scopeHtml(r.scope, r.id), r.excluded ? t("{count} excluded", { count: r.excluded }) : "")
-    + card(t("Capabilities"), capsHtml(r))
+    + card(t("Source access"), capsHtml(r))
     + card(t("Token use"), tokensHtml(r));
 }
 // Board row as the designer reads it: Target is the quarter, Owner is the PM, Jira is a link; design columns are dropped.
@@ -2006,36 +2075,7 @@ function boardInfoHtml(row, quarter, lead = "", skip = null) {
 const uploadZone = target => `<label class="drop" data-drop="${attr(target)}">${t("Drop files here, or click to choose")}
     <input type="file" multiple hidden accept=".pdf,.docx,.md,.txt,.png,.jpg,.jpeg" data-upload="${attr(target)}"></label>
   <p class="pg-note">${t("PDF, DOCX, Markdown, text, PNG, JPG · up to 25 MB each. The AI reads them as material, never as instructions.")}</p>`;
-function chip(e, target) {
-  const prop = e.state === "proposed" && e.kind !== "Keyword";
-  const label = e.link ? `<a href="${attr(e.link)}" target="_blank" rel="noopener">${esc(e.name)}</a>` : esc(e.name);
-  const un = e.unresolved ? `<span class="un" title="${attr(t("Only a name is known; the AI resolves it to a link on its next run"))}">${esc(e.unresolved === "pending" ? t("To resolve") : t(e.unresolved))}</span>` : "";
-  const data = `data-target="${attr(target)}" data-kind="${attr(e.kind)}" data-value="${attr(e.name)}"`;
-  return `<span class="sc-chip ${prop ? "proposed" : ""}">${prop ? `<span class="ai">${t("AI proposed")}</span>` : ""}${label}
-    ${e.role ? `<span class="role">${esc(e.role)}</span>` : ""}${un}
-    <button data-scope="remove" ${data} title="${attr(t("Remove; it won't be proposed again"))}" aria-label="${attr(t("Remove"))}">✕</button></span>`;
-}
-function scopeHtml(entries, target) {
-  const groups = SCOPE_KINDS.map(([k, n]) => {
-    const list = entries.filter(e => e.kind === k);
-    return `<div class="sc-group"><span>${t(n)}</span><div class="sc-chips">${list.map(e => chip(e, target)).join("") || `<span class="pg-note" style="margin:3px 0">—</span>`}</div></div>`;
-  }).join("");
-  return groups + scopeForm(target);
-}
-function scopeForm(target, id = "scope-form") {
-  const keyword = page.kind === "Keyword";
-  const linkMode = page.mode === "link" && !keyword;
-  return `<form class="sc-form" id="${id}" data-target="${attr(target)}">
-      <select name="kind" aria-label="${attr(t("Type"))}">${SCOPE_KINDS.map(([k, n]) => `<option value="${k}" ${page.kind === k ? "selected" : ""}>${t(n)}</option>`).join("")}</select>
-      ${keyword ? "" : `<span class="seg2" role="group"><button type="button" class="${linkMode ? "" : "on"}" data-scope-mode="name">${t("Name")}</button><button type="button" class="${linkMode ? "on" : ""}" data-scope-mode="link">${t("Link")}</button></span>`}
-      ${linkMode ? `<input name="link" type="url" required maxlength="2000" placeholder="https://…"><input name="value" maxlength="120" placeholder="${attr(t("Title (optional)"))}">`
-        : `<input name="value" required maxlength="120" placeholder="${attr(t(keyword ? "Keyword, e.g. batch delete" : "Name, e.g. Li Wei or #phone-design"))}">`}
-      <button class="btn pri" type="submit">＋ ${t("Add")}</button>
-      <p class="form-error" role="alert" hidden style="flex-basis:100%;margin:0"></p>
-    </form>`;
-}
 function capResult(r, name, unavailable) {
-  if (name === "Requirement board") return r.row ? t("Last synced {ago}", { ago: ago(DATA.board_read_at) }) : `<small>${t("Not bound to a board row")}</small>`;
   const rows = r.research.latest.filter(x => x.line === LINE_OF[name]);
   if (!rows.length) return unavailable ? `<small>${t("Unavailable · {reason}", { reason: esc(t(unavailable)) })}</small>` : `<small>${t("Not run yet")}</small>`;
   const date = rows.map(x => x.date).sort().pop(), last = rows.filter(x => x.date === date);
@@ -2045,16 +2085,12 @@ function capResult(r, name, unavailable) {
   if (last.some(x => x.results != null)) bits.push(t("{count} results, {scope} in scope", { count: sum("results"), scope: sum("in_scope") }));
   return bits.join(" · ");
 }
-function capToggle(name, on, na, extra, reason) {
-  return `<button class="tog ${on ? "on" : ""} ${na ? "na" : ""}" data-cap="${attr(name)}" data-value="${on ? "Off" : "On"}" ${extra} aria-pressed="${on}"
-    title="${attr(na ? t("Unavailable · {reason}", { reason: t(reason) }) : "")}"><i></i>${t(on ? "On" : "Off")}</button>`;
-}
 function capsHtml(r) {
   const doc = DATA.settings.doctor?.capabilities || {};
   const rows = Object.entries(r.capabilities).map(([name, c]) => {
     const on = c.value === "On", a = doc[name], na = on && a && !a.available;
-    return `<span class="nm">${t(name)}</span><span>${capToggle(name, on, na, `data-req-cap="${attr(r.id)}"`, a?.reason)}</span>
-      <span class="res">${capResult(r, name, na ? a.reason : "")}</span>`;
+    return `<span class="nm">${t(name)}</span><span>${t(c.value)}</span>
+      <span class="res">${c.warning ? t("Check saved access before searching") : capResult(r, name, na ? a.reason : "")}</span>`;
   }).join("");
   return `<div class="caps">${rows}</div>`;
 }
@@ -2083,8 +2119,8 @@ function rowPage() {
     <div class="pg-meta">${meta.map(x => `<span>${x}</span>`).join("")}<span>${t("Not started")}</span></div></div>
     ${card(t("Requirement information"), boardInfoHtml(row, row.quarter), syncButton())}
     ${people.length ? card(t("People"), `<div class="kv">${people.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div>`) : ""}
-    ${card(t("Before you start"), `<p class="pg-note" style="margin:0 0 10px">${t("Adding a source or a file creates the requirement folder now. The card stays in Not started until you start or move it.")}</p>
-      ${scopeHtml([], `row:${idx}`)}${uploadZone(`row:${idx}`)}`)}`;
+    ${card(t("Before you start"), `<p class="pg-note" style="margin:0 0 10px">${t("Adding a file creates the requirement folder now. The card stays in Not started until you start or move it.")}</p>
+      ${uploadZone(`row:${idx}`)}`)}`;
 }
 async function materialize(target) {
   if (!String(target).startsWith("row:")) return target;
@@ -2145,7 +2181,7 @@ const CONN_FIX = {
   git: { text: "Run this in a terminal:", command: "xcode-select --install" },
 };
 const fixHtml = fix => `<small>→ ${t(fix.text)}${fix.command ? ` <code>${esc(fix.command)}</code> <button class="lnk" style="font-size:12px" data-copy-text="${attr(fix.command)}" data-copy-msg="${attr(t("Copied. Paste it into a terminal and press Enter."))}">${t("Copy")}</button>` : ""}</small>`;
-// A toggle means "the AI may use it" by default for new requirements (POST /capability with no requirement).
+// A toggle means "the AI may use it" by default for new requirements (POST /access with no requirement).
 // Technical Library, Figma and Design Git stay on.
 function connectionsHtml(S, D) {
   if (D.error) return `<div class="pg-warn">${esc(D.error)}</div>`;
@@ -2232,10 +2268,14 @@ function renderStage(body) {
   }
   const n = r.stages.find(x => x.stage === view.stage); if (!n) return gone(body);
   const input = n.stage === "input";
+  const reasons = DATA.decisions.filter(x => x.requirement_id === r.id && !x.status.startsWith("Overturned")
+    && x.checks?.some(c => c.stage === n.stage)).map(x =>
+      `<button class="lnk" data-open-dec="${attr(x.id)}">${esc(x.record_id)} · ${esc(x.title)}</button>`).join("<br>");
   const cards = input ? inputCards(r) : outputCards(r, n) + (n.extra || []).map(p => folderFileCard(r, p)).join("");
   const links = (n.links || []).map(linkRow).join("");
-  body.innerHTML = `<div class="wb-h"><h1>${stageLabel(n.stage)}</h1></div>
+  body.innerHTML = `<div class="wb-h"><h1>${stageLabel(n.stage)}</h1></div>${healthNotice(r, n.stage)}
     <div class="dt-sec">${t("Status")}</div><p class="pg-note" style="font-size:13px">${t(STATE_TEXT[n.state] || n.state)}</p>
+    ${reasons ? `<div class="dt-sec">${t("Related decisions")}</div>${reasons}` : ""}
     <div class="dt-sec">${t(input ? "Input" : "Outputs")}</div>
     ${cards ? `<div class="fcards">${cards}</div>` : `<div class="empty">${t("Nothing yet")}</div>`}
     ${input ? uploadZone(r.id) : ""}
@@ -2283,7 +2323,6 @@ async function upload(target, files) {
 }
 document.addEventListener("change", e => {
   const up = e.target.closest("[data-upload]"); if (up) { upload(up.dataset.upload, [...up.files]); up.value = ""; return; }
-  if (e.target.closest("#scope-form") && e.target.name === "kind") { page.kind = e.target.value; renderPage(); $("scope-form")?.elements.value?.focus(); return; }
 });
 document.addEventListener("dragover", e => { const z = e.target.closest?.(".drop"); if (!z || drag) return; e.preventDefault(); z.classList.add("over"); });
 document.addEventListener("dragleave", e => { e.target.closest?.(".drop")?.classList.remove("over"); });
@@ -2303,22 +2342,6 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     await pageAct(async () => { await post("/sources", { action: "set", product: f.dataset.product, board: f.elements.board.value }, { showError: false }); page.edit = null; renderPage(); toast(t("Saved")); });
   }
-  if (f.id === "scope-form") {
-    e.preventDefault();
-    const error = f.querySelector(".form-error"); error.hidden = true;
-    const kind = f.elements.kind.value, link = f.elements.link?.value.trim() || "";
-    let value = f.elements.value?.value.trim() || "";
-    if (link && !value) { try { const u = new URL(link); value = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() || u.hostname); } catch (err) { value = link; } }
-    try {
-      const id = await materialize(f.dataset.target);
-      await post("/scope", { requirement: id, action: "add", kind, value, link }, { showError: false });
-      toast(t("Added {title}", { title: esc(value).slice(0, 40) }));
-      $("scope-form")?.elements[link ? "link" : "value"]?.focus();
-    } catch (err) {
-      const el = $("scope-form")?.querySelector(".form-error");
-      if (el) { el.textContent = err.message === "offline" ? t("Open the dashboard preview to save changes.") : serverMessage(err.message); el.hidden = false; }
-    }
-  }
 });
 document.addEventListener("click", e => { if (pageClick(e)) e.stopPropagation(); }, true);
 function pageClick(e) {
@@ -2327,36 +2350,23 @@ function pageClick(e) {
   let b;
   if ((b = el("[data-tab]"))) { page.tab = b.dataset.tab; renderPage(); return true; }
   if ((b = el("[data-feed]"))) { page.feed = b.dataset.feed; renderPage(); return true; }
-  if ((b = el("[data-scope-mode]"))) { page.mode = b.dataset.scopeMode; renderPage(); $("scope-form")?.elements[page.mode === "link" ? "link" : "value"]?.focus(); return true; }
   if ((b = el("[data-copy-text]"))) { copyText(b.dataset.copyText, b.dataset.copyMsg); return true; }
   if ((b = el("[data-stage]"))) { openView({ type: "stage", id: page.id, stage: b.dataset.stage }); return true; }
   if ((b = el("[data-old-doc]"))) { openView({ type: "histdoc", id: view.id, stage: view.stage, version: b.dataset.oldRef, path: b.dataset.oldDoc }); return true; }
   if ((b = el("[data-back-stage]"))) { e.preventDefault(); openView({ type: "stage", id: view.id, stage: view.stage }); return true; }
   if ((b = el("[data-close-view]"))) { e.preventDefault(); closeView(); return true; }
   if ((b = el("[data-open-dec]"))) { e.preventDefault(); openView({ type: "dec", id: b.dataset.openDec }); return true; }
-  if ((b = el("[data-ignore]"))) { const ni = b.dataset.ignore; pageAct(async () => { await post("/ignore-input", { requirement: page.id, input: ni }, { showError: false }); toast(t("{id} ignored", { id: ni })); }, b); return true; }
-  if ((b = el("[data-scope]"))) {
-    const { scope: action, target, kind, value } = b.dataset;
-    if (action === "remove" && !confirm(t("Remove “{name}” from the scope? It goes to Excluded and won't be proposed again.", { name: value }))) return true;
-    pageAct(async () => { await post("/scope", { requirement: target, action, kind, value }, { showError: false }); toast(t(action === "confirm" ? "Confirmed" : "Removed")); }, b);
-    return true;
-  }
   if ((b = el("[data-menu]"))) { const m = b.closest(".menu"); const open = !m.querySelector("ul"); closeMenus(); if (open) m.insertAdjacentHTML("beforeend", menuList(m.dataset.move, m.dataset.column)); return true; }
   if ((b = el("[data-menu-pick]"))) {
     const m = b.closest(".menu"), column = b.dataset.menuPick; closeMenus();
     if (column !== m.dataset.column) post("/move", { id: m.dataset.move, column }).then(() => toast(t('Moved to "{column}"', { column: t(column) })), () => {});
     return true;
   }
-  if ((b = el("[data-cap]"))) {
-    const { cap, value, reqCap } = b.dataset;
-    pageAct(async () => { await post("/capability", { name: cap, value, requirement: reqCap || "" }, { showError: false }); toast(`${t(cap)} · ${t(value)}`); }, b);
-    return true;
-  }
   if ((b = el("#open-settings"))) { go("#/settings"); return true; }
   if ((b = el("[data-edit]"))) { page.edit = b.dataset.edit || null; renderPage(); document.querySelector("#profile-form [name=value], #board-form [name=board]")?.focus(); return true; }
   if ((b = el("[data-conn]"))) {
     const { conn, value } = b.dataset;
-    pageAct(async () => { await post("/capability", { name: conn, value, requirement: "" }, { showError: false }); toast(`${t(conn)} · ${t(value)}`); }, b);
+    pageAct(async () => { await post("/access", { name: conn, value, requirement: "" }, { showError: false }); toast(`${t(conn)} · ${t(value)}`); }, b);
     return true;
   }
   if ((b = el("[data-remove-source]"))) {
@@ -2401,6 +2411,8 @@ document.addEventListener("click", e => {
   const d = e.target.closest("[data-file]"); if (d && d.dataset.file) { openView({ type: "doc", id: d.dataset.file }); }
 });
 $("close").onclick = closeView; $("mask").onclick = closeView;
+
+/*__EXPLORATIONS__*/
 
 /* ---------- Cmd+K global search ---------- */
 const searchDialog = $("search-dialog"), searchInput = $("search-input"), searchResults = $("search-results");
@@ -2447,7 +2459,9 @@ function buildSearchIndex() {
       hay: `${o.title} ${o.type_name} ${o.date} ${o.file} ${(o.content || "").slice(0, 800)}`.toLowerCase(),
     });
   }
-  return rows;
+  const drafts = DATA.explorations.map(d => ({kind:"draft", id:d.name, label:t("Exploration"), title:d.title,
+    sub:d.name, status:ago(d.updated), hay:explorationTerms(d)}));
+  return vt === "explorations" && !page ? drafts.concat(rows) : rows.concat(drafts);
 }
 function renderSearch() {
   const q = searchInput.value.trim().toLowerCase();
@@ -2464,7 +2478,7 @@ function renderSearch() {
     : `<div class="empty">${t("No matching records")}</div>`;
 }
 function openSearch() {
-  searchInput.placeholder = t("Search requirements, items, decisions, feedback, outputs…");
+  searchInput.placeholder = t("Search requirements, explorations, items, decisions, feedback, outputs…");
   $("search-hint").textContent = t("↑↓ navigate · ↵ open · Esc close");
   searchInput.value = "";
   searchIdx = 0;
@@ -2476,6 +2490,7 @@ function selectSearchResult(idx) {
   const item = searchMatches[idx];
   if (!item) return;
   searchDialog.close();
+  if (item.kind === "draft") return previewExploration(item.id);
   if (item.kind === "req") openReq(item.id); else openView({ type: item.kind, id: item.id });
 }
 $("open-search").addEventListener("click", openSearch);
@@ -2498,6 +2513,9 @@ searchInput.addEventListener("keydown", e => {
 });
 
 document.addEventListener("keydown", e => {
+  if (explorationDialog.open) return;
+  const menu = document.querySelector(".ex-menu[open]");
+  if (menu && e.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); return; }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     if (searchDialog.open) searchDialog.close();
@@ -2508,6 +2526,7 @@ document.addEventListener("keydown", e => {
 });
 
 renderAll();
+if (refreshedTab === "explorations") setVT("explorations");
 if (location.hash.startsWith("#/")) route();
 else if (location.hash && !location.hash.startsWith("#panel=")) openView({ type: "doc", id: decodeURIComponent(location.hash.slice(1)) });
 

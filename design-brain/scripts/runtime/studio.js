@@ -574,7 +574,7 @@
     // ---------- Lo-fi quality rules (design.md, step 4), measured on the rendered page ----------
     // Layout and text rules apply to Lo-fi only; ZoomKit decides how Hi-fi looks. Rendering, row actions and menus apply to both.
     function isHifi() { return !!(doc.querySelector('script[src*="zoomkit"]') || (window.customElements && window.customElements.get("zk-button"))); }
-    var Q_ERRORS = ["nested-box", "divider-edge", "divider-double", "wrap", "covered", "secondary-unreachable", "secondary-no-focus",
+    var Q_ERRORS = ["wrap", "covered", "secondary-unreachable", "secondary-no-focus",
       "menu-css-only", "menu-no-hover-open", "menu-no-open-delay", "menu-no-safe-triangle", "menu-no-close-delay", "menu-no-switch"];
     function qLevel(type) { return Q_ERRORS.indexOf(type) !== -1 ? "error" : "warning"; }
     var Q_CONTROL = "button, input, select, textarea, a[href], [role=button], [role=menuitem], [role=tab], [role=switch], [role=checkbox], summary";
@@ -628,7 +628,7 @@
         }
       });
       inner.forEach(function (list, outer) {
-        report("nested-box", outer, "Holds " + list.length + " framed block(s) (" + list.map(function (e) { return boxes.get(e); }).join(", ") + ") inside its own " + boxes.get(outer) + " frame. Keep one level of framing; group with spacing instead.");
+        report("nested-box", outer, "Holds " + list.length + " framed block(s) (" + list.map(function (e) { return boxes.get(e); }).join(", ") + ") inside its own " + boxes.get(outer) + " frame. Consider grouping with spacing unless the nested frame clarifies the structure.");
       });
       return boxes;
     }
@@ -692,7 +692,7 @@
           if (t.el.closest("nav, [aria-label*=readcrumb], a, [role=link]") || t.el.querySelector("a, button, [role=link]")) return;
           var below = t.r.top - hd.r.bottom, above = hd.r.top - t.r.bottom;
           if (below >= -2 && below <= 16 && t.fs < hd.fs && (t.muted || /[.!?。]$/.test(t.text)) && t.text.length >= 12) {
-            flagged.add(t); report("subtitle", t.el, "A subtitle under the heading " + name(hd.el) + ". Delete it, or if it states a consequence or condition, move it next to the control it concerns and mark it data-db-explain.");
+            flagged.add(t); report("subtitle", t.el, "A subtitle under the heading " + name(hd.el) + ". Keep useful context. Mark consequences or conditions next to the control with data-db-explain.");
           } else if (above >= -2 && above <= 12 && t.fs < hd.fs && t.text.length <= 30 && (t.cs.textTransform === "uppercase" || parseFloat(t.cs.letterSpacing) > 0.5 || t.muted)) {
             flagged.add(t); report("eyebrow", t.el, "A small label above the heading " + name(hd.el) + ". Delete it; show hierarchy with size, weight and spacing.");
           }
@@ -761,8 +761,8 @@
         marked.forEach(function (el) {
           if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.blur) doc.activeElement.blur();
           var cs = getComputedStyle(el);
-          if (cs.display === "none") { report("secondary-unreachable", el, "Hidden with display:none, so it cannot be reached with Tab. Hide it with opacity: 0 instead."); return; }
-          if (cs.visibility !== "hidden" && effOpacity(el) > 0.05) { report("secondary-visible", el, "A repeated row action that shows before the row is hovered or focused. Hide it until intent."); return; }
+          if (cs.display === "none" || el.tabIndex < 0) { report("secondary-unreachable", el, "This action cannot be reached with Tab. Provide a focusable control."); return; }
+          if (cs.visibility !== "hidden" && effOpacity(el) > 0.05) { report("secondary-visible", el, "Repeated row action is visible. Keep it visible for touch or frequent use."); }
           var sibs = Array.prototype.filter.call(el.parentElement.children, function (c) { return c !== el; });
           var before = sibs.map(function (s) { return s.getBoundingClientRect(); });
           el.focus({ preventScroll: true });
@@ -1063,6 +1063,23 @@
 
     padBody("top", 44);
     apply(false);
+    // A dashboard decision opens the actual scenario and highlights the control without invoking it.
+    function highlightCheck() {
+      if (location.hash.indexOf("#check?") !== 0) return;
+      var params = new URLSearchParams(location.hash.slice(7));
+      setScenario(params.get("scenario"));
+      setState(params.get("state") || "normal");
+      setTimeout(function () {
+        var target = Array.prototype.find.call(canvas.querySelectorAll("[data-db-id]"), function (el) {
+          return el.getAttribute("data-db-id") === params.get("control") && el.getClientRects().length;
+        });
+        if (!target) return;
+        target.scrollIntoView({ block: "center" });
+        target.animate([{outline: "3px solid currentColor"}, {outline: "3px solid transparent"}], 2500);
+      }, 150);
+    }
+    window.addEventListener("hashchange", highlightCheck);
+    if (location.hash.indexOf("#check?") === 0) return setTimeout(highlightCheck, 0);
     // Fire the initial state after the page's own scripts have attached listeners.
     setTimeout(function () { if (linked) goToPin(linked); else apply(true); }, 0);
   }

@@ -18,9 +18,7 @@ Main port (default 8765): the dashboard and every write.
 - POST /new-requirement   create a requirement from its name, product line, and optional quarter
 - POST /asset     add or remove a link under ## Assets in a requirement's status.md
 - POST /feedback  save the designer's feedback outcome in the requirement's decisions.md
-- POST /scope     add, confirm, or remove a ## Scope entry in a requirement's status.md
-- POST /capability        a workspace default (profile.md) or a requirement override (status.md)
-- POST /ignore-input      record "Handled: NI-xxx → ignored" under the requirement's Updates
+- POST /access    set an explicit workspace source permission
 - POST /upload?requirement=<ID>&name=<file>   raw file bytes → the requirement's materials/ (new files only)
 - POST /profile   one settings field in personal/profile.md
 - POST /sources   add, edit, or remove an Item sources row in personal/sources.md
@@ -32,7 +30,7 @@ can't call the write endpoints. If the port is busy the dashboard still runs; on
 - GET  /history-file/<ID>/<vN|commit>/<path>   a file from a formal version (relative paths resolve in that version)
 - GET  /compare?requirement=<ID>&from=<vN>&to=<vN|current>&path=<file>   two versions of an HTML file side by side
 
-All writing goes through workbench.py and touches only the files listed there. There is no restore route: going
+Explorations use draft.py for local drafts and snapshots. Other writes use workbench.py. There is no restore route: going
 back to an old version happens in a conversation. It never calls Zoom, never sends messages, and never touches
 other workspace files.
 
@@ -52,6 +50,8 @@ if "--root" in sys.argv:
     os.environ["DESIGN_BRAIN_WORKSPACE"] = os.path.abspath(sys.argv[sys.argv.index("--root") + 1])
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import browser
+import draft
 import board  # noqa: E402
 import history  # noqa: E402
 import workbench  # noqa: E402
@@ -199,6 +199,25 @@ class Handler(Base):
         path = parts.path
         if self.headers.get("Host") not in ALLOWED_HOSTS:
             return self._send(403, "forbidden")
+        if path in ("/exploration", "/thumbnail"):
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                return self._send(403, "forbidden")
+            query = parse_qs(parts.query)
+            try:
+                page = draft.preview_path(query.get("name", [""])[0], query.get("folder", [""])[0])
+                if path == "/thumbnail":
+                    image = browser.thumbnail(page)
+                    if not image:
+                        return self._send(204, b"")
+                    return self._send(200, image, "image/png")
+                policy = ("sandbox allow-scripts allow-modals; default-src 'none'; style-src 'unsafe-inline'; "
+                          "script-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'")
+                return self._send(200, draft.content(page), "text/html; charset=utf-8",
+                                  {"Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff"})
+            except (ValueError, OSError, subprocess.SubprocessError):
+                if path == "/thumbnail":
+                    return self._send(204, b"")
+                return self._send(404, "Preview unavailable.")
         if path == "/data":
             return self._json(board.build_data())
         if path.startswith("/files/"):
@@ -309,7 +328,7 @@ class Handler(Base):
                     quarter = req.get("quarter")
                     result = {"folder": workbench.new_requirement(
                         req.get("name", ""), req.get("product", ""), "" if quarter is None else quarter,
-                        source="dashboard", via="New requirement on the dashboard",
+                        source="dashboard", via="New requirement on the dashboard", exploration=str(req.get("exploration") or ""),
                     )}
                 elif self.path == "/move":
                     workbench.move(str(req.get("id", "")), req.get("column"))
@@ -342,16 +361,14 @@ class Handler(Base):
         """Routes added with the detail and settings pages (v2.2)."""
         def s(k):
             return str(req.get(k) or "")
-        if path == "/scope":
-            action = s("action")
-            if action not in ("add", "confirm", "remove"):
-                raise ValueError("Unknown scope action.")
-            workbench.scope_change(s("requirement"), action, s("kind"), s("value"), link=s("link"), role=s("role"),
-                                   state="confirmed", unresolved="pending" if action == "add" and not s("link") else "")
-        elif path == "/capability":
-            workbench.set_capability(s("name"), s("value"), s("requirement"))
-        elif path == "/ignore-input":
-            workbench.handle_input(s("requirement"), s("input"), "ignored", via="dashboard")
+        if path == "/exploration":
+            if s("action") not in ("keep", "rename", "delete", "unlink"):
+                raise ValueError("Unknown exploration action.")
+            draft.change(s("action"), s("name"), requirement=s("requirement"), title=s("title"))
+        elif path == "/access":
+            if s("requirement"):
+                raise ValueError("Workspace source settings only.")
+            workbench.set_capability(s("name"), s("value"))
         elif path == "/profile":
             workbench.set_profile(s("field"), s("value"))
         elif path == "/sources":
@@ -359,7 +376,7 @@ class Handler(Base):
         return {}
 
 
-NEW_ROUTES = ("/scope", "/capability", "/ignore-input", "/profile", "/sources")
+NEW_ROUTES = ("/exploration", "/access", "/profile", "/sources")
 
 
 def serve_preview():
