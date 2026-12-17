@@ -10,7 +10,7 @@ Writes hosting/functions/zoom-design-brain/release.ts with:
 Commit design-brain/ first.
 
 Usage (from anywhere): python3 hosting/build-release.py
-Then deploy from hosting/: abx func deploy
+Then package for App Creator (hosting/build-appcreator-zip.py) and deploy AgentBox from hosting/: abx func deploy
 """
 import base64
 import hashlib
@@ -94,7 +94,7 @@ def main():
         f.write(f"export const CODEX_GIT_BASE64: Record<string, string> = {codex_json};\n")
     print(f"{name}: {len(archive):,} bytes, sha256 {sha}")
     print(f"Codex git repo: {len(codex)} files, {sum(map(len, codex.values())):,} bytes")
-    print(f"Wrote {os.path.relpath(OUT, REPO)}. Deploy from hosting/: abx func deploy")
+    print(f"Wrote {os.path.relpath(OUT, REPO)}. Next: python3 hosting/build-appcreator-zip.py and import into App Creator; deploy AgentBox from hosting/: abx func deploy")
 
 
 if __name__ == "__main__":

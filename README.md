@@ -22,7 +22,7 @@ Your own data stays in a workspace folder on your computer. Plugin updates never
 
 From within a Claude session, type each line and press Enter:
 
-1. `/plugin marketplace add https://zoom-design-brain.fx.zoomdev.us/marketplace.json`
+1. `/plugin marketplace add https://zoom-design-brain.fx.dg-0a.agentbox.zoomagents.ai/marketplace.json`
 2. `/plugin install design-brain@zoom-design-brain`
 3. If asked, choose "Install for you (user scope)".
 
@@ -65,7 +65,7 @@ Start a new session afterwards. Your workspace folder is not changed by updates.
 Open Terminal on macOS, or PowerShell or Windows Terminal on Windows. Codex needs Git (`git --version`).
 
 ```sh
-codex plugin marketplace add https://zoom-design-brain.fx.zoomdev.us/zoom-design-brain.git
+codex plugin marketplace add https://zoom-design-brain.fx.dg-0a.agentbox.zoomagents.ai/zoom-design-brain.git
 codex plugin add design-brain@zoom-design-brain
 ```
 
@@ -79,6 +79,15 @@ Install ZoomKit for Codex the same way:
 codex plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/zoomkit-plugins.git
 codex plugin add zoomkit@zoomkit-plugins
 ```
+
+## Switch from the old address
+
+Until December 2026 the plugin was installed from `https://zoom-design-brain.fx.zoomdev.us`. That address keeps working for now, but new versions are published at the address above. If you installed from the old one, switch once (your workspace folder is not changed):
+
+- Claude: `/plugin marketplace remove zoom-design-brain`, then the two install lines under [Install in Claude](#install-in-claude), then start a new session.
+- Codex: `codex plugin marketplace remove zoom-design-brain`, then the two commands under [Codex](#codex), then start a fresh session.
+
+To check which address you have, run `claude plugin marketplace list` (or `codex plugin marketplace list`).
 
 ## Uninstall
 
@@ -94,4 +103,4 @@ Questions, problems, and ideas: contact Rickon Kong. When something goes wrong, 
 
 ## For maintainers
 
-Plugin source is in `design-brain/`; run `python3 design-brain/scripts/check.py` to lint it, run the self-tests, and verify the Codex build. The marketplace is an AgentBox edge function in `hosting/`; see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes, and only after the user refreshes the marketplace (see Update).
+Plugin source is in `design-brain/`; run `python3 design-brain/scripts/check.py` to lint it, run the self-tests, and verify the Codex build. The marketplace is an App Creator App on dg01 (code in `hosting/`); see [hosting/README.md](hosting/README.md) to publish a version. Claude only offers an update when the version changes, and only after the user refreshes the marketplace (see Update).
