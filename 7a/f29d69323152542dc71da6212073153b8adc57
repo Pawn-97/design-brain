@@ -1,0 +1,19 @@
+hosting/package.json
+  s_44d902c4c7137f::t_6e5ce6b2698e99 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "7af29d69323152542dc71da6212073153b8adc57",
+  "prompts": {},
+  "sessions": {
+    "s_44d902c4c7137f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "daa924ba-156e-469a-b040-4b8b7da731d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
