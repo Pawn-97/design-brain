@@ -1,0 +1,31 @@
+hosting/.gitignore
+  s_44d902c4c7137f::t_9c9696c7aee929 13-15
+hosting/appcreator/gitignore
+  s_44d902c4c7137f::t_329cc9d6cfa17f 1-3
+hosting/appcreator/package-lock.json
+  s_44d902c4c7137f::t_414d8a66f00b54 1-13
+hosting/appcreator/package.json
+  s_44d902c4c7137f::t_3380e8e5824fd5 1-12
+hosting/appcreator/scripts/check-release.mjs
+  s_44d902c4c7137f::t_76e99f73cab30f 1-35
+hosting/appcreator/serverless.toml
+  s_44d902c4c7137f::t_b559ce68bf11cf 1-4
+hosting/build-appcreator-zip.py
+  s_44d902c4c7137f::t_137826a4af8644 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "ac55f8a9401744d9a84937eefc3fa3e22f848070",
+  "prompts": {},
+  "sessions": {
+    "s_44d902c4c7137f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "daa924ba-156e-469a-b040-4b8b7da731d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
