@@ -1,0 +1,23 @@
+hosting/README.md
+  s_44d902c4c7137f::t_9d13e04f9d2dbf 1,3,9-20,25-32,34
+README.md
+  s_44d902c4c7137f::t_09f688cab9b49a 25,68,83-91,106
+hosting/build-release.py
+  s_44d902c4c7137f::t_7c63caed1d5a24 13,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "14fe121c82fd0fcbfcaa1654a39ecf57f1cd13ee",
+  "prompts": {},
+  "sessions": {
+    "s_44d902c4c7137f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "daa924ba-156e-469a-b040-4b8b7da731d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
