@@ -10,7 +10,6 @@ export default defineConfig({
       name: 'zoom-design-brain',
       slug: 'zoom-design-brain',
       main: 'functions/zoom-design-brain/index.ts',
-      bundle: 'source',
       dir: 'functions/zoom-design-brain',
     },
   ],
