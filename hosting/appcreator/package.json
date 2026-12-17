@@ -1,0 +1,12 @@
+{
+  "name": "zoom-design-brain",
+  "private": true,
+  "type": "module",
+  "description": "Serves the Design Brain plugin marketplace for Claude and Codex on App Creator.",
+  "scripts": {
+    "build": "node scripts/check-release.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

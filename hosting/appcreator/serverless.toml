@@ -1,0 +1,4 @@
+schema_version = "0.1"
+app_id = "0820058e-1de9-4e23-a2f4-b41d4dab2f1a"
+slug = "zoom-design-brain"
+main = "index.ts"

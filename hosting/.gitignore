@@ -10,3 +10,6 @@ functions/*/dist/
 
 # Generated per release by build-release.py
 functions/*/release.ts
+
+# App Creator workspace ZIP, import results and downloaded revisions (build-appcreator-zip.py)
+.appcreator-out/
