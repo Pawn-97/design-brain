@@ -1,0 +1,155 @@
+design-brain/.claude-plugin/plugin.json
+  s_44d902c4c7137f::t_f4448a79492a62 3
+design-brain/rules/formats.md
+  s_44d902c4c7137f::t_cfde2ca7d590e7 13,20,29-30,41
+design-brain/rules/operating-principles.md
+  s_44d902c4c7137f::t_d7ae897342b1be 12
+design-brain/scripts/asset_health.py
+  s_44d902c4c7137f::t_01bffe09abc2fc 12-14,45-59,62,77-108,113-114,116-122,132,148,150,152-172,190-206
+design-brain/scripts/behavior.py
+  s_44d902c4c7137f::t_590a1e73665c12 7,18-23,33-40,46-47,52-57,62-129,132-134,139-147,152-154,159,164-178,180-185,188-189,197-204,209-271,280-282,285-343
+design-brain/scripts/board.py
+  s_44d902c4c7137f::t_d0687cff89d2cb 14,17-18,58-69,71-74,76,96,152,335,338-347,392-396,400-401,403-407
+design-brain/scripts/brief.py
+  s_44d902c4c7137f::t_d1346745eb889d 317-318
+design-brain/scripts/brief_test.py
+  s_44d902c4c7137f::t_c673d373c82385 101-119
+design-brain/scripts/dashboard-copy.js
+  s_44d902c4c7137f::t_bdba22c451fd1d 4-29,32-37,39-42,130,178,220,608,617
+design-brain/scripts/dashboard-template.html
+  s_44d902c4c7137f::t_82cb6433f35a80 491-499,988-989,1082,1104,1151,1384-1388,1391,1393,1395-1396,1399,1401-1404,1500,1966-1996,1998-2064,2069,2162,2165,2167-2169,2352
+design-brain/scripts/decision_evidence.py
+  s_44d902c4c7137f::t_dd2b1687a7001a 1-309
+design-brain/scripts/decision_evidence_test.py
+  s_44d902c4c7137f::t_1d58f8bf6728c1 1-138
+design-brain/scripts/design_checks_test.py
+  s_44d902c4c7137f::t_a639d941e76935 74-75,96-119,178,183-434
+design-brain/scripts/history.py
+  s_44d902c4c7137f::t_1e75cd8be3415c 61,316,450,456,476-477,492,505,572,605
+design-brain/scripts/lint.py
+  s_44d902c4c7137f::t_f3b29a3530aa76 464-469
+design-brain/scripts/map-refresh.mjs
+  s_44d902c4c7137f::t_12c97d88e60379 1-149
+design-brain/scripts/proto-verify.py
+  s_44d902c4c7137f::t_4d911ce3244cf9 7-8,46,92,95,107-110,117-118,123-126,130-132,147-148,151-176,195-196,203-207,214,223-226,230,246-260,262,266,276-297,306-314,320,335-336,346-349,353,355-359,362-365,370-380,382-384,393-408,410-411,417,424-425
+design-brain/scripts/requirement-map.mjs
+  s_44d902c4c7137f::t_84303eecc06278 6-7,50,53,57-60,63-81,86,88-98,110-112,120-129,131-132,169,173,178-185,327-333,336-338,345,360-363,372-383,385,388,401-410,419,423,426,428,432-447,455,462-464,469,476-494,496-497,501-502,505,507-508,514-516,521
+design-brain/scripts/requirement-map.test.mjs
+  s_44d902c4c7137f::t_445dbc3bbc846b 1,4,36-57,110-111,128-194,239-297
+design-brain/scripts/review_files.py
+  s_44d902c4c7137f::t_b69d85fa713751 1-133
+design-brain/scripts/runtime/behavior.js
+  s_44d902c4c7137f::t_818561b674414e 9,44-50,60
+design-brain/scripts/runtime/requirement-map.css
+  s_44d902c4c7137f::t_855f1c32e59a8a 497,965-973,979-982
+design-brain/scripts/runtime/requirement-map.html
+  s_44d902c4c7137f::t_ba8e61e8349753 6
+design-brain/scripts/runtime/requirement-map.js
+  s_44d902c4c7137f::t_2c146177f4beea 61-65,85-92,104,125-126,146,156,167,184,186
+design-brain/scripts/runtime/requirement-map.md
+  s_44d902c4c7137f::t_a4436351aba0d1 19-22,35-46,49,164-167
+design-brain/scripts/runtime/studio.css
+  s_44d902c4c7137f::t_5431dbce258860 31-33
+design-brain/scripts/runtime/studio.js
+  s_44d902c4c7137f::t_0a079ad452e5c6 3,21-28,122,159-161,169,212-226,228,247-248,256,263,270-286,290,597-598,600,817,852-856,859-860,862-869,871-909,911-935,948-949,1016-1019,1021-1030,1060,1067,1078,1158-1164,1167,1216
+design-brain/scripts/schema.py
+  s_44d902c4c7137f::t_7675787d7aa710 44,120
+design-brain/scripts/selftest-fixtures/lofi-quality.html
+  s_44d902c4c7137f::t_a83c7cb1c9fd26 62-64,239,249-250,259-279,344-367,373
+design-brain/scripts/selftest.py
+  s_44d902c4c7137f::t_0d1fc8882b854c 45-69,174-207,477,498-537,549,661-662,956-996,1054-1056,1058-1059,1061,1067-1069,1076-1089,1095-1096,1216-1227,1306-1307,1599-1600,1742-1747,1764-1788,1887-1926,2035-2038,2338-2340
+design-brain/scripts/studio.py
+  s_44d902c4c7137f::t_486b9b45e5b1d1 33,52-55,57,69-70,92-114,116-117,129-131,148,151-158,207
+design-brain/scripts/wb_feedback.py
+  s_44d902c4c7137f::t_82ccb338716a10 7-9,22-23,152-158,160-161,177-308,312-320,326,328,337-349,356-359,368-390,393-395,404,415-418,420,426,428
+design-brain/scripts/wb_index.py
+  s_44d902c4c7137f::t_5279bc6b785c33 94-95,99,252,278-279,286-304
+design-brain/scripts/wb_memory.py
+  s_44d902c4c7137f::t_82d4627c459e55 23-40,88-93,101-103,379-380,429-433,460-462,556-567,592,625-626
+design-brain/scripts/wb_requirements.py
+  s_44d902c4c7137f::t_4c87df544c7c29 7,45-59,132-133,156-159,383-384
+design-brain/scripts/wb_research.py
+  s_44d902c4c7137f::t_aeba364f378740 5,18,188-189,198-201,211-214
+design-brain/scripts/wb_roadmap.py
+  s_44d902c4c7137f::t_c5904ff2e8230f 66-72,97,246-250
+design-brain/scripts/workbench.py
+  s_44d902c4c7137f::t_a69f770d15f371 42,75-78,105-107,111-122,355-363,369-372,376,379-381,405-408
+design-brain/scripts/workspace.py
+  s_44d902c4c7137f::t_a8c0569da871eb 434
+design-brain/shared/behavior-checks.md
+  s_44d902c4c7137f::t_fb8f2886d142d3 3,8,12-13,21-58
+design-brain/shared/decision-evidence.md
+  s_44d902c4c7137f::t_b07d77ae5f4897 1-18
+design-brain/shared/figma.md
+  s_44d902c4c7137f::t_18d215b9cd80a6 3
+design-brain/shared/online-data.md
+  s_44d902c4c7137f::t_a6c309ffca8962 5,9,11,13,29,39,41,43,45-47
+design-brain/shared/prototype-studio.md
+  s_44d902c4c7137f::t_4cf257cafa22c0 11-13,24,28-45,66-68,72-73,79
+design-brain/shared/requirement-map.md
+  s_44d902c4c7137f::t_8ce8a5e1610213 3,13-18,26-28,52-53,65-66
+design-brain/shared/research.md
+  s_44d902c4c7137f::t_69523f3f73ce10 1,3-15,18,21,23
+design-brain/shared/review-feedback.md
+  s_44d902c4c7137f::t_e900dda1dee686 12
+design-brain/shared/technical-library.md
+  s_44d902c4c7137f::t_24911329722c33 39
+design-brain/shared/zoom-discussions.md
+  s_44d902c4c7137f::t_fca09ddc6f064c 3,9,22-23,31,39
+design-brain/shared/zoomkit.md
+  s_44d902c4c7137f::t_902405ca7b4f49 3-9,28
+design-brain/skills/design-brain/SKILL.md
+  s_44d902c4c7137f::t_72dde0a62d8b6a 3,14-29,36-40,50,59,64-88,90-95,97,104-105,109,115,122,129,131,135
+design-brain/skills/design-brain/apply-changes.md
+  s_44d902c4c7137f::t_361a9d4de8a9fe 3,5,7-9,12,15,17,19,21,23-25,27,29,31,33,35,37-39,41,45,52,54,60,69-71
+design-brain/skills/design-brain/critique-first.md
+  s_44d902c4c7137f::t_b57dd0df6da4f2 3,7-10,19,21,25,27,43,45,53-55
+design-brain/skills/design-brain/design.md
+  s_44d902c4c7137f::t_72dcb3f95bd0f8 3,9,11,13,15,17-21,25-29,31,33-35,45,57,59,61-65,67,71,73-74,76,80-82,84,86,88,90,92-94,100-102,104,106,108,122-127,130,134,137,139-140,142
+design-brain/skills/design-brain/discovery.md
+  s_44d902c4c7137f::t_262f500772b042 3,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35-37,41,45,51-52,59
+design-brain/skills/design-brain/explore.md
+  s_44d902c4c7137f::t_19dbd35f02e25c 3-5,29
+design-brain/skills/design-brain/handoff.md
+  s_44d902c4c7137f::t_f0bef11688df21 3-4,11-12,17-18,20-22,26-27,32,35,38-40,51,58,61,63-65
+design-brain/skills/design-brain/quick.md
+  s_44d902c4c7137f::t_d381af7baeb756 3,7,9,11,13,15,17-18,20,22,24
+design-brain/skills/meeting-prep/SKILL.md
+  s_44d902c4c7137f::t_02335f43358144 61,67
+design-brain/skills/message-draft/SKILL.md
+  s_44d902c4c7137f::t_92a9a216e194b0 29,63-65,86,89
+design-brain/skills/morning-brief/SKILL.md
+  s_44d902c4c7137f::t_6f59e7c18fcc82 33
+design-brain/skills/morning-brief/today.md
+  s_44d902c4c7137f::t_5bee210a6e9b38 10
+design-brain/skills/onboarding/SKILL.md
+  s_44d902c4c7137f::t_7de9be3ef1a2a8 58
+design-brain/skills/principle-grounded-design-review/references/review-kernel.md
+  s_44d902c4c7137f::t_b9b3c44bf255b2 28,30,33,53,60,75,123,218
+design-brain/skills/prism-content-design/SKILL.md
+  s_44d902c4c7137f::t_845f9324a57703 1-35
+design-brain/skills/prism-content-design/references/content-style.md
+  s_44d902c4c7137f::t_ac5ba5128a0cab 1-113
+design-brain/skills/prism-content-design/references/terminology.md
+  s_44d902c4c7137f::t_4ad36562b07b08 1-173
+design-brain/skills/show-me/SKILL.md
+  s_44d902c4c7137f::t_2b43c4b461f43e 83,85,101,105
+design-brain/skills/to-questionnaire/SKILL.md
+  s_44d902c4c7137f::t_86818e07013ba7 8,10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "8af5f77a89c0248945e74209584f271e1f08a506",
+  "prompts": {},
+  "sessions": {
+    "s_44d902c4c7137f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "daa924ba-156e-469a-b040-4b8b7da731d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
