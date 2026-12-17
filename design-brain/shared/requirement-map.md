@@ -1,6 +1,6 @@
 # Author a requirement map
 
-A colleague who missed the discussions should be able to explain who needs what, why it matters and which decisions remain open. Design Brain chooses the content, relationships, layout, number of views and reading order for this requirement. The renderer supplies styling, navigation and previews.
+Help a colleague understand the relationships, constraints and open decisions in Discovery. Choose the content, layout, views and reading order for this question. The renderer supplies styling, navigation and previews.
 
 ## Check the source
 
@@ -10,7 +10,12 @@ From the workspace root use Node.js 18+ and the existing requirement folder. Sub
 node "<plugin>/scripts/requirement-map.mjs" --root . --discovery "<requirement>/discovery.md" --check
 ```
 
-The check reports the document language, recognized tasks and map status. For `missing`, `legacy` or `changed`, build from the latest Discovery. For `current`, reuse the map if it still explains the requirement correctly, unless the designer requested a redraw. A matching source alone does not prove the drawing is good. Preserve useful structure and terminology across updates. Reconsider affected relationships, outcomes, comparisons, scope and links when a job changes. Never copy stale facts from an old page.
+Check the whole Discovery and its language even for one edit. An empty task list is valid. Reuse a `current` map if it still explains the requirement and no redraw was requested. For a changed map, compare with the exact edits you made or a matching prior revision from history when available. Never ask the designer for drawing data.
+
+- **Full review** for changed paths, rules, permissions, metric definitions, priority, scope, task meaning or language. Also use it for missing, older or unverifiable maps, unknown changes and uncertain dependencies. Reconcile all views, branches, details, tasks, scope and references. Keep sound layout choices. Continue below with `--input`.
+- **Wording only** when you can account for every change and have established that meaning and dependencies are unchanged. Follow [Scoped updates](../scripts/runtime/requirement-map.md#scoped-updates) with `--update` in place of `--input`. The tool checks the complete previous source, reproduces a layout for an unrelated typo or updates matched fields. Verify the affected nodes, sidebars, inbound links and citations against the source. If anything is missed or the tool requires full review, return to the full path. Never edit a source marker by hand.
+
+Both paths require a new preview, the checks below and publication of the reviewed bytes. Report the actual scope and any gaps.
 
 If Node is missing or too old, report that the interactive map needs Node.js 18+ and return to the caller. Do not install dependencies, modify the old map or block Discovery.
 
@@ -18,9 +23,9 @@ If Node is missing or too old, report that the interactive map needs Node.js 18+
 
 Read the current `discovery.md` and the **Conversation and documents** setting in `personal/profile.md`. Use that language for everything you write, including tabs, scope, notes, links and task previews. Preserve product terms, actual UI strings and verbatim questions. The prototype language applies only to interface copy. Check reused job text too.
 
-1. Start from the Summary and Problem. Identify the actor, trigger, desired outcome and hardest thing to understand. Use a short summary and lead with the view that explains it best.
-2. Compare *Today* and any current baseline with the intended outcome for the same actor and task. When evidence supports a change, make the contrast visible without clicking. Show where today's workaround breaks and what the person should be able to do afterwards. Use paired cards for independent changes, or show the old and new paths when the sequence matters. Label targets as intended. If today is unknown, say so where it matters. Never manufacture a baseline for a new capability.
-3. Trace each Must job to a visible result. Put the protection implied by its Threat at the point of risk, such as showing the comparison period before trusting a trend. Keep important conditions visible even when details are collapsed. Distinguish Should work, exclusions and adjacent products. Use `scope` for boundaries that need no diagram.
+1. Read the entire document, including tables, footnotes and text alongside older jobs. Lead with the relationship that explains the question best. Data definitions, permission rules, states and decisions can stand on their own. Never request a rewrite, invent tasks or assign priorities to fit the map.
+2. Where a baseline is documented, show the relevant difference from the intended outcome without clicking. Never manufacture a baseline.
+3. Make key conditions and known risks visible. Trace confirmed requirements even when unranked. Preserve every Must job's outcome and any stated protection at the point of risk. Distinguish Should work, exclusions and adjacent products. Use `scope` for boundaries that need no diagram.
 4. For an open decision, show the alternatives, trade-offs and which downstream steps depend on each. Include who decides and when only if known. Mark the unresolved choice **and** its conditional consequences `pending`. Name the condition in plain words and link back to the choice. If a whole grouping is provisional, say so in its caption. A Must job can still have an undecided implementation or release.
 
 ## Choose a visual for each question
@@ -44,8 +49,8 @@ Name each view for its question or takeaway. Avoid grids of job summaries. Every
 Read the language notes, **Input** and **View formats** in `<plugin>/scripts/runtime/requirement-map.md`, then only the example sections for the chosen diagrams. Write a temporary JSON file. Do not generate page code or read the bundled engine.
 
 - Give each view a short, distinct tab name and focus the node that best explains the view. Use short, concrete action or outcome labels. Keep one idea per node. Use `sub` for a short qualifier, `description` for context and `note` for a design consequence or open question. Put essential information in the visible label or caption if the layout hides subtitles.
-- Link nodes to the relevant tasks through `jobs`. Keep J-IDs in references and source attribution only. Each Must job needs a reachable card. Attach only directly related jobs to shared steps. Give non-task nodes a meaningful explanation and a `source` section. Use `links` to jump to related decisions or paths. For branching mobile flows, name `routes` after real scenarios and follow actual edges.
-- Normally omit top-level `jobs` and let `--discovery` reuse the job text. Compare the previews with the document. If extraction is incomplete, unsafe, too verbose or in another language, supply the **complete** job list once with concise faithful text, including Should jobs. Keep concerns and observable success criteria. Never paste the full document, discussions, personal information or secrets into the drawing.
+- Use `source` to locate the supporting passage, row or note. Carry relevant links from the text, footnotes or shared references into the node or task’s `citations`. Explain the reason for a decision when known, or why an open choice matters. Use `sections` for details specific to the node. Link related nodes with `links`. For branching mobile flows, name `routes` after real scenarios and follow actual edges.
+- Omit `jobs` for a task-free map. Legacy headings are recognized automatically. Where tasks exist, link relevant nodes, keep IDs in references only and make each Must task reachable. To add tasks or replace unsafe, lengthy or untranslated previews, supply the complete list including recognized IDs and priorities. Preserve known concerns, success criteria and safe source links when replacing a preview. Omit unstated priorities. Never paste the full document, discussions, personal information or secrets into the drawing.
 - Trace every claim to Discovery. Retain Technical Library attribution for product facts or mark them unconfirmed. Use `pending` for unconfirmed behavior, `assumption` for stated assumptions and `confirmed` only for settled facts. Describe requirements as goals. Never turn a proposal into a decision or invent screens, interface copy, people, metrics or dates.
 
 Render to a unique temporary HTML file outside the requirement folder. Check diagnostics, correct the drawing data and repeat as needed. Keep the same preview for review and publication.
@@ -57,8 +62,8 @@ node "<plugin>/scripts/requirement-map.mjs" --root . --input "<temporary-json>" 
 
 ## Check before sharing
 
-- **Retell.** Review each view at 1440 × 900 with details closed where possible. When independent review is authorized and available, give a fresh reviewer only the screenshots for this check. From the visible story alone, retell the user, problem, change, settled scope, open decisions and exclusions. Compare with the Summary, Must jobs and Threats, Decide first and Out of scope. Check that an unsupported alternative cannot be mistaken for the main path. Fix omissions on the map. Flag gaps in Discovery for the caller.
-- **Interaction.** In the host browser, check buttons, arrow keys and direct hashes. Select a single-task node and a shared node when present, open the task preview and return to the map. Follow decision links, branches and scope links. Check wording, language and source accuracy across views and previews.
+- **Retell.** Review each view at 1440 × 900 with details closed where possible. When independent review is authorized and available, give a fresh reviewer only the screenshots for this check. Explain the main relationship, scope, open decisions and exclusions. Compare against the full source even when no tasks were detected. Keep unsupported alternatives off the main path. Fix omissions on the map. Flag source gaps for the caller.
+- **Interaction.** In the host browser, check buttons, arrow keys and direct hashes. Check node details and citation targets against their sources without opening restricted links. When present, open task previews from single and shared nodes and return to the map. Follow decision links, branches and scope links. Check wording and language.
 - **Readability.** Check desktop and 375 px mobile. Verify that labels and relationships are legible at the initial zoom, paths work on mobile, nothing clips or overflows the page, and there are no console errors or network dependencies. State any checks that could not be run.
 
 ## Publish the reviewed map

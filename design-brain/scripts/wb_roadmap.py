@@ -63,28 +63,13 @@ def snapshot_read_at():
     return m.group(1) if m else ""
 
 
-MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
-                                      "dec"), 1)}
-
-
-def _row_quarter(columns, today):
-    """Quarter column, else Month of Delivery (a month name or number in the nearest year ahead, or YYYY-MM)."""
-    q = (columns.get("Quarter") or "").strip()
-    m = re.search(r"(\d{4})\s*-?\s*Q([1-4])", q, re.I)
-    if m:
-        return f"{m.group(1)}-Q{m.group(2)}"
-    month = (columns.get("Month of Delivery") or "").strip().lower()
-    ym = re.match(r"(\d{4})-(\d{1,2})$", month)
-    if ym:
-        year, number = int(ym.group(1)), int(ym.group(2))
-    else:
-        number = MONTHS.get(month[:3]) or (int(month) if month.isdigit() and 1 <= int(month) <= 12 else None)
-        if not number:
-            return UNSCHEDULED
-        year = today.year + (1 if number < today.month - 3 else 0)
-    if not 1 <= number <= 12:
-        return UNSCHEDULED
-    return f"{year}-Q{(number - 1) // 3 + 1}"
+def _row_quarter(columns):
+    """Group only by an explicit year and quarter or a dated delivery month."""
+    q = re.fullmatch(r"([0-9]{4})\s*-?\s*Q([1-4])", (columns.get("Quarter") or "").strip(), re.I)
+    if q:
+        return f"{q[1]}-Q{q[2]}"
+    ym = re.fullmatch(r"([0-9]{4})-(0?[1-9]|1[0-2])", (columns.get("Month of Delivery") or "").strip())
+    return f"{ym[1]}-Q{(int(ym[2]) - 1) // 3 + 1}" if ym else UNSCHEDULED
 
 
 def write_snapshot(data, read_at=None):
@@ -101,7 +86,6 @@ def _write_snapshot_locked(data, read_at=None, *, preserve_quarters=False):
     if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
         raise ValueError('Expected {"rows": [...]}.')
     groups = {}
-    today = datetime.now().date()
     for raw in data["rows"]:
         if not isinstance(raw, dict) or not isinstance(raw.get("columns"), dict):
             raise ValueError("Each row needs a columns object.")
@@ -110,7 +94,7 @@ def _write_snapshot_locked(data, read_at=None, *, preserve_quarters=False):
             continue
         if raw.get("prd"):
             columns["PRD"] = _cell(raw["prd"])
-        quarter = _cell(raw.get("quarter")) or _row_quarter(columns, today)
+        quarter = _cell(raw.get("quarter")) or _row_quarter(columns)
         if quarter != UNSCHEDULED and not re.fullmatch(r"\d{4}-Q[1-4]", quarter):
             raise ValueError(f"Invalid quarter: {quarter}")
         product = _cell(raw.get("product_line")) or "—"
@@ -259,8 +243,11 @@ PRODUCT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 &+.-]{0,59}")
 def _roadmap_row(name):
     """The roadmap snapshot row for this requirement name (exact, else same normalized name), the quarter, the link."""
     rows, quarter, link = parse_snapshot()
-    row = next((r for r in rows if r["name"] == name), None) \
-        or next((r for r in rows if norm_name(r["name"]) and norm_name(r["name"]) == norm_name(name)), None)
+    matches = [r for r in rows if r["name"] == name]
+    normalized = norm_name(name)
+    if not matches and normalized:
+        matches = [r for r in rows if norm_name(r["name"]) == normalized]
+    row = matches[0] if len(matches) == 1 else None
     if row:   # the several-boards layout keeps quarter and link per row
         quarter, link = row["quarter"] or quarter, row["link"] or link
     return row, quarter, link

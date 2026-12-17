@@ -2,6 +2,7 @@
 import os
 import re
 import shutil
+from datetime import datetime
 from schema import (
     CAPABILITIES, CAPABILITY_VALUES, DATA_TOOLS, RESEARCH_FILE, RESEARCH_LINES, RESEARCH_STATUSES,
     RESEARCH_STATUS_HEADER,
@@ -14,6 +15,7 @@ from wb_records import (
 
 
 MD_LINK = re.compile(r"^\[([^\]\n]+)\]\((https?://[^\s)]+)\)$")
+ZOOM_SOURCES = {"Meeting", "Chat", "My Notes", "Doc"}
 
 
 def _settings(md, per_requirement=False):
@@ -183,6 +185,8 @@ def research_log(requirement, data):
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 raise ValueError(f"{key} must be a whole number.")
             return str(value)
+        if row["status"] == "No results" and (row.get("results") or row.get("in_scope")):
+            raise ValueError("No results requires an empty search.")
         tokens = num("tokens")
         if tokens != "—" and row.get("estimated"):
             tokens = "~" + tokens
@@ -191,8 +195,10 @@ def research_log(requirement, data):
     if "tracking" in data:
         raise ValueError("Use execution status for a one-time lookup.")
     checked = data.get("checked_through")
-    if checked and not re.fullmatch(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?", str(checked)):
-        raise ValueError("checked_through is YYYY-MM-DD HH:MM.")
+    if checked:
+        if not isinstance(checked, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?", checked):
+            raise ValueError("checked_through is YYYY-MM-DD HH:MM.")
+        datetime.fromisoformat(checked)
     with workspace_lock():
         req = _folder_requirement(requirement)
         path = _research_path(req)
@@ -202,7 +208,10 @@ def research_log(requirement, data):
                 md = _append_section(md, "Execution status", [RESEARCH_STATUS_HEADER, "|---|---|---|---|---|---|---|---|"])
             md = _append_section(md, "Execution status", rows)
         zoom = [row for row in data.get("status", []) if row["line"] == "B · Zoom assets"]
-        if checked and zoom and all(row["status"] in ("OK", "No results") for row in zoom):
+        # One global cursor covers all four sources. Never fill a gap with rows from an older run.
+        if (checked and {_cell(row.get("source")) for row in zoom} == ZOOM_SOURCES
+                and all(row["status"] in ("OK", "No results") for row in zoom)
+                and effective_capabilities(req)["Zoom assets"]["value"] == "On"):
             match = re.search(r"^- Checked through: (.*)$", md, re.M)
             if not match:
                 md = f"- Checked through: {checked}\n\n" + md

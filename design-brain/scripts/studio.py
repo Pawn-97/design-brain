@@ -30,6 +30,7 @@ META_RE = re.compile(
 
 # Shared ID vocabulary (also used in ux-flow.md; see the plan's section 6.5).
 JOB_ID_RE = re.compile(r"^J[1-9][0-9]?$")
+REQUIREMENT_ID_RE = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 SCENARIO_ID_RE = re.compile(r"^(?:J[1-9][0-9]?\.threat|[a-z0-9][a-z0-9-]{0,39})$")
 OPTION_ID_RE = re.compile(r"^[A-Z]$")
 STATES = ("normal", "empty", "error", "no-permission", "dense", "loading")
@@ -48,8 +49,12 @@ def _text(value, where, errors, *, required=True, limit=MAX_TEXT):
         errors.append(f"{where} is longer than {limit} characters.")
 
 
+def valid_state(name):
+    return isinstance(name, str) and (name in STATES or bool(re.fullmatch(r"custom-[a-z][a-z0-9-]{0,31}", name)))
+
+
 def _state(value, where, errors):
-    if value not in STATE_IDS:
+    if not isinstance(value, str) or not value.startswith("state:") or not valid_state(value[6:]):
         errors.append(f"{where} {value!r} is not a known state ID ({', '.join(STATE_IDS)}).")
 
 
@@ -61,8 +66,8 @@ def validate_meta(meta, kind: str) -> list[str]:
         errors.append("db-meta version must be 1.")
     if kind == "wireframes":
         options = meta.get("options")
-        if not isinstance(options, list) or not 2 <= len(options) <= 4:
-            return errors + ["db-meta options must list 2-4 candidates."]
+        if not isinstance(options, list) or not 1 <= len(options) <= 26:
+            return errors + ["db-meta options must list 1-26 candidates."]
         seen = set()
         for i, opt in enumerate(options):
             where = f"options[{i}]"
@@ -84,10 +89,32 @@ def validate_meta(meta, kind: str) -> list[str]:
                     _text(part, f"{where}.parts[{j}]", errors, limit=60)
         return errors
 
-    jobs = meta.get("jobs")
+    jobs = meta.get("jobs", [])
+    requirements = meta.get("requirements", [])
+    if not jobs and not requirements:
+        errors.append("db-meta needs at least one requirement or job.")
+    if not isinstance(requirements, list):
+        errors.append("db-meta requirements must be a list.")
+        requirements = []
+    ids = set()
+    for i, item in enumerate(requirements):
+        where = f"requirements[{i}]"
+        if not isinstance(item, dict):
+            errors.append(f"{where} must be an object.")
+            continue
+        key = item.get("id")
+        if not isinstance(key, str) or not REQUIREMENT_ID_RE.fullmatch(key) or key in ids:
+            errors.append(f"{where}.id needs a unique local ID such as filtered-export.")
+        else:
+            ids.add(key)
+        for field in ("label", "source"):
+            _text(item.get(field), f"{where}.{field}", errors)
+        _text(item.get("expected"), f"{where}.expected", errors, required=False)
+        if item.get("priority") is not None and item["priority"] not in PRIORITIES:
+            errors.append(f"{where}.priority must be one of {', '.join(PRIORITIES)}.")
     job_ids = set()
-    if not isinstance(jobs, list) or not jobs:
-        errors.append("db-meta jobs must list at least one job (J1, J2, ...).")
+    if not isinstance(jobs, list):
+        errors.append("db-meta jobs must be a list.")
         jobs = []
     for i, job in enumerate(jobs):
         where = f"jobs[{i}]"
@@ -99,8 +126,9 @@ def validate_meta(meta, kind: str) -> list[str]:
             errors.append(f"{where}.id {jid!r} must look like J1, J2.")
         elif jid in job_ids:
             errors.append(f"{where}.id {jid!r} is duplicated.")
-        job_ids.add(jid)
-        if job.get("priority", "Must") not in PRIORITIES:
+        else:
+            job_ids.add(jid)
+        if job.get("priority") is not None and job["priority"] not in PRIORITIES:
             errors.append(f"{where}.priority must be one of {', '.join(PRIORITIES)}.")
         _text(job.get("story"), f"{where}.story", errors)
         criteria = job.get("criteria", [])
@@ -117,9 +145,17 @@ def validate_meta(meta, kind: str) -> list[str]:
         states = []
     for i, st in enumerate(states):
         _state(st, f"states[{i}]", errors)
-    if len(set(states)) != len(states):
+    if all(isinstance(s, str) for s in states) and len(set(states)) != len(states):
         errors.append("db-meta states contains duplicates.")
 
+    labels = meta.get("stateLabels", {})
+    if not isinstance(labels, dict):
+        errors.append("stateLabels must map state IDs to display names.")
+    else:
+        for name, label in labels.items():
+            if "state:" + name not in states:
+                errors.append(f"Undeclared state label: {name}.")
+            _text(label, f"stateLabels.{name}", errors, limit=80)
     scenarios = meta.get("scenarios")
     if not isinstance(scenarios, list) or not scenarios:
         errors.append("db-meta scenarios must list at least one scenario.")
@@ -168,7 +204,7 @@ def flow_ids(text: str) -> dict:
         problems.append(f"{bad!r} should be written as {re.match(r'J[0-9]+', bad).group()}.threat.")
     states = set()
     for name in FLOW_STATE_RE.findall(text):
-        if name in STATES:
+        if valid_state(name):
             states.add(f"state:{name}")
         else:
             problems.append(f"state:{name} is not a known state ID ({', '.join(STATE_IDS)}).")

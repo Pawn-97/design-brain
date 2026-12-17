@@ -4,6 +4,9 @@ import json
 import os
 import re
 from urllib.parse import urlsplit
+from pathlib import Path
+import behavior
+import history
 from schema import (
     DECISION_HEAD, FEEDBACK_FILE, FEEDBACK_HEAD, FEEDBACK_NEW, FEEDBACK_OUTCOMES, FEEDBACK_SOURCES,
     FEEDBACK_UNRESOLVED, IN_DESIGN, TASTE_RECEIPTS, TASTE_THRESHOLD,
@@ -16,8 +19,8 @@ from wb_preferences import (
     DESIGN_TASTE_TEMPLATE, _consumed_receipts, _has_exact_receipt, _insert_under_heading,
 )
 from wb_records import (
-    DECISIONS, DESIGN_TASTE, _active, _clean, _now, _read, _replace_block, _set_field, _updated_block,
-    _write, _ws_file, workspace_lock,
+    DECISIONS, DESIGN_TASTE, ROOT, _active, _blocks, _clean, _fields, _now, _read, _replace_block, _set_field, _updated_block,
+    _write, _ws_file, workspace_folder_path, workspace_lock,
 )
 
 
@@ -146,7 +149,16 @@ def resolve_feedback(requirement, id_, outcome, detail="", *, via="dashboard"):
     """Confirm a finding and record the selected outcome in the requirement's decisions.md."""
     with workspace_lock():
         req = _folder_requirement(requirement)
+        if outcome == "Changed":
+            row = parse_feedback(req, only={id_})[0]
+            if row["outcome"] == outcome and row["detail"] == _clean(detail, 500):
+                return
+            if not _clean(detail, 500):
+                raise ValueError("Enter the prototype version that includes the change.")
+            checks = _verify_changes(req, {id_: _label_stages(detail)})
         _resolve_feedback_locked(req, id_, outcome, detail, via=via)
+        if outcome == "Changed":
+            _record_settlement(checks)
 
 
 def _requirement_decisions(req, requirements):
@@ -162,23 +174,158 @@ def _requirement_decisions(req, requirements):
     return out
 
 
-def pending_changes(requirement):
-    """List open decisions (Not in design yet / Unconfirmed) and unresolved feedback for one requirement."""
+def _find_decision(req, decisions, ref):
+    matches = [d for d in decisions if d["id"] == ref or f"{d['date']} · {d['title']}" == ref
+               or (d["record_id"] and d["record_id"] == ref)]
+    # Updates locate a block by source and heading, even when lookup used a stable ID.
+    if len(matches) != 1 or sum(d["id"] == matches[0]["id"] for d in decisions) != 1:
+        raise ValueError(f"Can't find a unique decision {ref!r} on requirement {req['id']}.")
+    return matches[0]
+
+
+PROTOTYPES = {"lofi": "Lo-fi", "hifi": "Hi-fi"}
+LABEL = re.compile(r"(?<![a-z0-9])(?P<stage>lo|hi)[\s\-‑–]?fi\s*v\s*(?P<number>[0-9]+)(?![a-z0-9]|\.\d)", re.I)
+
+
+def _label_stages(text):
+    return {m["stage"].lower() + "fi" for m in LABEL.finditer(text)}
+
+
+def _verify_changes(req, targets):
+    """Preflight every record under the workspace lock before any outcome or version writes."""
+    folder = Path(workspace_folder_path(req["folder"]))
+    checks = behavior.evidence(folder, {})
+    statuses = {}
+    for ref, requested in targets.items():
+        status = behavior.change_status(folder, checks, ref)
+        statuses[ref] = status
+        if not requested:
+            # Only infer a custom label's stage if exactly one prototype exists.
+            requested = {k for k, v in status.items() if v != "absent"}
+            if len(requested) != 1:
+                raise ValueError("Specify Lo-fi or Hi-fi for this change.")
+        for stage in requested:
+            if status.get(stage) != "verified":
+                raise ValueError(f"{ref} · {PROTOTYPES[stage]} · {status[stage]}: "
+                                 "Verify the linked change on the current prototype before closing it.")
+    return folder, statuses
+
+
+def _record_settlement(checks):
+    # The outcome write itself changes decisions.md. Keep original hashes and observations intact.
+    folder, statuses = checks
+    if statuses:
+        path = folder / behavior.RESULT_FILE
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+        previous = receipt.get("settled", receipt)
+        sources = dict(previous["sources"])
+        inputs = dict(previous["inputs"])
+        # Only the outcome records can change in this operation. Never refresh the flow,
+        # Discovery, feedback intake, plan or prototype on a bookkeeping write.
+        if (folder / "decisions.md").is_file():
+            sources["decisions.md"] = behavior.file_id(folder / "decisions.md")
+        if "shared" in inputs and os.path.isfile(DECISIONS):
+            inputs["shared"] = behavior.file_id(Path(DECISIONS))
+        receipt["settled"] = {"sources": sources, "inputs": inputs}
+        _write(str(path), json.dumps(receipt, ensure_ascii=False, indent=2) + "\n")
+
+
+def _prototype_page(req, target):
+    if target not in PROTOTYPES:
+        raise ValueError("Choose lofi or hifi.")
+    page = f"prototype-{target}/index.html"
+    path = os.path.join(workspace_folder_path(req["folder"]), page)
+    if not os.path.isfile(path) or os.path.islink(path) or os.path.islink(os.path.dirname(path)):
+        raise ValueError(f"Can't find a local {page} on requirement {req['id']}. No other target selected.")
+    return f"workspaces/{req['folder']}/{page}"
+
+
+def _decision_labels(decision):
+    for update in decision["updates"]:
+        if ' · status set to "In design"' in update and update.count(" · ") >= 3:
+            yield update.rsplit(" · ", 1)[-1]
+
+
+def _saved_labels(req, decisions):
+    """Use only recorded changes, never bare history numbers, notes or rejected feedback."""
+    for decision in decisions:
+        yield from _decision_labels(decision)
+    for name in (FEEDBACK_FILE, "decisions.md"):
+        md = _read(_feedback_path(req, name))
+        for _, start, end in _blocks(md, FEEDBACK_HEAD):
+            fields, extra = _fields(md[start:end])
+            if fields.get("Outcome") == "Changed":
+                yield fields.get("Detail", "")
+            for update in extra["Update"]:
+                parts = update.split(" · ", 3)
+                if len(parts) == 4 and parts[2] == "Changed":
+                    yield parts[3]
+    if req["record_id"] and history.git_available():
+        for entry in history.list_versions(ROOT, req["record_id"])["versions"]:
+            yield entry["prototype_label"] or entry["summary"]
+
+
+def _auto_versions(req, decisions, selected, feedback, targets):
+    """Allocate under workspace_lock. An existing unlabeled page is the v1 baseline."""
+    for stage in targets:
+        _prototype_page(req, stage)
+    prior = {}
+    for decision in selected:
+        if decision["status"] == IN_DESIGN:
+            prior[decision["id"]] = next(reversed(list(_decision_labels(decision))), "")
+    for item in feedback:
+        if item["outcome"] == "Changed":
+            prior[item["id"]] = item["detail"]
+
+    # A retry must not relabel finished items, even in a batch with new ones.
+    missing = {}
+    for item in [*selected, *feedback]:
+        key = item["id"]
+        seen = _label_stages(prior.get(key, ""))
+        if key in prior and not seen:
+            continue  # A legacy custom label gives no authority to retag this record.
+        remaining = set(targets) - seen
+        if remaining:
+            missing[key] = remaining
+    if not missing:
+        return {}, {}, {}
+
+    high = dict.fromkeys(PROTOTYPES, 1)
+    for text in _saved_labels(req, decisions):
+        for match in LABEL.finditer(text):
+            stage = match["stage"].lower() + "fi"
+            high[stage] = max(high[stage], int(match["number"]))
+    labels = {stage: f"{name} v{high[stage] + 1}" for stage, name in PROTOTYPES.items()
+              if any(stage in stages for stages in missing.values())}
+    details = {}
+    for key, stages in missing.items():
+        added = [label for stage, label in labels.items() if stage in stages]
+        details[key] = " / ".join(([prior[key]] if key in prior else []) + added)
+    return labels, details, missing
+
+
+def pending_changes(requirement, *, only=None, target=None):
+    """List open items, or inspect specific records including their existing outcomes."""
     with workspace_lock():
         requirements = parse_requirements(assets=False)
         req = _folder_requirement(requirement, requirements)
+        records = _requirement_decisions(req, requirements)
+        if only is None:
+            selected = [d for d in records if d["open"]]
+            feedback = [row for row in parse_feedback(req) if row["outcome"] in FEEDBACK_UNRESOLVED]
+        else:
+            refs = dict.fromkeys(only)
+            feedback_ids = {ref for ref in refs if re.fullmatch(r"FB-\d+", ref)}
+            selected = [_find_decision(req, records, ref) for ref in refs if ref not in feedback_ids]
+            feedback = parse_feedback(req, only=feedback_ids) if feedback_ids else []
         decisions = [
             {
                 "id": d["id"], "record_id": d["record_id"], "date": d["date"], "title": d["title"], "status": d["status"],
                 "points": d["points"], "impact": d["impact"], "source": d["source"], "file": d["file"],
             }
-            for d in _requirement_decisions(req, requirements) if d["open"]
+            for d in selected
         ]
-        feedback = [
-            row for row in parse_feedback(req)
-            if row["outcome"] in FEEDBACK_UNRESOLVED
-        ]
-        return {
+        result = {
             "requirement": req["id"],
             "name": req["name"],
             "folder": f"workspaces/{req['folder']}",
@@ -187,17 +334,29 @@ def pending_changes(requirement):
             "decisions": decisions,
             "feedback": feedback,
         }
+        if target is not None:
+            result["target"] = _prototype_page(req, target)
+        if only:
+            folder = Path(workspace_folder_path(req["folder"]))
+            checks = behavior.evidence(folder, {})
+            result["verification"] = {ref: behavior.change_status(folder, checks, ref)
+                                      for ref in [d["record_id"] or d["id"] for d in decisions] +
+                                      [f["id"] for f in feedback]}
+        return result
 
 
-def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, version="", via="apply-changes"):
+def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, version="", auto_version=None, stages=None,
+                          via="apply-changes"):
     """Batch-mark designer-confirmed decisions as In design and feedback items as Changed."""
     decision_ids = list(decision_ids or [])
     feedback_ids = list(feedback_ids or [])
     version = _clean(version, 500)
     if not decision_ids and not feedback_ids:
         raise ValueError("Pass at least one decision ID (--apply-decisions) or feedback ID (--apply-feedback).")
-    if feedback_ids and not version:
-        raise ValueError("Enter the prototype version with --version when marking feedback as Changed.")
+    if auto_version and version:
+        raise ValueError("Choose either --auto-version or --version.")
+    if feedback_ids and not (version or auto_version):
+        raise ValueError("Use --auto-version or --version when marking feedback as Changed.")
     today, _ = _now()
     decisions_updated = []
     feedback_updated = []
@@ -206,26 +365,34 @@ def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, 
         req = _folder_requirement(requirement, requirements)
         req_decisions = _requirement_decisions(req, requirements)
 
-        resolved_decisions = []
-        for raw_id in decision_ids:
-            matches = [
-                d for d in req_decisions
-                if d["id"] == raw_id
-                or f"{d['date']} · {d['title']}" == raw_id
-                or (d["record_id"] and d["record_id"] == raw_id)
-            ]
-            if len(matches) != 1:
-                raise ValueError(f"Can't find a unique decision {raw_id!r} on requirement {req['id']}.")
-            resolved_decisions.append(matches[0])
+        matches = [_find_decision(req, req_decisions, ref) for ref in decision_ids]
+        resolved_decisions = {d["id"]: d for d in matches}.values()
 
-        # Validate feedback IDs before mutating any file.
-        existing_fb = {row["id"] for row in parse_feedback(req)}
-        for fb_id in feedback_ids:
-            if fb_id not in existing_fb:
-                raise ValueError(f"Can't find feedback {fb_id!r} on requirement {req['id']}.")
+        # Check the same identities again under the write lock before mutating any file.
+        feedback = parse_feedback(req, only=set(feedback_ids)) if feedback_ids else []
+        if auto_version:
+            labels, details, missing = _auto_versions(req, req_decisions, resolved_decisions, feedback, auto_version)
+            version = " / ".join(labels.values())
+        else:
+            requested = _label_stages(version)
+            if stages and requested and requested != set(stages):
+                raise ValueError("Prototype label and selected stages disagree.")
+            requested = requested or set(stages or [])
+            missing = {d["id"]: requested for d in resolved_decisions if d["status"] != IN_DESIGN}
+            missing.update({r["id"]: requested for r in feedback
+                            if (r["outcome"], r["detail"]) != ("Changed", version)})
+        refs = {d["id"]: d["record_id"] or d["id"] for d in resolved_decisions}
+        for decision in resolved_decisions:
+            if decision["id"] in missing and decision["status"].split(" (")[0] not in ("Not in design yet", IN_DESIGN):
+                raise ValueError("Confirm the decision before applying it.")
+        if any(r["outcome"] == "Won't change" for r in feedback):
+            raise ValueError("Reopen declined feedback before applying it.")
+        checks = _verify_changes(req, {refs.get(k, k): v for k, v in missing.items()})
 
         for decision in resolved_decisions:
-            if decision["status"] == IN_DESIGN:
+            if auto_version and decision["id"] not in details:
+                continue
+            if not auto_version and decision["status"] == IN_DESIGN:
                 continue
             src, _, title = decision["id"].partition("::")
             path = DECISIONS if src == "memory" else _ws_file(src, "decisions.md")
@@ -234,7 +401,7 @@ def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, 
             if path == DECISIONS:
                 _active(DECISIONS, "decisions", head, match)
 
-            def edit_decision(block, ver=version):
+            def edit_decision(block, ver=details[decision["id"]] if auto_version else version):
                 block, old = _set_field(block, "Status", IN_DESIGN)
                 suffix = f" · {ver}" if ver else ""
                 was = f" (was: {old})" if old else ""
@@ -245,14 +412,20 @@ def apply_pending_changes(requirement, *, decision_ids=None, feedback_ids=None, 
             decisions_updated.append(decision["id"])
 
         for fb_id in feedback_ids:
-            if _resolve_feedback_locked(req, fb_id, "Changed", version, via=via):
+            if auto_version and fb_id not in details:
+                continue
+            label = details[fb_id] if auto_version else version
+            if _resolve_feedback_locked(req, fb_id, "Changed", label, via=via):
                 feedback_updated.append(fb_id)
+        _record_settlement(checks)
 
     return {
         "requirement": req["id"],
         "decisions_updated": decisions_updated,
         "feedback_updated": feedback_updated,
+        "verification": checks[1],
         "version": version,
+        **({"prototype_labels": labels} if auto_version else {}),
     }
 
 

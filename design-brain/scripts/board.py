@@ -11,8 +11,11 @@ import os
 import re
 import sys
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import asset_health
+import behavior
+import decision_evidence
 import draft
 import history
 import identity
@@ -52,24 +55,25 @@ def dashboard_language(profile):
     return "en"
 
 
-def due_days(month_text, today):
-    """"Jan" / "January" / "1" / "2027-01" → days until the 1st of that month. A month already past counts as next year."""
-    t = (month_text or "").lower()
-    mo = None
-    m = re.search(r"\b(\d{4})-(\d{1,2})\b", t)
-    if m:
-        mo = int(m.group(2))
-    else:
-        m = re.search(r"\b(" + "|".join(MONTHS) + r")[a-z]*\b", t)
-        if m:
-            mo = MONTHS.index(m.group(1)) + 1
+def due_days(month_text, today, quarter=""):
+    """Count down only when the delivery month and its year are known."""
+    text = (month_text or "").strip().lower()
+    dated = re.fullmatch(r"([0-9]{4})-(0?[1-9]|1[0-2])", text)
+    if dated:
+        year, mo = map(int, dated.groups())
+    elif re.fullmatch(r"[0-9]{4}-Q[1-4]", quarter):
+        year = int(quarter[:4])
+        if re.fullmatch(r"0?[1-9]|1[0-2]", text):
+            mo = int(text)
+        elif text[:3] in MONTHS and text.isalpha():
+            mo = MONTHS.index(text[:3]) + 1
         else:
-            m = re.search(r"\b(\d{1,2})\b", t)
-            mo = int(m.group(1)) if m else None
-    if not mo or not 1 <= mo <= 12:
+            return None
+        if (mo - 1) // 3 + 1 != int(quarter[-1]):
+            return None
+    else:
         return None
-    year = today.year if mo >= today.month else today.year + 1
-    return (date(year, mo, 1) - today).days
+    return (date(year, mo, 1) - today).days if year else None
 
 
 def workdays_since(text, today):
@@ -89,7 +93,7 @@ def workdays_since(text, today):
 def build_requirements(reqs, items, decisions):
     today = date.today()
     for r in reqs:
-        r["due_days"] = due_days(r["month"], today)
+        r["due_days"] = due_days(r["month"], today, r["quarter"])
         linked_items = [i for i in items if i["requirement_id"] == r["id"]]
         linked_decisions = [d for d in decisions if d["requirement_id"] == r["id"]]
         r["open_items"] = [i["id"] for i in linked_items if i["open"]]
@@ -145,7 +149,7 @@ def build_backlog(reqs, my_names, snapshot=None):
                 or any(name in r["roadmap"] for r in reqs if not workbench.roadmap_row_name(r["roadmap"])):
             continue
         out.append({**row, "quarter": row["quarter"] or quarter, "slug": workbench.slugify(row["name"]),
-                    "due_days": due_days(row["month"], today)})
+                    "due_days": due_days(row["month"], today, row["quarter"] or quarter)})
     out.sort(key=lambda x: (x["due_days"] if x["due_days"] is not None else 9999, x["name"]))
     return out
 
@@ -328,10 +332,19 @@ def settings_data():
 
 
 def map_source_state(folder, language):
-    """Compare map inputs on refresh. Legacy maps carry no provenance."""
+    """Check the whole source and detect a changed page or a replaced source marker."""
     try:
         with open(os.path.join(folder, "requirement-map.html"), "rb") as page:
-            source = re.search(rb'<meta name="design-brain-source" content="([a-f0-9]{64})"', page.read(1024))
+            head = page.read(1024)
+            source = re.search(rb'<meta name="design-brain-source" content="([a-f0-9]{64})"', head)
+            if b'design-brain-integrity' in head:
+                seal = re.search(rb'<meta name="design-brain-integrity" content="([a-f0-9]{64})" />', head)
+                if not seal:
+                    return "unavailable"
+                body = hashlib.sha256(head[:seal.start(1)] + head[seal.end(1):])
+                body.update(page.read())
+                if body.hexdigest() != seal[1].decode("ascii"):
+                    return "unavailable"
         if not source:
             return "legacy"
         with open(os.path.join(folder, "discovery.md"), "rb") as document:
@@ -376,12 +389,22 @@ def build_data():
             if asset["label"] == "Requirement map":
                 asset["map_source"] = map_source_state(os.path.join(workbench.WORKSPACE, r["folder"]), language)
         r["detail"] = requirement_detail(r, versions_ok, token, rows) if r["folder"] else None
+        if r["detail"]:
+            checks = r["detail"]["health"]["checks"]
+            for row in r["feedback"]:
+                if row["outcome"] == "Changed" or any(c.get("feedback") == row["id"] for c in checks):
+                    row["verification"] = behavior.change_status(Path(workbench.WORKSPACE, r["folder"]), checks, row["id"])
     by_id = {r["id"]: r for r in reqs}
     for decision in decisions:
         req = by_folder.get(decision["src"]) or by_id.get(decision["requirement_id"])
-        if req and req.get("detail") and decision.get("record_id"):
+        if req and req.get("detail"):
+            ref = decision["record_id"] or decision["id"]
             decision["checks"] = [c for c in req["detail"]["health"]["checks"]
-                                  if c["decision"] == decision["record_id"]]
+                                  if c["decision"] == ref]
+            if decision["checks"] or decision["status"] == "In design":
+                decision["verification"] = behavior.change_status(Path(workbench.WORKSPACE, req["folder"]),
+                                                                   decision["checks"], ref)
+    decision_evidence.attach(reqs, decisions)
     outputs = parse_outputs()
     products = sorted(set(workbench.products()) | {r["section"] for r in rows if r["section"] not in ("", "—")})
     timezone_field = re.search(r"^- Timezone:[ \t]*(.+)$", profile, re.M)

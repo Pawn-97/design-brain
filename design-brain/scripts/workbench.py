@@ -39,7 +39,7 @@ from wb_records import (
 )
 from wb_requirements import (
     add_link, backfill_requirement_ids, export_requirement, move, new_requirement, products, remove_link,
-    sibling_requirements, slugify, start,
+    set_quarter, sibling_requirements, slugify, start,
 )
 from wb_research import (
     effective_capabilities, parse_research, profile_capabilities, research_log, set_capability,
@@ -72,6 +72,10 @@ def _cli(argv):
     n.add_argument("--column", default=IN_PROGRESS)
     n.add_argument("--source", default="conversation")
     n.add_argument("--via", default="design-brain")
+    sched = sub.add_parser("set-quarter", help="update an existing card's quarter without moving its folder")
+    sched.add_argument("--root", help="workspace folder (default: current directory)")
+    sched.add_argument("--requirement", required=True, help="requirement ID or unique title")
+    sched.add_argument("--quarter", required=True, help="quarter like 2027-Q1")
     backfill = sub.add_parser("backfill-requirement-ids", help="add missing IDs and update existing references")
     backfill.add_argument("--root", help="workspace folder (default: current directory)")
     link = sub.add_parser("link", help="add or remove a link under ## Assets in a requirement's status.md")
@@ -98,11 +102,24 @@ def _cli(argv):
     pending = sub.add_parser("pending-changes", help="list or batch-complete pending decisions and feedback for a requirement")
     pending.add_argument("--root", help="workspace folder (default: current directory)")
     pending.add_argument("--requirement", required=True, help="the requirement's ID or exact title")
+    pending.add_argument("--only", nargs="+", metavar="ID",
+                         help="inspect named feedback or decisions, including settled records (read-only)")
+    pending.add_argument("--target", choices=("lofi", "hifi"), help="locate the requested existing prototype (read-only)")
     pending.add_argument("--apply-decisions", nargs="+", default=[], metavar="DECISION_ID",
                          help="mark these confirmed decisions as In design")
     pending.add_argument("--apply-feedback", nargs="+", default=[], metavar="FEEDBACK_ID",
-                         help="mark these confirmed feedback items as Changed (requires --version)")
-    pending.add_argument("--version", default="", help="prototype version containing the changes (e.g. Lo-fi v2)")
+                         help="mark these confirmed feedback items as Changed (requires --auto-version or --version)")
+    labels = pending.add_mutually_exclusive_group()
+    labels.add_argument("--auto-version", nargs="+", choices=("lofi", "hifi"),
+                        help="assign one prototype label per changed stage for this batch")
+    labels.add_argument("--version", default="", help="use a designer-supplied prototype label (e.g. Lo-fi v2)")
+    pending.add_argument("--stages", nargs="+", choices=("lofi", "hifi"), help="targets of a custom --version label")
+    evidence = sub.add_parser("experience", help="read related decisions or explicitly append local evidence")
+    evidence.add_argument("--root")
+    evidence.add_argument("--requirement", required=True)
+    mode = evidence.add_mutually_exclusive_group()
+    mode.add_argument("--query", default="", help="search existing decisions by topic")
+    mode.add_argument("--record", action="store_true", help="append one approved JSON annotation from stdin")
     sib = sub.add_parser("siblings", help="list other active requirements in the same product line")
     sib.add_argument("--root", help="workspace folder (default: current directory)")
     sib.add_argument("--requirement", default="", help="requirement ID or exact title (infers product line and excludes self)")
@@ -335,19 +352,33 @@ def _cli(argv):
             else:
                 print(json.dumps(taste_suggestions(), ensure_ascii=False, indent=2))
             return 0
+        if a.cmd == "experience":
+            import decision_evidence
+            if a.record:
+                result = decision_evidence.record(a.requirement, json.load(sys.stdin))
+            else:
+                import board
+                result = decision_evidence.lookup(board.build_data()["requirements"], a.requirement, a.query)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         if a.cmd == "siblings":
             result = sibling_requirements(a.requirement or None, a.product or None)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         if a.cmd == "pending-changes":
+            if a.stages and not a.version:
+                raise ValueError("Use --stages with a custom --version label.")
+            if (a.only or a.target) and (a.apply_decisions or a.apply_feedback or a.version or a.auto_version):
+                raise ValueError("--only and --target are read-only. Do not combine them with apply or version flags.")
             if a.apply_decisions or a.apply_feedback:
                 result = apply_pending_changes(
                     a.requirement, decision_ids=a.apply_decisions, feedback_ids=a.apply_feedback, version=a.version,
+                    auto_version=a.auto_version, stages=a.stages,
                 )
             else:
-                if a.version:
-                    raise ValueError("Use --apply-decisions or --apply-feedback when passing --version.")
-                result = pending_changes(a.requirement)
+                if a.version or a.auto_version:
+                    raise ValueError("Use --apply-decisions or --apply-feedback when passing a prototype version.")
+                result = pending_changes(a.requirement, only=a.only, target=a.target)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         if a.cmd == "feedback":
@@ -370,6 +401,10 @@ def _cli(argv):
                 raise ValueError("Use --accept with the dismissal IDs to save a preference.")
             else:
                 print(json.dumps(dismissal_suggestions(), ensure_ascii=False, indent=2))
+            return 0
+        if a.cmd == "set-quarter":
+            folder = set_quarter(a.requirement, a.quarter)
+            print(f"workspaces/{folder}/status.md · {a.quarter}")
             return 0
         if a.cmd == "backfill-requirement-ids":
             added, updated, linked, unresolved = backfill_requirement_ids()

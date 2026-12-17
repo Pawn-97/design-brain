@@ -41,7 +41,7 @@ CLOSED: Column = "Closed"
 COLUMNS: list[Column] = [NOT_STARTED, IN_PROGRESS, WAITING, DELIVERED, CLOSED]
 
 # --- Record field sets (keys MUST stay in English) ---
-STATUS_FIELDS: set[str] = {"ID", "Column", "Delivery month", "Owner", "Roadmap", "Discussion"}
+STATUS_FIELDS: set[str] = {"ID", "Column", "Quarter", "Delivery month", "Owner", "Roadmap", "Discussion"}
 ITEM_FIELDS: set[str] = {
     "Type", "Status", "Requirement", "Source", "First seen",
     "Note", "Last checked", "Update", "Supplement",
@@ -117,7 +117,7 @@ ARCHIVE_DAYS = 3
 SKIP_DIRS: set[str] = {
     "node_modules", ".git", "sources", "_trace", "_state", "_eval", "_output", "evidence",
 }
-ADMIN_PREFIX: tuple[str, ...] = ("Column:", "Created", "Delivery month:", "Owner:")
+ADMIN_PREFIX: tuple[str, ...] = ("Column:", "Created", "Quarter:", "Delivery month:", "Owner:")
 DESIGN_FILES: list[tuple[str, str]] = [
     ("discovery.md", "Discovery"),
     ("requirement-map.html", "Requirement map"),

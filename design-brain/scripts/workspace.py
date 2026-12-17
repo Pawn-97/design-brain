@@ -431,7 +431,7 @@ def doctor(root):
 
     zk = _find_zoomkit()
     zk_fix = (
-        "Optional (needed for Hi-fi prototypes and Content review). "
+        "Optional for default Hi-fi builds. Prism content review is bundled with Design Brain. "
         "Claude: `/plugin marketplace add https://zoomkit-prototypes.fx.zoomdev.us/marketplace.json` then "
         "`/plugin install zoomkit@zoomkit-plugins`. Codex: install `zoomkit` from ZoomKit marketplace."
     )

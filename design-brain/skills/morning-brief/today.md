@@ -7,7 +7,7 @@
 ## Top items
 
 1. **One-line conclusion.** What you saw ([source](link)). Why it matters to you. Suggestion: …
-(0–3 points; if none, write "Nothing needs special attention today")
+(0–3 points, or 4 with a same-day reason under ## Why today; if none, write "Nothing needs special attention today")
 
 ## Today's meetings
 

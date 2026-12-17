@@ -58,7 +58,7 @@ STAGE_FILES = {
 }
 TRIGGER = re.compile(r"(milestone (pause-1|pause-2|hifi)|feedback FB-\d+|decision \d{4}-\d{2}-\d{2}"
                      r"|designer|revert v[1-9]\d*|baseline)")
-TRAILERS = ("Folder", "Stage", "Trigger", "Re-entered", "Affects", "Confirmed", "Skipped", "Session")
+TRAILERS = ("Folder", "Stage", "Trigger", "Re-entered", "Affects", "Confirmed", "Skipped", "Session", "Prototype-label")
 SESSION = re.compile(r"[A-Za-z0-9_-]{8,80}")
 GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                 "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES")
@@ -313,6 +313,7 @@ def list_versions(root, req_id):
             t = c["trailers"]
             formal.append({"version": f"v{c['version']}", "tag": f"{req_id}/v{c['version']}", "commit": c["commit"],
                            "date": c["date"], "summary": c["subject"].split(" · ", 1)[-1] if " · " in c["subject"] else "",
+                           "prototype_label": t.get("Prototype-label", ""),
                            "stage": t.get("Stage", ""), "trigger": t.get("Trigger", ""), "reentered": t.get("Re-entered", ""),
                            "affects": _split(t.get("Affects")), "confirmed": _split(t.get("Confirmed")),
                            "skipped": [s.strip() for s in (t.get("Skipped") or "").split(",") if s.strip()],
@@ -446,13 +447,13 @@ def stale(root, req_id, *, folder=None):
 # ---------- writing ----------
 
 def _message(req_id, version, summary, folder, stage="", trigger="", reentered="", affects=(), confirmed=(), skipped=(),
-             session=""):
+             session="", prototype_label=""):
     subject = f"{req_id} v{version} · {summary}" if version else f"{req_id} autosave"
     lines = [f"Folder: {folder}"]
     for key, value in (("Stage", stage), ("Trigger", trigger), ("Re-entered", reentered),
                        ("Affects", ", ".join(affects)), ("Confirmed", ", ".join(confirmed)),
                        ("Skipped", ", ".join(f"{p[len(folder) + 1:]} (>5MB)" for p in skipped)),
-                       ("Session", session)):
+                       ("Session", session), ("Prototype-label", prototype_label)):
         if value:
             lines.append(f"{key}: {value}")
     return subject + "\n\n" + "\n".join(lines) + "\n"
@@ -472,7 +473,8 @@ def _rel_list(values, folder):
     return out
 
 
-def snapshot(root, req_id, *, stage, trigger, summary, affects=(), confirmed=(), reentered="", session=None):
+def snapshot(root, req_id, *, stage, trigger, summary, affects=(), confirmed=(), reentered="", session=None,
+             prototype_label=""):
     """Make formal version vN. Returns {"version": "v3", ...} or {"result": "no changes"}.
 
     The version records the Claude conversation it was made in (CLAUDE_CODE_SESSION_ID), so the dashboard's
@@ -487,6 +489,7 @@ def snapshot(root, req_id, *, stage, trigger, summary, affects=(), confirmed=(),
     if reentered and reentered not in STAGES:
         raise HistoryError(f"Re-entered must be one of: {', '.join(STAGES)}.")
     summary = _one_line(summary, 120)
+    prototype_label = _one_line(prototype_label, 500)
     if not summary:
         raise HistoryError("Give a one-line summary of this version.")
     ensure_repo(root)
@@ -499,7 +502,7 @@ def snapshot(root, req_id, *, stage, trigger, summary, affects=(), confirmed=(),
             return {"result": "no changes", "version": f"v{commits[-1]['version']}"}
         number = max((c["version"] or 0 for c in commits), default=0) + 1
         sha = _commit(root, _message(req_id, number, summary, folder, stage, trigger, reentered, affects, confirmed,
-                                     skipped, session), allow_empty=not changed)
+                                     skipped, session, prototype_label), allow_empty=not changed)
         _git(root, "tag", f"{req_id}/v{number}", sha)
         state = _state(root)
         state[req_id] = _fingerprint(root, files)
@@ -566,6 +569,7 @@ def main(argv=None):
     p.add_argument("--stage", required=True, choices=STAGES)
     p.add_argument("--trigger", required=True)
     p.add_argument("--summary", required=True)
+    p.add_argument("--prototype-label", default="", help="applied prototype label, independent of the history tag")
     p.add_argument("--affects", nargs="*", default=[])
     p.add_argument("--confirmed", nargs="*", default=[])
     p.add_argument("--reentered", default="")
@@ -598,7 +602,7 @@ def main(argv=None):
             raise HistoryError("Version history is off: git was not found. On a Mac, run `xcode-select --install`.")
         if a.cmd == "snapshot":
             out = snapshot(root, a.requirement, stage=a.stage, trigger=a.trigger, summary=a.summary,
-                           affects=a.affects, confirmed=a.confirmed, reentered=a.reentered)
+                           affects=a.affects, confirmed=a.confirmed, reentered=a.reentered, prototype_label=a.prototype_label)
         elif a.cmd == "autosave":
             out = {"saved": autosave(root, wait=10.0)}
         elif a.cmd == "list":

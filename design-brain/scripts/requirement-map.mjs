@@ -3,7 +3,8 @@ import { readFileSync, realpathSync, writeFileSync, renameSync, rmSync } from 'n
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { hash, inspectMap, mapData, sealMap, updateDrawing } from './map-refresh.mjs';
 import { renderMapFigure } from './map-engine.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -46,22 +47,55 @@ export function documentLanguage(profile) {
 
 // board.py checks the same digest without loading the map or requiring Node.
 function sourceDigest(profile, discovery) {
-  return createHash('sha256').update(languageField(profile) + '\n' + discovery).digest('hex');
+  return hash(languageField(profile) + '\n' + discovery);
 }
 
-function interfaceCopy(locale, labels) {
+function interfaceCopy(locale, labels, jobs) {
   if (/^zh(?:-|$)/i.test(locale)) return dictionary;
   if (/^en(?:-|$)/i.test(locale)) return {};
   // A custom document language can supply its own complete set of controls.
-  return Object.fromEntries(Object.keys(dictionary).map((k) => [k, text(labels?.[k], locale + ' / ' + k)]));
+  const keys = Object.keys(dictionary).filter(
+    (key) => key !== 'Priority not specified' || jobs.some((job) => job.priority == null),
+  );
+  return Object.fromEntries(keys.map((k) => [k, text(labels?.[k], locale + ' / ' + k)]));
 }
+
+function webCitation(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || /[\s\\<>"]/.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) return false;
+    const keys = [...parsed.searchParams.keys(), ...new URLSearchParams(parsed.hash.slice(1)).keys()];
+    return !keys.some((key) => /^(?:.*[-_])?(?:token|secret|signature|password|pwd|api[-_]?key)$/i.test(key));
+  } catch {
+    return false;
+  }
+}
+
+const fields = new Map([
+  ['Job story', 'story'], ['Today', 'today'], ['Threat', 'threat'],
+  ['Success criteria', 'success'], ['Delight', 'delight'],
+  ['用户故事', 'story'], ['现状', 'today'], ['顾虑', 'threat'],
+  ['成功标准', 'success'], ['惊喜', 'delight'],
+]);
 
 // The optional discovery input saves repeating entire user tasks in drawing data.
 // Only recognized job sections are read. Never copy the raw request or discussions.
 export function readJobs(markdown, { optional = false } = {}) {
   const tasks = [];
-  let job, field;
+  let job, field, fence;
   for (const line of markdown.split(/\r?\n/)) {
+    // A template example inside a fenced block is not part of the requirement.
+    if (fence) {
+      if (fence.test(line)) fence = null;
+      continue;
+    }
+    const opening = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (opening) {
+      fence = new RegExp('^ {0,3}' + opening[1][0] + '{' + opening[1].length + ',}\\s*$');
+      field = null;
+      continue;
+    }
     if (/^#{1,3} /.test(line)) {
       // Older Discovery guidance put the priority before the ID.
       const heading = line.replace(/^###\s+(Must|Should)\s*[·:—–-]\s*(J\d+)\b/, '### $2 · $1');
@@ -73,17 +107,9 @@ export function readJobs(markdown, { optional = false } = {}) {
         tasks.push(job);
       }
     } else if (job) {
-      const part = line.match(
-        /^[-*]\s+\*{0,2}(Job story|Today|Threat|Success criteria|Delight)\*{0,2}[:：]\*{0,2}\s*(.*)$/,
-      );
-      if (part) {
-        field = {
-          'Job story': 'story',
-          Today: 'today',
-          Threat: 'threat',
-          'Success criteria': 'success',
-          Delight: 'delight',
-        }[part[1]];
+      const part = line.match(/^[-*]\s+\*{0,2}([^*:：]+)\*{0,2}[:：]\*{0,2}\s*(.*)$/);
+      if (part && fields.has(part[1])) {
+        field = fields.get(part[1]);
         job[field] = part[2];
       } else if (field && /^\s+\S/.test(line)) job[field] += ' ' + line.trim();
       else field = null;
@@ -91,11 +117,19 @@ export function readJobs(markdown, { optional = false } = {}) {
   }
   if (!tasks.length && !optional)
     throw new Error('No recognizable Discovery jobs. Supply the job list explicitly.');
-  for (const task of tasks)
-    for (const field of ['story', 'today', 'threat', 'success', 'delight']) {
-      if (task[field])
-        task[field] = task[field].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
+  for (const task of tasks) {
+    const citations = new Map();
+    for (const field of Object.keys(task)) {
+      if (field === 'id' || field === 'priority') continue;
+      task[field] = task[field]
+        .replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()]*\))+)(?:\s+"[^"]*")?\)/g, (_, label, url) => {
+          if (label.trim() && webCitation(url) && !citations.has(url)) citations.set(url, { label, url });
+          return label;
+        })
+        .replace(/\*\*/g, '');
     }
+    if (citations.size) task.citations = [...citations.values()];
+  }
   return tasks;
 }
 
@@ -132,14 +166,23 @@ function describe(node, details) {
     sub = sublabel,
     description = explanation,
     note,
+    sections = [],
     jobs = [],
     links = [],
     source,
+    citations,
   } = details ?? {};
   if (!tones.includes(tone)) throw new Error('Unknown tone on ' + id);
   if (!Array.isArray(jobs) || !Array.isArray(links))
     throw new Error('Expected lists of jobs and links on ' + id);
-  return { id, label: text(label, id), sub, icon, tone, description, note, jobs, links, source };
+  if (!Array.isArray(sections)) throw new Error('Expected a list of sections on ' + id);
+  const content = sections.map((section) => ({
+    title: text(section?.title, 'section title on ' + id),
+    text: text(section?.text, 'section text on ' + id),
+  }));
+  return {
+    id, label: text(label, id), sub, icon, tone, description, note, sections: content, jobs, links, source, citations,
+  };
 }
 
 // Free placement for relationships that need a layout outside Archify.
@@ -281,15 +324,25 @@ function validateReferences(views, jobs, scope) {
     if (!lookup.get(link.view)?.nodes.some((n) => n.id === link.node))
       throw new Error('Unknown link target: ' + link.view + '/' + link.node);
   }
+  function validateCitations({ id, citations = [] }) {
+    if (!Array.isArray(citations)) throw new Error('Expected a list of citations on ' + id);
+    for (const ref of citations) {
+      text(ref?.label, 'citation on ' + id);
+      if (!webCitation(ref.url)) throw new Error('Invalid citation URL on ' + id);
+    }
+  }
   for (const job of jobs) {
     text(job.title, job.id);
-    if (!['Must', 'Should'].includes(job.priority)) throw new Error('Missing task priority on ' + job.id);
+    validateCitations(job);
+    if (job.priority != null && !['Must', 'Should'].includes(job.priority))
+      throw new Error('Invalid task priority on ' + job.id);
   }
   for (const view of views) {
     const nodes = index(view.nodes, 'node');
     if (!nodes.size || (view.focus && !nodes.has(view.focus)))
       throw new Error('Missing focus node: ' + view.id);
     for (const n of nodes.values()) {
+      validateCitations(n);
       for (const task of n.jobs)
         if (!tasks.has(task)) throw new Error('Unknown task ' + task + ' on ' + n.id);
       n.links.forEach(validateLink);
@@ -304,21 +357,35 @@ function validateReferences(views, jobs, scope) {
 }
 
 export function buildRequirementMap(spec, { profile, discovery } = {}) {
-  const { title, id, phase, summary, scope = [], jobs = discovery ? readJobs(discovery) : [] } = spec;
+  // Legacy headings are a convenience and a coverage check, not a prerequisite for a map.
+  const recognized = discovery ? readJobs(discovery, { optional: true }) : [];
+  const { title, id, phase, summary, scope = [], jobs = recognized } = spec;
+  if (!Array.isArray(jobs)) throw new Error('Expected a list of jobs');
   text(title, 'map title');
   const setting = profile === undefined ? (spec.locale ?? 'en') : documentLanguage(profile);
   const tag = /^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i;
   const locale = tag.test(setting) ? setting : spec.language === setting ? spec.locale : null;
   if (typeof locale !== 'string' || !tag.test(locale))
     throw new Error('Supply language, locale and UI translations for ' + setting);
-  const copy = interfaceCopy(locale, spec.copy);
   if (!spec.views?.length) throw new Error('At least one view is required');
   const diagnostics = [];
-  const views = spec.views.map((view) => prepareView(view, locale, diagnostics));
+  const views = spec.views.map((view) => {
+    const prepared = prepareView(view, locale, diagnostics);
+    // Keep native layout inputs, never the Discovery or a second copy of the author's drawing.
+    if (view.diagram && discovery) {
+      prepared.layout = prepared.type === 'canvas' ? {
+        diagram_type: 'canvas',
+        nodes: view.diagram.nodes.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })),
+        edges: view.diagram.edges,
+      } : view.diagram;
+    }
+    return prepared;
+  });
   validateReferences(views, jobs, scope);
+  const copy = interfaceCopy(locale, spec.copy, jobs);
   if (discovery) {
     if (spec.jobs) {
-      for (const job of readJobs(discovery, { optional: true })) {
+      for (const job of recognized) {
         if (!jobs.some((item) => item.id === job.id && item.priority === job.priority))
           throw new Error('Missing task or changed Discovery priority: ' + job.id);
       }
@@ -331,6 +398,16 @@ export function buildRequirementMap(spec, { profile, discovery } = {}) {
   const notices = ['NOTICE', 'LICENSE', 'LICENSE-MIT', 'THIRD_PARTY_NOTICES.md'].map((file) =>
     read('vendor/archify/' + file),
   );
+  // Drawing IDs need not correspond to headings in the source document.
+  const headings = new Set(recognized.map((job) => job.id));
+  const previews = jobs.map((job) => {
+    if (job.source || !discovery) return job;
+    return { ...job, source: headings.has(job.id) ? 'discovery.md / ' + job.id : 'discovery.md' };
+  });
+  const refresh = discovery ? {
+    autoJobs: !spec.jobs,
+    language: tag.test(setting) ? {} : { language: spec.language, locale, copy },
+  } : undefined;
   const slots = {
     LANG: locale,
     SOURCE: discovery === undefined ? '' : sourceDigest(profile ?? '', discovery),
@@ -339,24 +416,35 @@ export function buildRequirementMap(spec, { profile, discovery } = {}) {
       .replaceAll('<', '&lt;'),
     CSS: read('runtime/requirement-map.css'),
     JS: read('runtime/requirement-map.js'),
-    DATA: encode({ title, id, phase, summary, views, jobs, scope, copy }),
+    DATA: encode({ title, id, phase, summary, views, jobs: previews, scope, copy, refresh }),
     NOTICES: '<script type="application/json" id="archify-notices">' + encode(notices) + '</script>',
   };
   const html = read('runtime/requirement-map.html').replace(/__([A-Z]+)__/g, (_, key) => slots[key]);
-  return { html, diagnostics };
+  return { html: sealMap(html), diagnostics };
 }
 
-function inspectSource(profile, discovery, target) {
-  let status = 'missing';
+function existingMap(target) {
   try {
-    const header = readFileSync(target, 'utf8').slice(0, 1024);
-    const digest = header.match(/<meta name="design-brain-source" content="([a-f0-9]{64})"/)?.[1];
-    status = !digest ? 'legacy' : digest === sourceDigest(profile, discovery) ? 'current' : 'changed';
+    return readFileSync(target, 'utf8');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const tasks = readJobs(discovery, { optional: true }).map(({ id, priority }) => ({ id, priority }));
-  return { status, language: documentLanguage(profile), tasks };
+}
+
+export function refreshRequirementMap(previous, update, { profile = '', discovery }) {
+  const { spec, mode, affected } = updateDrawing({
+    html: previous, discovery, digest: (md) => sourceDigest(profile, md), entities,
+    readJobs: (md) => readJobs(md, { optional: true }), update,
+  });
+  const result = buildRequirementMap(spec, { profile, discovery });
+  const before = JSON.parse(mapData(previous));
+  const after = JSON.parse(mapData(result.html));
+  const touched = new Set(affected.map(id => id.split('/')[0]));
+  // Only the reviewed views may differ. For a typo the complete map data must be identical.
+  const unchanged = (data) => ({ ...data, views: data.views.filter(view => !touched.has(view.id)) });
+  if (JSON.stringify(unchanged(before)) !== JSON.stringify(unchanged(after)))
+    throw new Error('Full map review required: unexpected changes outside the edit.');
+  return { ...result, mode, affected };
 }
 
 function main() {
@@ -364,49 +452,73 @@ function main() {
     options: {
       root: { type: 'string' },
       discovery: { type: 'string' },
+      update: { type: 'string' },
       input: { type: 'string' },
       output: { type: 'string' },
       publish: { type: 'string' },
       check: { type: 'boolean' },
     },
   });
-  const { root, input, output, publish, check } = values;
-  if (!root || [check, output, publish].filter(Boolean).length !== 1 || (!check && !input))
-    throw new Error('Use --root <workspace> with --check, --input and --output, or --input and --publish.');
+  const { root, input, update, output, publish, check } = values;
+  if (!root || [check, output, publish].filter(Boolean).length !== 1 || (input && update) || (!check && !input && !update))
+    throw new Error('Use --root <workspace> with --check, --input and --output, or --input and --publish. Use --update instead of --input for scoped edits.');
   const profile = readFileSync(join(root, 'personal', 'profile.md'), 'utf8');
   const path = values.discovery && resolve(values.discovery);
   const discovery = path ? readFileSync(path, 'utf8') : undefined;
   const target = path && join(dirname(path), 'requirement-map.html');
-  if (check || publish) {
+  if (check || publish || update) {
     if (!discovery?.trim() || basename(path) !== 'discovery.md')
       throw new Error('Supply a nonempty --discovery <requirement>/discovery.md.');
     const workspace = realpathSync(join(root, 'workspaces')) + sep;
     if (!realpathSync(path).startsWith(workspace) || !realpathSync(dirname(path)).startsWith(workspace))
       throw new Error('Discovery must be inside this workspace.');
   }
-  if (check) {
-    console.log(JSON.stringify(inspectSource(profile, discovery, target)));
-    return;
-  }
   if (output && (!output.endsWith('.html') || (target && resolve(output) === target)))
     throw new Error('Use a separate HTML preview file, then --publish <preview.html>.');
 
-  const spec = JSON.parse(readFileSync(input, 'utf8'));
-  const { html, diagnostics } = buildRequirementMap(spec, { profile, discovery });
+  const previous = target ? existingMap(target) : undefined;
+  const prior = inspectMap(previous);
+  const status = prior.status ?? (prior.source === sourceDigest(profile, discovery) ? 'current' : 'changed');
+  let scoped;
+  let reason;
+  if (update) {
+    try {
+      const edits = JSON.parse(readFileSync(update, 'utf8'));
+      scoped = refreshRequirementMap(previous, edits, { profile, discovery });
+    } catch (error) {
+      if (!check) throw error;
+      reason = error.message;
+    }
+  }
+  const mode = scoped?.mode ?? (status === 'current' && !update && check ? 'current' : 'full');
+  const affected = scoped?.affected;
+  if (check) {
+    console.log(JSON.stringify({ status, language: documentLanguage(profile), mode, affected, reason,
+      tasks: readJobs(discovery, { optional: true }).map(({ id, priority }) => ({ id, priority })) }));
+    return;
+  }
+
+  const { html, diagnostics } = scoped ??
+    buildRequirementMap(JSON.parse(readFileSync(input, 'utf8')), { profile, discovery });
   if (publish) {
     // Re-render from current inputs so an edit during review cannot promote an old preview.
-    if (readFileSync(publish, 'utf8') !== html)
+    if (!readFileSync(publish).equals(Buffer.from(html)))
       throw new Error('The preview no longer matches the inputs. Review the changes and render again.');
+    if (!update && status === 'changed' && mapData(previous) === mapData(html))
+      throw new Error('Unchanged drawing for a different source. Verify wording edits or reconcile the full map.');
   }
   const destination = publish ? target : output;
   const temp = destination + '.' + randomUUID() + '.tmp';
   try {
     writeFileSync(temp, html, { flag: 'wx' });
+    if (publish && (existingMap(target) !== previous || readFileSync(path, 'utf8') !== discovery ||
+        languageField(readFileSync(join(root, 'personal', 'profile.md'), 'utf8')) !== languageField(profile)))
+      throw new Error('The map or its source changed during publication. Review it again.');
     renameSync(temp, destination);
   } finally {
     rmSync(temp, { force: true });
   }
-  console.log(JSON.stringify({ output: destination, diagnostics }));
+  console.log(JSON.stringify({ output: destination, diagnostics, mode, affected }));
 }
 if (
   process.argv[1] &&

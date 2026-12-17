@@ -4,6 +4,7 @@ from contextlib import suppress
 import re
 import zipfile
 from urllib.parse import unquote, urlsplit
+from review_files import package_reviews
 from schema import (
     ASSETS_HEAD, ASSET_LINK, CLOSED, COLUMNS, DECISION_HEAD, FIELD, IN_PROGRESS, ITEM_HEAD, LINK_KINDS,
     LINK_STAGES, REQUIREMENT_FIELD, REQUIREMENT_ID, SECTION_START,
@@ -39,6 +40,21 @@ def move(req_id, column):
         md, old = _set_field_text(md, "Column", column)
         line = f"- {today} · dashboard · Column: {old} → {column}"
         _write(path, append_update(md, line))
+
+
+def set_quarter(requirement, quarter):
+    """Update the card in place. The folder is an address, not a scheduling field."""
+    if not isinstance(quarter, str) or not re.fullmatch(r"[0-9]{4}-Q[1-4]", quarter):
+        raise ValueError("Write the quarter like 2027-Q1.")
+    with workspace_lock():
+        req = _folder_requirement(requirement)
+        if req["quarter"] != quarter:
+            path = _ws_file(req["folder"], "status.md")
+            md, _ = _set_field_text(_read(path), "Quarter", quarter)
+            today, _ = _now()
+            update = f"- {today} · conversation · Quarter: {req['quarter'] or '—'} → {quarter}"
+            _write(path, append_update(md, update))
+        return req["folder"]
 
 
 def _product_of(folder):
@@ -113,6 +129,8 @@ def export_requirement(requirement, output_path=""):
                 rel = os.path.relpath(full, folder).replace(os.sep, "/")
                 included.append((full, rel))
 
+        extras, rewrites = package_reviews(ROOT, folder, included)
+        included.extend(extras)
         links_md = "\n".join(f"- {l['kind']}: [{l['title']}]({l['url']})" for l in req["links"]) or "- None recorded"
         files_md = "\n".join(f"- `{rel}`" for _, rel in included) or "- (no files)"
         readme = (
@@ -135,7 +153,10 @@ def export_requirement(requirement, output_path=""):
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.writestr(f"{slug}/HANDOVER-README.md", readme.encode("utf-8"))
             for full, rel in included:
-                zf.write(full, arcname=f"{slug}/{rel}")
+                if rel in rewrites:
+                    zf.writestr(f"{slug}/{rel}", rewrites[rel].encode("utf-8"))
+                else:
+                    zf.write(full, arcname=f"{slug}/{rel}")
         os.replace(tmp, out)
         return {
             "requirement": req["id"],
@@ -359,7 +380,8 @@ def new_requirement(name, product, quarter=None, slug="", column=IN_PROGRESS, so
     row = row or {}
     with workspace_lock():
         requirements = parse_requirements()
-        existing = next((r for r in requirements if r["name"] == name), None)
+        existing = next((r for r in requirements if r["name"] == name
+                         or roadmap_row_name(r["roadmap"]) == name), None)
         if existing:
             where = f"workspaces/{existing['folder']}" if existing["folder"] else existing["source"]
             raise ValueError(f"This requirement already has a card: {where}. Use it instead of creating another.")

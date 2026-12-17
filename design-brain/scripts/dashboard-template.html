@@ -488,6 +488,15 @@
   .pg-card > h2, .pg-h2 { font: 500 17px/1.3 var(--serif); margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .pg-h2 small, .pg-card > h2 small { font: 12px var(--sans); color: var(--muted); }
   .pg-note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+  .ev-panel { margin: 12px 0 18px; border-block: 1px solid var(--rule); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+  .ev-panel summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+  .ev-panel summary span { margin-left: 12px; }
+  .ev-panel article { background:var(--sheet); padding:14px 16px; border:1px solid var(--rule); border-radius:10px; margin-bottom:12px; }
+  .ev-stages { display:grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin:12px 0; }
+  .ev-stages > div { padding:8px 12px; background:var(--paper); border-radius:6px; }
+  .ev-meta { color:var(--ink-2); margin:4px 0; font-size:12px; }
+  .ev-note { color:var(--accent); font-weight:600; }
+  .ev-observation { padding:6px 12px; margin-top:8px; border-left:3px solid var(--rule-2); }
   .pg-warn { background: var(--accent-soft); color: var(--ink-2); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 14px; }
   .btn { font: 13px var(--sans); color: var(--ink-2); background: var(--sheet); border: 1px solid var(--rule-2); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
   .btn:hover { border-color: var(--ink-2); color: var(--ink); }
@@ -976,6 +985,8 @@ function toast(html, ms = 2600) {
 }
 const offline = () => t("This page was opened as a file, so it can't save changes.<br>Start the <code>dashboard</code> preview in the app's browser, or ask the AI to open the dashboard;<br>then use <code>http://localhost:8765</code>");
 function serverMessage(message) {
+  const blocked = /^(.*) · (Lo-fi|Hi-fi) · (\w+): Verify the linked change on the current prototype before closing it\.$/.exec(message);
+  if (blocked) return blocked[1] + " · " + blocked[2] + " · " + checkStatus(blocked[3]) + ". " + t("Verify this change before closing it.");
   const existing = /^This requirement already has a card: (.*)\. Use it instead of creating another\.$/.exec(message);
   return existing
     ? t("This requirement already has a card: {where}. Use it instead of creating another.", { where: existing[1] })
@@ -1068,6 +1079,7 @@ function renderToday() {
   const open = new Set([...today.querySelectorAll("details[open]")].map(section => section.dataset.briefSection));
   const parts = brief.body.split(/^## /m).filter(Boolean);
   const top = parts.find(p => p.startsWith("Top items")), meet = parts.find(p => p.startsWith("Today's meetings"));
+  const urgent = parts.find(p => p.startsWith("Why today\n"));
   const title = brief.title.replace(/^Today(?: · |$)/, "");
   const date = brief.generated.slice(0, 10);
   const isToday = date === workspaceDateTime(new Date()).slice(0, 10);
@@ -1089,6 +1101,7 @@ function renderToday() {
         { time: displayDateTime(brief.generated || brief.mtime) })}</span>
     </span></div>
     <div class="md">${top ? md(top.replace(/^Top items.*\n/, "")) : md(brief.body)}</div>
+    ${urgent ? `<div class="md"><strong>${t("Why the fourth item needs attention today")}</strong> ${inline(urgent.slice(10).trim())}</div>` : ""}
     ${meet ? `<details data-brief-section="meetings" ${open.has("meetings") ? "open" : ""}><summary>${t("Today's meetings")}</summary>
       <div class="md" data-meetings-box>${md(meet.replace(/^Today's meetings.*\n/, ""))}</div></details>` : ""}
     ${suggestions.length ? `<details data-brief-section="preferences" ${preferencesOpen ? "open" : ""}>
@@ -1135,7 +1148,7 @@ function promptText(kind, ctx = {}) {
     "apply-changes": zh ? `应用改动：把需求 ${ref} 已定但还没进设计的决策和评审反馈改进原型` : `Apply changes for ${refEn}: put its settled decisions and review feedback into the prototype`,
     "sync-figma": zh ? `同步需求 ${ref} 的 Figma 评论` : `Sync Figma comments for ${refEn}`,
     "review-proto": zh ? `评审需求 ${ref} 的低保真原型` : `Review the low-fidelity prototype for ${refEn}`,
-    "build-hifi": zh ? `把需求 ${ref} 的低保真原型升级为 ZoomKit 高保真原型` : `Build the ZoomKit high-fidelity prototype for ${refEn}`,
+    "build-hifi": zh ? `把需求 ${ref} 的低保真原型升级为高保真原型` : `Build the high-fidelity prototype for ${refEn}`,
     "walkthrough": zh ? `为需求 ${ref} 生成设计评审讲解页（walkthrough.html）` : `Generate a critique walkthrough (walkthrough.html) for ${refEn}`,
     "handoff-spec": zh ? `为需求 ${ref} 导出研发交付 Spec（handoff-spec.md）` : `Export an engineering handoff spec (handoff-spec.md) for ${refEn}`,
     "drift-check": zh ? `对需求 ${ref} 的 Figma 终稿做防漏检（Figma Drift Check）` : `Run a Figma Drift Check on ${refEn} against discovery, decisions, and ux-flow`,
@@ -1368,21 +1381,27 @@ function recordStatus(status) {
   const i = status.indexOf(" (");
   return i === -1 ? t(status) : t(status.slice(0, i)) + status.slice(i);
 }
-function decisionEvidence(x) {
+const checkStatus = status => t(({verified:"Outcome verified", failed:"Outcome differs", recheck:"Recheck against current sources",
+  absent:"Prototype missing"})[status] || "Not verified");
+const changeChecks = row => row.verification ? `<small class="change-checks">${["lofi","hifi"].map(stage =>
+  esc(stageLabel(stage)) + " · " + esc(checkStatus(row.verification[stage]))).join(" &nbsp; / &nbsp; ")}</small>` : "";
+function decisionEvidence(x, showSummary = true) {
   const req = reqById(x.requirement_id);
   if (!req || !req.folder) return "";
-  if (!x.checks?.length) return `<small>${t("No linked checks")}</small>`;
+  if (!x.checks?.length) return changeChecks(x) || `<small>${t("No linked checks")}</small>`;
   if (x.status.startsWith("Overturned")) return `<small>${t("Superseded decision")}</small>`;
-  return x.checks.map(c => {
+  return (showSummary ? changeChecks(x) + "<br>" : "") + x.checks.map(c => {
     const path = `${req.folder}/prototype-${c.stage}/index.html`;
-    const version = c.version && c.version !== "current" ? " " + esc(c.version) : "";
-    const label = stageLabel(c.stage) + version + " · " + esc(c.scenario) + " / " + esc(c.control);
+    const version = c.version ? " " + esc(t(c.version)) : "";
+    const label = (c.review_copy ? t("Review copy") + " · " : "") + stageLabel(c.stage) + version + " · " + esc(c.scenario) + " / " + esc(c.control);
     const address = new URLSearchParams({scenario: c.scenario, state: c.state, control: c.control});
     const url = fileUrl(path) + "#check?" + address;
-    const link = req.files.some(f => f.path === path) && c.status !== "unchecked"
+    const link = !c.review_copy && req.files.some(f => f.path === path) && c.status !== "unchecked"
       ? `<a href="${attr(url)}" target="_blank" rel="noopener">${label}</a>` : label;
-    const status = c.status === "verified" ? t("Outcome verified") : c.status === "failed" ? t("Outcome differs") : t("Not verified");
-    return link + " · " + status + (c.actual ? " · " + esc(c.actual) : "");
+    const status = c.status === "verified" ? t(c.kind === "display" ? "Display checked" : "Outcome verified") : c.status === "failed" ? t("Outcome differs")
+      : c.status === "recheck" ? t("Recheck against current sources") : t("Not verified");
+    const views = c.viewports?.length ? " · " + esc(c.viewports.join(" / ")) + "px" : "";
+    return link + " · " + status + (c.actual ? " · " + esc(c.actual) : "") + views;
   }).join("<br>");
 }
 function itemCard(x, kind) {
@@ -1478,6 +1497,7 @@ function feedbackCard(r, row) {
     <div class="feedback-top"><div class="wb-t">${esc(row.summary)}</div><span class="feedback-status">${t(row.outcome)}</span></div>
     <div class="wb-meta"><span>${esc(t(row.source_type))}</span>${sourceLink ? ` · ${sourceLink}` : ""}
       ${row.detail ? `<br><span class="k">${t(feedbackDetailLabel(row.outcome))}</span> · ${esc(row.detail)}` : ""}</div>
+    ${changeChecks(row)}
     <details class="wb-hist feedback-edit">
       <summary>${t(pending ? "Confirm feedback" : "Edit outcome")}</summary>
       <form class="form feedback-form" data-requirement="${attr(r.id)}" data-feedback="${attr(row.id)}">
@@ -1943,18 +1963,110 @@ function reqFields(r) {
     </div>`;
 }
 function healthNotice(r, stage) {
-  const reasons = (r.health?.reasons || []).filter(row => !stage || row.to === stage);
-  const checks = (r.health?.checks || []).filter(c => c.status === "failed" && (!stage || stage === c.stage));
-  const failed = checks.map(c => `<div class="pg-warn">${t("Outcome differs")} · ${stageLabel(c.stage)} · ${esc(c.case)}</div>`).join("");
-  if (!reasons.length) return failed;
-  return failed + `<div class="pg-warn">${reasons.map(row => t("Check {target} against the latest {source}", {
+  const gaps = (r.health?.source_gaps || []).filter(g => !stage || g.stage === stage);
+  const checks = (r.health?.checks || []).filter(c => !stage || stage === c.stage);
+  const lines = [];
+  if (r.health?.review_unavailable) lines.push(t("Review evidence unavailable. Check the linked copy."));
+  const copies = checks.filter(c => c.review_copy);
+  if (copies.length) {
+    const count = status => copies.filter(c => c.status === status).length;
+    lines.push(t("Review copy only · {passed} passed · {failed} failed · {pending} to check", {
+      passed: count("verified"), failed: count("failed"), pending: count("unchecked") + count("recheck")
+    }));
+  }
+  const files = new Set(gaps.flatMap(g => g.changed));
+  const targets = gaps.map(g => {
+    const asset = r.files.find(f => f.path === r.folder + "/" + g.target);
+    return esc(asset ? t(asset.label) : g.target);
+  });
+  if (targets.length) lines.push(t("{sources} changed. Recheck {targets}.", {
+    sources: [...files].map(esc).join(", "), targets: targets.join(", ")
+  }));
+  const checkName = c => (c.review_copy ? t("Review copy") + " · " : "") + esc(c.case);
+  const recheck = [...new Set(checks.filter(c => c.status === "recheck" && !c.review_copy).map(checkName))];
+  if (recheck.length) lines.push(t("Recheck against current sources") + " · " + recheck.join(", "));
+  const pending = copies.filter(c => ["recheck", "unchecked"].includes(c.status));
+  if (pending.length) lines.push(t("Recheck against current sources") + " · " + pending.map(c =>
+    esc(c.case) + (c.recorded_status === "failed" ? " (" + t("Previously failed") + ")" : "")).join(", "));
+  for (const c of checks.filter(c => c.status === "failed")) {
+    lines.push(t("Outcome differs") + " · " + stageLabel(c.stage) + " · " + checkName(c));
+  }
+  const reasons = (r.health?.reasons || []).filter(row => (!stage || row.to === stage)
+    && !(row.from === "flow" && gaps.some(g => g.stage === row.to && g.changed.includes("ux-flow.md"))));
+  lines.push(...reasons.map(row => t("Check {target} against the latest {source}", {
     target: stageLabel(row.to), source: stageLabel(row.from)
-  }) + (row.summary ? " · " + esc(row.summary) : "")).join("<br>")}</div>`;
+  }) + (row.summary ? " · " + esc(row.summary) : "")));
+  return lines.length ? `<div class="pg-warn">${lines.join("<br>")}</div>` : "";
+}
+function evidencePanel(r) {
+  const own = r.delivery || [], links = r.related || [];
+  if (!own.length && !links.length && !r.evidence_gap && !r.dependencies?.length) return "";
+  const label = key => esc(t(key));
+  function source(text) {
+    const url = (text || "").match(/^https?:\/\/[^\s]+$/);
+    return url ? `<a href="${attr(text)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text || "—");
+  }
+  function context(d) {
+    const rule = d.rule;
+    return `<div class="ev-meta">${esc(d.date)} · ${esc(d.owner || "—")} · ${source(d.source)}</div>
+      ${rule ? `<div>${esc(rule.key)} · ${esc(rule.scope)} → <strong>${esc(rule.value)}</strong>${rule.exception ? " · " + esc(rule.exception) : ""}</div>` : ""}
+      ${d.points.filter(point => point !== rule?.value).map(point => `<div>${esc(point)}</div>`).join("")}
+      ${d.impact && d.impact !== "—" ? `<div>${esc(d.impact)}</div>` : ""}
+      ${d.superseded ? d.updates.map(u => `<div class="ev-meta">${esc(u)}</div>`).join("") : ""}
+      ${d.stale ? `<div class="ev-note">${label("Evidence refers to an earlier decision")}</div>` : ""}`;
+  }
+  function results(d) {
+    return d.observations.length ? `<div class="ev-meta">${label("Post-launch observations · causality unknown")}</div>` +
+      d.observations.map(o => `<div class="ev-observation"><strong>${label(o.signal)}</strong> · ${esc(o.hypothesis)}
+       <div>${esc(o.finding)}</div><div class="ev-meta">${o.previous ? label("Earlier revision") + " · " : ""}${esc(o.when)} · ${esc(o.conditions)} · ${source(o.source)}</div></div>`).join("")
+      : `<div class="ev-meta">${label("Post-launch effect unknown")}</div>`;
+  }
+  const card = d => {
+    const decision = DATA.decisions.find(x => x.id === d.id);
+    return `<article><button class="lnk" data-open-dec="${attr(d.id)}">${esc(d.decision)} · ${esc(d.title)}</button> · ${esc(t(d.status))}
+      ${context(d)}
+      <div class="ev-stages">${["lofi","hifi"].map(s => {
+        const stageRows = d.checks.filter(c => c.stage === s && !c.review_copy);
+        const version = stageRows[0]?.version;
+        const status = d.stages[s] === "verified" && stageRows.every(c => c.kind === "display") ? label("Display checked") : esc(checkStatus(d.stages[s]));
+        return `<div><b>${stageLabel(s)}${version ? " · " + esc(t(version)) : ""}</b><br>${status}</div>`;
+      }).join("")}<div><b>${label("Live product")}</b><br>${label("Not verified")}</div></div>
+      ${d.assets.length ? `<div class="ev-meta">${label("Linked assets")} · ${esc(d.assets.join(", "))}</div>` : ""}
+      ${decision && d.checks.length ? `<details><summary>${label("Controls and results")}</summary>${decisionEvidence(decision, false)}</details>` : ""}
+      ${results(d)}</article>`;
+  };
+  const peer = link => {
+    const other = reqById(link.requirement);
+    const d = other?.detail?.delivery?.find(item => item.decision === link.decision);
+    if (!d) return "";
+    const here = own.find(item => item.decision === link.local);
+    return `<article><strong class="${link.relation === "conflict" ? "ev-note" : ""}">${label(link.relation)}</strong>
+      · ${esc(link.local)} <button class="lnk" data-req="${attr(other.id)}">${esc(other.name)}</button>
+      ${here?.rule && d.rule ? `<div class="ev-stages">${[here, d].map(item =>
+        `<div>${esc(item.name)} · ${esc(item.rule.scope)}<br><b>${esc(item.rule.value)}</b></div>`).join("")}</div>` : ""}
+      <div>${esc(d.decision)} · ${esc(d.title)} · ${esc(t(d.status))}</div>
+      ${context(d)}${results(d)}
+      ${link.recheck.length ? `<div class="ev-meta">${label("Check for impact")} · ${esc(link.recheck.join(", "))}</div>` : ""}
+      ${d.assets.length ? `<div class="ev-meta">${label("Linked assets")} · ${esc(d.assets.join(", "))}</div>` : ""}</article>`;
+  };
+  const conflicts = links.filter(x => x.relation === "conflict");
+  const rest = links.filter(x => x.relation !== "conflict");
+  return `<section class="ev-panel">
+    ${r.evidence_gap ? `<div class="ev-note">${label("Some decision evidence is unavailable")}</div>` : ""}
+    ${own.length ? `<details><summary>${label("Delivery by decision")} · ${own.length}</summary>${own.map(card).join("")}</details>` : ""}
+    ${r.dependencies?.length ? `<details><summary>${label("Direct references")} · ${r.dependencies.length}</summary>${r.dependencies.map(dep =>
+      `<article>${esc(dep.decision)} → <a href="#" data-req="${attr(dep.requirement)}">${esc(reqById(dep.requirement)?.name)}</a>
+      <div>${esc(dep.assets.join(", "))}</div>
+      ${dep.checks.map(c => `<div class="ev-meta">${esc(c.case)} · ${esc(c.control)} · ${esc(checkStatus(c.status))}</div>`).join("")}</article>`
+    ).join("")}</details>` : ""}
+    ${conflicts.length ? `<details open><summary class="ev-note">${label("Rule conflicts")} · ${conflicts.length}</summary>${conflicts.map(peer).join("")}</details>` : ""}
+    ${rest.length ? `<details><summary>${label("Related work")} · ${rest.length}</summary>${rest.map(peer).join("")}</details>` : ""}
+    </section>`;
 }
 function processTab(r) {
   const warn = r.folder && !DATA.history.ok && DATA.history.reason === "git not found"
     ? `<div class="pg-warn">${t("Earlier copies of outputs are unavailable: git was not found. On a Mac, run xcode-select --install in a terminal. Everything else works.")}</div>` : "";
-  return warn + healthNotice(r) + (r.folder ? flowHtml(r) + linkFormHtml(r) + requirementExplorations(r) : "") + activityHtml(r);
+  return warn + healthNotice(r) + (r.folder ? flowHtml(r) + evidencePanel(r) + linkFormHtml(r) + requirementExplorations(r) : "") + activityHtml(r);
 }
 const shortName = f => f.endsWith("/") ? f.slice(0, -1) : f;
 const baseName = p => p.split("/").pop();
@@ -2047,12 +2159,14 @@ function toHandleHtml(r) {
 }
 
 /* info tab (D74): product line and quarter, the board row (Delivery and Owner are on top already), source access */
-const BOARD_ON_TOP = /^(month of delivery|owner)$/i;
+const BOARD_ON_TOP = /^(month of delivery|owner|quarter)$/i;
 function infoTab(r) {
   const parts = r.folder.split("/");
-  const quarter = /^\d{4}-Q[1-4]$/.test(parts[1] || "") ? parts[1] : "";
+  const quarter = r.quarter || r.row?.quarter || "";
   const lead = `<span class="k">${t("Product line")}</span><span>${esc(parts[0])}</span>`
-    + (quarter ? `<span class="k">${t("Quarter")}</span><span>${esc(quarter)}</span>` : "");
+    + (quarter ? `<span class="k">${t("Quarter")}</span><span>${esc(quarter)}</span>` : "")
+    + (r.row?.quarter && r.row.quarter !== quarter
+      ? `<span class="k">${t("Roadmap quarter")}</span><span>${esc(r.row.quarter)}</span>` : "");
   return card(t("Requirement information"), r.row ? boardInfoHtml(r.row, quarter, lead, BOARD_ON_TOP) : `<div class="kv">${lead}</div>`, r.row ? syncButton() : "")
     + card(t("Source access"), capsHtml(r))
     + card(t("Token use"), tokensHtml(r));
@@ -2235,7 +2349,7 @@ function outputCards(r, n) {
     const file = r.files.find(x => x.path === path);
     const hist = (n.history || {})[f] || [];
     const top = hist[0];
-    const warning = file?.map_source === "changed" ? t("Discovery or its language changed. Redraw this map.")
+    const warning = file?.map_source === "changed" ? t("Discovery or its language changed. This map may be out of date.")
       : file?.map_source === "legacy" ? t("Earlier map. Check it against Discovery.")
       : file?.map_source === "unavailable" ? t("Could not verify this map against Discovery.") : "";
     cards.push({ when: file?.mtime || top?.date || "", html: fileCard({ name: rel, path, fresh: !warning,

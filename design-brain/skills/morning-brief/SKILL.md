@@ -30,7 +30,7 @@ Respect `access` and `restricted` in every mode. Skip disallowed research. For t
 
 ## Publish and finish
 
-Choose 0–3 priorities by consequence today. For each give source, impact and suggested action. Include meetings and preparation. Use a short quiet-day message when nothing needs attention. Indicate uncertainty. Save a preference only after approval.
+Choose 0–3 priorities by consequence today. Include a fourth only for an independent risk that must be handled today. Add `fourth_due` (local brief date YYYY-MM-DD) and `fourth_reason` (why it cannot wait) to today. Merge duplicate events first. For each give source, impact and suggested action. Include meetings and preparation. Use a short quiet-day message when nothing needs attention. Indicate uncertainty. Save a preference only after approval.
 
 Pipe the following shape to `python3 "<plugin>/scripts/brief.py" publish --root .`. It runs the Today validator and saves successful time windows. List only fully checked source groups in `complete`. Include `other` when no additional sources were configured. Never include a failed group. Always name gaps and the last successful times in Not retrieved and Coverage. Use [today.md](today.md) for examples or optional suggestions.
 

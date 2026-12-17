@@ -9,6 +9,9 @@ from pathlib import Path
 import history
 
 STAGES = {"flow": "ux-flow.md", "lofi": "prototype-lofi", "hifi": "prototype-hifi"}
+SOURCES = ("discovery.md", "decisions.md", "ux-flow.md")
+TARGETS = ("requirement-map.html", "ux-flow.md", "prototype-lofi/", "prototype-hifi/",
+           "review-lofi.md", "walkthrough.html", "handoff-spec.md")
 
 
 def asset_files(folder, stage):
@@ -39,16 +42,24 @@ def _blob(path, size, modified, changed):
     return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
+def file_id(path):
+    if path.is_symlink():
+        raise ValueError("Linked file cannot be verified.")
+    stat = path.stat()
+    if stat.st_size > history.MAX_BYTES:
+        raise ValueError("File exceeds the history limit.")
+    return _blob(path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def source_ids(folder):
+    """Keep only content identities. Addition and removal also change the comparison."""
+    return {name: file_id(folder / name) for name in SOURCES
+            if (folder / name).is_file() or (folder / name).is_symlink()}
+
+
 def fingerprint(folder, stage):
     """Git blob identities also work offline, independent of file dates."""
-    result = {}
-    for path in asset_files(folder, stage):
-        stat = path.stat()
-        if stat.st_size > history.MAX_BYTES:
-            raise ValueError("Design file exceeds the history limit.")
-        result[path.relative_to(folder).as_posix()] = _blob(
-            path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
-    return result
+    return {path.relative_to(folder).as_posix(): file_id(path) for path in asset_files(folder, stage)}
 
 
 @lru_cache(maxsize=128)
@@ -63,14 +74,52 @@ def _manifest(root, commit, folder):
     return files
 
 
+def _baselines(versions, stages):
+    # Handoff shares a stage with Hi-fi. Editing the spec must not advance the prototype.
+    refs = {name: entries[0]["version"] for stage in stages
+            for name, entries in stage.get("history", {}).items() if entries}
+    for version in reversed(versions):
+        for path in version.get("confirmed", []):
+            name = path.removesuffix("index.html") if path.endswith("/index.html") else path
+            if name in ("prototype-lofi", "prototype-hifi"):
+                name += "/"
+            if int(refs.get(name, "v0")[1:]) < int(version["version"][1:]):
+                refs[name] = version["version"]
+    return refs
+
+
+def _source_gaps(root, folder, versions, refs, sources):
+    """Compare each output with its own last saved or explicitly reviewed inputs."""
+    by_version = {v["version"]: v for v in versions}
+    gaps = []
+    for name in TARGETS:
+        path = name + "index.html" if name.endswith("/") else name
+        if not (folder / path).is_file() or name not in refs:
+            continue
+        base = by_version[refs[name]]
+        previous = _manifest(root, base["commit"], base["folder"])
+        inputs = ("discovery.md",) if name == "requirement-map.html" else SOURCES
+        changed = [key for key in inputs if key != name and previous.get(key) != sources.get(key)]
+        if changed:
+            gaps.append({"stage": history._stage_of(path), "target": path, "baseline": base["version"],
+                         "changed": changed})
+    return gaps
+
+
 def _inspect_versions(root, req, versions, stages):
     folder = Path(root, "workspaces", req["folder"])
     present = {stage for stage, path in STAGES.items()
                if (folder / (path if stage == "flow" else path + "/index.html")).is_file()}
-    result = {"state": "unchecked", "reasons": [], "versions": {}, "figma": "unchecked"}
-    if not versions or not present:
-        return result
+    result = {"state": "unchecked", "reasons": [], "versions": {}, "figma": "unchecked",
+              "sources": None, "source_gaps": []}
     try:
+        result["sources"] = source_ids(folder)
+        if not versions:
+            return result
+        refs = _baselines(versions, stages)
+        result["source_gaps"] = _source_gaps(root, folder, versions, refs, result["sources"])
+        if not present:
+            return result
         manifest = _manifest(root, versions[-1]["commit"], versions[-1]["folder"])
         changed = set()
         for stage in present:
@@ -80,17 +129,7 @@ def _inspect_versions(root, req, versions, stages):
                 path.startswith(prefix + "/") and Path(path).suffix.lower() in (".html", ".js", ".mjs", ".css", ".json", ".svg"))}
             if actual != expected:
                 changed.add(stage)
-        latest = {n["stage"]: max(n["versions"], default=0) for n in stages if n["stage"] in present}
-        for version in versions:
-            number = int(version["version"][1:])
-            for path in version.get("affects", []):
-                stage = history._stage_of(path)
-                if stage in present and path.endswith((".js", ".html", ".md", ".json", ".css", ".mjs")):
-                    latest[stage] = max(latest.get(stage, 0), number)
-            for path in version.get("confirmed", []):
-                for stage in present:
-                    if path in (STAGES[stage], STAGES[stage] + "/index.html"):
-                        latest[stage] = max(latest.get(stage, 0), int(version["version"][1:]))
+        latest = {s: int(refs.get(STAGES[s] + ("" if s == "flow" else "/"), "v0")[1:]) for s in present}
         result["versions"] = {stage: ("current" if stage in changed else f"v{v}" if v else "")
                               for stage, v in latest.items()}
         for earlier, later in (("flow", "lofi"), ("flow", "hifi"), ("lofi", "hifi")):
@@ -106,12 +145,31 @@ def _inspect_versions(root, req, versions, stages):
     return result
 
 
-def inspect_assets(root, req, versions, stages):
+def inspect_assets(root, req, versions, stages, *, details=False):
     import behavior
+    from review_files import linked_reviews
     result = _inspect_versions(root, req, versions, stages)
-    folder = Path(root, "workspaces", req["folder"])
-    result["checks"] = behavior.evidence(folder, result["versions"])
-    if any(c["status"] == "failed" for c in result["checks"]):
+    folder = Path(root, "workspaces", req["folder"]).absolute()
+    result["checks"] = behavior.evidence(folder, result["versions"], result["sources"])
+    if details:
+        result["requirements"] = behavior.requirement_outcomes(folder, result["checks"])
+    try:
+        for review in linked_reviews(root, folder):
+            label = review.relative_to(Path(root).absolute()).as_posix()
+            rows = behavior.evidence(review, {}, result["sources"], origin=folder)
+            if not rows or any(c["status"] == "unchecked" for c in rows):
+                result["state"] = "review"
+            if not rows:
+                result["review_unavailable"] = True
+            for row in rows:
+                row["review_copy"] = label
+            result["checks"].extend(rows)
+            if details:
+                result["requirements"].extend(dict(item, review_copy=label)
+                                              for item in behavior.requirement_outcomes(review, rows))
+    except (OSError, ValueError):
+        result.update(state="review", review_unavailable=True)
+    if result["source_gaps"] or any(c["status"] in ("failed", "recheck") for c in result["checks"]):
         result["state"] = "review"
     return result
 
@@ -129,7 +187,23 @@ def main():
     if req["record_id"] and board._history_state()[0]:
         versions, stale = board._history_of(req, board._history_token())
         stages = stale["stages"] if stale else []
-    print(json.dumps(inspect_assets(board.ROOT, req, versions, stages), ensure_ascii=False))
+    result = inspect_assets(board.ROOT, req, versions, stages, details=True)
+    # Keep single-requirement handoff checks local. Peer lookup is a separate read.
+    import decision_evidence
+    from wb_index import parse_decisions
+    decisions = []
+    for d in parse_decisions([req]):
+        if d["src"] != req["folder"] and d["requirement"] != req["id"]:
+            continue
+        d["requirement_id"] = req["id"]
+        ref = d["record_id"] or d["id"]
+        d["checks"] = [c for c in result["checks"] if c.get("decision") == ref]
+        decisions.append(d)
+    req["detail"] = {"health": result}
+    decision_evidence.attach([req], decisions)
+    result["delivery"] = req["detail"]["delivery"]
+    result["evidence_gap"] = req["detail"].get("evidence_gap", False)
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

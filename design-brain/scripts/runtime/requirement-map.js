@@ -58,7 +58,11 @@ const toneLabel = {
   out: 'Out of scope',
   adjacent: 'Adjacent',
 };
-const priority = (job) => t(job.priority === 'Must' ? 'Required' : 'Optional');
+const priority = (job) => {
+  if (job.priority === 'Must') return t('Required');
+  if (job.priority === 'Should') return t('Optional');
+  return t('Priority not specified');
+};
 const tag = (label, style = '') => '<span class="tag ' + style + '">' + esc(label) + '</span>';
 const more = (action, label, extra = '') =>
   '<button class="more" data-do="' +
@@ -78,6 +82,14 @@ const jobButton = (j) =>
   );
 const paragraph = (value) => (value ? '<p>' + esc(value) + '</p>' : '');
 const section = (heading, value) => (value ? '<h3>' + esc(t(heading)) + '</h3>' + paragraph(value) : '');
+function sources({ source, citations = [] }) {
+  if (!source && !citations.length) return '';
+  const links = citations.map(({ label, url }) =>
+    '<a target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + esc(label) + '</a>',
+  );
+  return '<small class="source">' + esc(t('Source')) +
+    (source ? ' · ' + esc(source) : '') + links.join('') + '</small>';
+}
 const tile = (n) => '<span class="tile">' + icon(n.icon) + '</span>';
 let page = 0,
   selected = '',
@@ -89,7 +101,7 @@ function preview(j) {
     '<div class="single"><div class="row spread"><strong>' +
     esc(t('User task')) +
     '</strong>' +
-    tag(priority(j)) +
+    (j.priority ? tag(priority(j)) : '') +
     '</div>' +
     jobButton(j) +
     section('User concern', j.threat) +
@@ -110,6 +122,8 @@ function details(n) {
     esc(n.label) +
     '</h2></div>' +
     paragraph(n.description || n.sub);
+  for (const section of n.sections)
+    html += '<h3>' + esc(section.title) + '</h3>' + paragraph(section.text);
   if (n.note)
     html +=
       '<div class="call"><b>' +
@@ -129,8 +143,7 @@ function details(n) {
       n.jobs.map((id) => jobButton(task(id))).join('') +
       '</div>';
   if (n.links.length) html += '<div class="cross">' + n.links.map(ref).join('') + '</div>';
-  if (n.source) html += '<small class="source">' + esc(t('Source')) + ' · ' + esc(n.source) + '</small>';
-  return html;
+  return html + sources(n);
 }
 function jobContent(j) {
   const related = views.flatMap((v) => {
@@ -140,7 +153,7 @@ function jobContent(j) {
   });
   return (
     '<div class="row">' +
-    tag(priority(j)) +
+    (j.priority ? tag(priority(j)) : '') +
     (j.status ? tag(j.status, 'amber') : '') +
     '</div><h2>' +
     esc(j.title) +
@@ -151,11 +164,7 @@ function jobContent(j) {
     section('Success criteria', j.success) +
     section('Opportunity', j.delight) +
     (related.length ? '<h3>' + esc(t('Show on map')) + '</h3>' + related.map(ref).join('') : '') +
-    '<small class="source">' +
-    esc(t('Source')) +
-    ' · ' +
-    esc(j.source || 'discovery.md / ' + j.id) +
-    '</small>'
+    sources(j)
   );
 }
 function openPanel(key, add = true) {
@@ -172,9 +181,9 @@ function openPanel(key, add = true) {
   }
   if (type === 'jobs') {
     title = t('User tasks');
-    content = ['Must', 'Should']
+    content = ['Must', 'Should', null]
       .map((level) => {
-        const list = jobs.filter((j) => j.priority === level);
+        const list = jobs.filter((j) => (j.priority ?? null) === level);
         return list.length
           ? '<h3>' + esc(priority(list[0])) + ' · ' + list.length + '</h3>' + list.map(jobButton).join('')
           : '';

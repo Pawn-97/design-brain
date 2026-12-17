@@ -58,37 +58,13 @@ In parallel; take only what you need.
 
 ## 4. Write the prep
 
-Write `outputs/YYYY-MM-DD-meeting-prep-<meeting-short-name>.md`: the meeting date, and a short lowercase hyphenated name such as `insights-sync`. Re-preparing the same meeting overwrites it with "Updated" noted at the top. Several meetings → one file each. Write in the designer's language:
-
-```markdown
-# Meeting prep · Insights weekly sync
-> Fri, Nov 13 10:00–10:30 · organizer Name · generated Nov 12 15:00
-
-**In one line:** how this meeting relates to you, and the one thing to bring.
-
-## Where it stopped last time
-(date and [summary / My Notes link]; what was decided, what wasn't, action items for you and their status)
-
-## Related requirements
-| Requirement | Folder | Stage | Blocker |
-|---|---|---|---|
-
-## Since then
-(chat and doc changes since the last meeting; leave out if none)
-
-## Bring with you
-1. questions to raise / things to show / decisions to get
-```
-
-- Keep people, product, and meeting names as they are. Local time, 24-hour.
-- One screen. A source link on every piece of information.
-- Mark what you are unsure of.
+Write `outputs/YYYY-MM-DD-meeting-prep-<meeting-short-name>.md`: the meeting date, and a short lowercase hyphenated name such as `insights-sync`. Re-preparing the same meeting overwrites it with "Updated" noted at the top. Several meetings → one file each. Use the designer's language, local 24-hour time and original product terms. Choose the order by purpose. For a review, lead with the open decision, alternatives, consequences, recommendation and relevant design. For a sync, lead with prior commitments, their current evidence and what changed. Include only useful context, related requirements and preparation. Link each claim to its source. Separate decisions, proposals, open questions and missing coverage. Keep read-only requests in chat and skip writes.
 
 ## 5. Finish
 
 - In the conversation, say in one or two sentences the one thing to bring, and link the file.
 - Send no messages; don't change the calendar, the agenda doc, or the workspace. A question worth asking before the meeting can be drafted in the prep file for the designer to send.
-- **Update records** (per `record-keeping.md`):
+- **Update records when in scope** (per `record-keeping.md`):
   - decisions clearly made last time but missing from the decision records: add via `workbench.py decision add --via "meeting prep"`;
   - action items from last time still undone: there should be an R (or a W if the designer waits on an attendee). Add missing ones via `workbench.py item add --via "meeting prep"`, or update progress/closure via `workbench.py item update --via "meeting prep"`;
   - requirement status changed: append an Updates line in `status.md` and rewrite Current situation (`formats.md`); meeting-to-requirement relations changed: update `records/meetings.md`.

@@ -36,7 +36,7 @@ Use `https://library.zoom.com/llms.txt` to collect every page under the product'
 
 Write `product-packs/<slug>/index.md` in the designer's language (`personal/profile.md`): a title naming the product map; a source line with the product home URL, the generation date, and a reminder that the Technical Library is authoritative; then the documents and linked pages. Remove `.md` from page URLs; use the site's titles.
 
-Each summary says what the page covers and why it matters to design. `llms.txt` descriptions can guide you, but read the page before summarizing it. For a large product, dispatch one background agent per document to read pages in parallel; each returns only its document's section, and you assemble the map.
+Each summary says what the page covers and why it matters to design. `llms.txt` descriptions can guide you, but read the page before summarizing it. Reuse page reads across the map and design questions. Group independent reads as useful and allowed.
 
 Done when every page for that product in `llms.txt` appears in the map with a summary.
 

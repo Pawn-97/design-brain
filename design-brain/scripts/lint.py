@@ -461,6 +461,12 @@ def lint_workspace(root: Path, *, check_dashboard: bool = True, prefix: str = ""
         closed_ids = {i["id"]: i["status"] for i in data["items"] if not i["open"] and not i["proposed"]}
         t_txt = today_path.read_text(encoding="utf-8", errors="replace")
         top_sec = re.search(r"^## Top items[ \t]*\n(.*?)(?=^## |\Z)", t_txt, re.M | re.S)
+        if top_sec:
+            count = len(re.findall(r"^\d+\. ", top_sec.group(1), re.M))
+            generated = re.search(r"^> Generated (\d{4}-\d\d-\d\d)", t_txt, re.M)
+            reason = re.search(r"^## Why today\s+([0-9-]+) · [^\s]", t_txt, re.M)
+            if count > 4 or (count == 4 and (not reason or not generated or reason[1] != generated[1])):
+                errors.append(f"{prefix}L6l memory/today.md needs up to three priorities or a dated fourth reason")
         if top_sec and closed_ids:
             resolved_hint = re.compile(r"(?<!not )(?<!n't )(?<!hasn't )(?<!haven't )\b(?:done|replied|settled|closed|confirmed|resolved|answered|complete(?:d)?)\b|(?<!未)(?:已回复|已完成|已确认|已解决)", re.I)
             for line in top_sec.group(1).splitlines():

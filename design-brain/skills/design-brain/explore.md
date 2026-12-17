@@ -1,6 +1,8 @@
 # Design explorations
 
-Use for informal design trials and for finding, continuing or linking an exploration. Read available references without changing them. Respect source restrictions. Keep the product shell, grayscale wireframes, realistic terminology and the designer's language preferences.
+Use for informal design trials and for finding, continuing or linking an exploration. Read available references without changing them. For external research follow [source access](SKILL.md#source-access) and [Research by question](../../shared/research.md) without creating requirement records. Keep unverified assumptions provisional. Keep the product shell, grayscale wireframes, realistic terminology and the designer's language preferences.
+
+Use [the current decision and evidence](SKILL.md#decide-how-to-resolve-uncertainty). Show the reversible trial first when it answers a layout question. Apply the same First-principles UX blocking checks before showing work. Preserve open questions when switching back to research or formal design.
 
 ## Find or continue
 
@@ -24,4 +26,4 @@ Run `python3 "<plugin>/scripts/draft.py" <action> --root . --name <slug>` with t
 - `create --title "<name>" --product "<product>" [--quarter YYYY-QN]` creates a requirement with that reference. Follow the usual product and quarter rules.
 - `rename --title "<title>"` changes the gallery title. `unlink --requirement <ID>` removes that snapshot only. `delete` removes the original only. Resolve ambiguous targets before acting.
 
-Refresh once after changes with `python3 "<plugin>/scripts/build-dashboard.py" --root .`. Point to Dashboard → Explorations. A linked `exploration-<slug>.html` is a reference only. If asked to proceed with formal design, use it in the normal workflow with existing Grilling and review gates.
+Refresh once after changes with `python3 "<plugin>/scripts/build-dashboard.py" --root .`. Point to Dashboard → Explorations. A linked `exploration-<slug>.html` is a reference only. If asked to proceed with formal design, use it in the normal workflow with the same formal checks and review gates. Carry only the designer's confirmed choices and their relevant evidence into the flow. Identify provisional details explicitly. For a mix, save the approved combination as its own standalone trial and link only that copy. Do not copy the gallery or a multi-option page into the requirement.

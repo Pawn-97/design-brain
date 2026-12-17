@@ -6,7 +6,7 @@ window.addEventListener("load", () => setTimeout(async () => {
   const publish = error => {
     const result = document.createElement("pre");
     result.id = "db-render-result";
-    result.textContent = JSON.stringify({observations, error});
+    result.textContent = JSON.stringify({observations, error, width: window.innerWidth, height: window.innerHeight});
     document.body.append(result);
   };
   try {
@@ -41,7 +41,13 @@ window.addEventListener("load", () => setTimeout(async () => {
         continue;
       }
       if (node.matches(":disabled,[aria-disabled=true]")) throw Error("Disabled: " + step.id);
-      if ("fill" in step) {
+      if ("key" in step) {
+        node.focus();
+        if (document.activeElement !== node) throw Error("Cannot focus " + step.id);
+        const init = {key: step.key, code: step.key === " " ? "Space" : step.key, bubbles: true, cancelable: true};
+        node.dispatchEvent(new KeyboardEvent("keydown", init));
+        (document.activeElement || node).dispatchEvent(new KeyboardEvent("keyup", init));
+      } else if ("fill" in step) {
         node.value = step.fill;
         node.dispatchEvent(new Event("input", {bubbles: true}));
         node.dispatchEvent(new Event("change", {bubbles: true}));
@@ -51,7 +57,7 @@ window.addEventListener("load", () => setTimeout(async () => {
       acted = true;
       await pause(150);
     }
-    if (!acted || !observations.length) throw Error("Missing action or outcome");
+    if ((!acted && spec.display !== true) || !observations.length) throw Error("Missing action or outcome");
     publish("");
   } catch (e) {
     publish(String(e.message || e).slice(0, 400));

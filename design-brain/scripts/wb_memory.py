@@ -20,6 +20,24 @@ from wb_records import (
 )
 
 
+def _check_design_status(src, short, block, requirements):
+    """A team convention has no prototype. A requirement decision needs evidence."""
+    fields, _ = _fields(block)
+    if fields.get("Status") == "In design":
+        return None
+    if src == "memory":
+        owner = fields.get("Requirement", "")
+        if owner in ("", "—", "-"):
+            return None
+        req = resolve_requirement(owner, requirements, legacy_decision=True)
+    else:
+        req = _folder_requirement("ws:" + src, requirements)
+    if not req or not req["folder"] or fields.get("Status") != NOT_IN_DESIGN:
+        raise ValueError("Confirm the requirement and decision before applying it.")
+    from wb_feedback import _verify_changes
+    return _verify_changes(req, {fields.get("ID") or f"{src}::{short}": set()})
+
+
 def apply(kind, id_, action, note="", requirement="", reason=""):
     """Change one item or decision. kind: item / decision. action: a key above, or 'note' (supplement only).
     requirement: when confirming a proposed item, which requirement to link it to (optional)."""
@@ -67,8 +85,12 @@ def apply(kind, id_, action, note="", requirement="", reason=""):
         if action == "discard":
             _apply_discard(id_, match, edit, reason, today)
             return
-        if kind == "decision" and path is None:
-            dec_src, dec_path, dec_short, _ = _find_decision(id_, parse_requirements())
+        checks = None
+        if kind == "decision" and (path is None or action == "done"):
+            reqs = parse_requirements(assets=False)
+            dec_src, dec_path, dec_short, block = _find_decision(id_, reqs)
+            if action == "done":
+                checks = _check_design_status(dec_src, dec_short, block, reqs)
             path = DECISIONS if dec_src == "memory" else dec_path
             match = (lambda m, t=dec_short: f"{m.group(1)} · {m.group(2).strip()}" == t)
         if path == ITEMS:
@@ -76,6 +98,9 @@ def apply(kind, id_, action, note="", requirement="", reason=""):
         elif path == DECISIONS:
             _active(DECISIONS, "decisions", head, match)
         _replace_block(path, head, match, edit)
+        if checks:
+            from wb_feedback import _record_settlement
+            _record_settlement(checks)
 
 
 def create(kind, title, requirement="", note=""):
@@ -351,6 +376,8 @@ def add_decision(title, *, points, decided_by="—", source="—", impact="—",
                                 "status": fields.get("Status"), "file": os.path.relpath(path, ROOT),
                                 "existing": True}
                     raise ValueError(f"Review conflicting evidence against {key} before updating.")
+        if src != "memory" and base_status == "In design":
+            raise ValueError("Record the decision first, then verify and apply it to the prototype.")
         short_key = f"{dec_date} · {title}"
         if any(f"{m.group(1)} · {m.group(2).strip()}" == short_key for m, _, _ in _blocks(md, DECISION_HEAD)):
             raise ValueError(f"Decision {short_key!r} already exists in {os.path.relpath(path, ROOT)}; use `decision update`.")
@@ -399,6 +426,11 @@ def update_decision(decision_id, *, status="", impact="", requirement="", via="c
                 "mention any contradicting evidence in conversation instead."
             )
         req_val = _resolve_optional_requirement(requirement, reqs) if requirement else ""
+        checks = None
+        if status and base_status == "In design" and status != cur_status:
+            if impact or req_val:
+                raise ValueError("Save the revised decision before verifying its prototype.")
+            checks = _check_design_status(src, short_key, cur_block, reqs)
         match = (lambda m, t=short_key: f"{m.group(1)} · {m.group(2).strip()}" == t)
         target_path = located
         if src == "memory" and located != DECISIONS:
@@ -425,6 +457,9 @@ def update_decision(decision_id, *, status="", impact="", requirement="", via="c
             return block
 
         _replace_block(target_path, DECISION_HEAD, match, edit)
+        if checks:
+            from wb_feedback import _record_settlement
+            _record_settlement(checks)
         final_status = status or cur_status
     return {
         "id": f"{src}::{short_key}",
@@ -518,7 +553,18 @@ def write_today(payload, *, locked=False):
         top_items = []
     if not isinstance(top_items, list):
         raise ValueError("top_items must be a list of strings.")
-    cleaned_top = [_clean(entry, 600) for entry in top_items if _clean(entry, 600)]
+    if any(not isinstance(entry, str) for entry in top_items):
+        raise ValueError("top_items must be a list of strings.")
+    # Keep distinct commitments even when their wording is similar.
+    cleaned_top = list(dict.fromkeys(line for entry in top_items if (line := _clean(entry, 600))))
+    extra = payload.get("fourth_reason")
+    if len(cleaned_top) > 4:
+        raise ValueError("Today supports at most four separate priorities.")
+    reason = ""
+    if len(cleaned_top) == 4:
+        reason = _clean(extra, 400) if isinstance(extra, str) else ""
+        if not reason or payload.get("fourth_due") != generated[:10]:
+            raise ValueError("A fourth independent priority needs fourth_reason and fourth_due matching the brief date.")
     empty_top = _clean(payload.get("empty_top_text") or "Nothing needs special attention today", 200)
     meetings = payload.get("meetings")
     if meetings is None:
@@ -543,7 +589,7 @@ def write_today(payload, *, locked=False):
 
     with (nullcontext() if locked else workspace_lock()):
         closed_ids = {it["id"]: it["status"] for it in parse_items() if not it["open"] and not it["proposed"]}
-        for top_line in cleaned_top:
+        for top_line in cleaned_top + [reason]:
             for iid in re.findall(r"\b[RW]-\d+\b", top_line):
                 if iid in closed_ids and not RESOLVED_ITEM_HINT.search(top_line):
                     raise ValueError(
@@ -576,6 +622,8 @@ def write_today(payload, *, locked=False):
                 out.append(f"{idx}. {top_line}")
         else:
             out.append(empty_top)
+        if reason:
+            out.extend(["", "## Why today", "", f"{generated[:10]} · {reason}"])
         out.extend(["", "## Today's meetings", ""])
         if meetings:
             out.extend(["| Time | Meeting | Prep |", "|---|---|---|"])

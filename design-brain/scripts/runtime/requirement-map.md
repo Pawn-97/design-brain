@@ -16,7 +16,10 @@ Supply a plain JSON object with a nonempty `title` and a nonempty `views` array.
 
 - The input determines view count, order and labels. Each view has a unique `id`, a `title`, optional `tab`, `caption` and initial node ID `focus`. Use one of the formats below per view.
 - Optional map fields include `id`, `phase`, `summary`, and `scope` (a list of groups with a title and items, each a plain string or an internal link).
-- Tasks have a unique ID, title and priority (Must or Should). Optional fields include story, today, threat, success, delight, status and source. To reuse the document, omit jobs and pass --discovery. Extraction recognizes headings such as `### J10 · Must · Recover an export` and the five standard English field names. Supply explicit jobs for other document formats. Any supplied jobs take precedence.
+- `jobs` is optional. Supply the views directly for prose, tables or rules. With `--discovery`, omitted jobs reuse only recognized legacy headings such as `### J10 · Must · Recover an export` and their standard fields. No matches means no tasks. A supplied list replaces extraction and must retain all recognized task IDs and priorities.
+- Each task needs a unique `id` and `title`. Use `priority` only for an explicit Must or Should. Omit it or use null otherwise. Optional fields include story, today, threat, success, delight, status and source. For a drawing-only ID, cite the actual source passage.
+- For nodes and tasks, `source` is a plain-text locator in Discovery. Add optional `citations` for clickable references, e.g. `[{"label":"Export policy, §2","url":"https://example.org/policy#scope"}]`. Use only safe HTTP(S) links suitable for this audience. Omit credentials and private tokens. Recognized task fields retain inline Markdown web links automatically. Include the relevant citations yourself for replacement tasks, footnotes or shared sources. Keep internal map navigation in `links`.
+- A node can include `sections`, an ordered list of plain-text `title` and `text` pairs in the document language. Use only relevant, supported details. No standard section names are required.
 - Node details include optional sub, icon, tone, description, note, jobs (an array of task IDs), source and links. Links are objects with label, view ID in `view` and node ID in `node`. IDs use letters, digits, underscores, periods or hyphens and start with a letter, digit or underscore. Node IDs are unique within each view.
 - For `icon`, choose from `plus edit search layers eye file bulb check undo spark shield lock folder gauge bell pause chat coin scale user`. Available tones are default, confirmed, pending, assumption, pain, end, optional, out and adjacent. A task's priority and the status of a decision are independent.
 - Provide plain text. The generator embeds all supplied content in the output, including details behind controls. Use only content suitable for the intended audience.
@@ -29,9 +32,21 @@ Supply a plain JSON object with a nonempty `title` and a nonempty `views` array.
 
 With Discovery, preserve recognized job IDs and priorities and link every Must task to a node. Preview outside the requirement folder. For a Discovery file inside the workspace, `--check` compares the document and language to the existing map, and `--publish` writes the sibling `requirement-map.html` only if the reviewed preview still matches. The CLI leaves the document, status, dashboard and history to the calling workflow.
 
+## Scoped updates
+
+After reviewing the complete change, supply a temporary JSON file with exact, unique replacements from the source. Use `wording-only` only for verified editorial changes. For example:
+
+    {"review":"wording-only","edits":[{"before":"Saved selection","after":"Saved filters"}]}
+
+Run the same commands above with `--discovery` and `--update <edits.json>` instead of `--input <drawing.json>`, including on `--check`. The output names the mode and affected view/node IDs. Treat `full` or an error as a request to reconcile the whole drawing. Never suppress an unaccounted difference. Delete temporary inputs after use.
+
+- `reuse` requires an isolated spelling correction outside the drawing and identical regenerated map data.
+- `local` replaces matching whole node labels, descriptions, notes, section text, source locators, link labels or citation URLs. Include each changed passage and destination. Check repeated references and related paraphrases yourself. The tool cannot establish business meaning.
+- `full` uses the complete drawing workflow. A stale drawing with unchanged map data cannot be republished against a changed document by swapping the source marker.
+
 ## Examples
 
-These are independent syntax examples. Read only the relevant sections. The comparison shows a whole input. The others show one entry in `views`, using the same example task J10. Replace all illustrative content, including IDs, labels and relationships. For workflow nodes, dataflow nodes and sequence participants, `type` is a rendering hint from `frontend backend database cloud security messagebus external`.
+These are independent syntax examples. Read only the relevant sections. The comparison shows a whole input. The others show one entry in `views`. The dataflow works without tasks. Where present, J10 refers to the example task in the comparison. Replace all illustrative content, including IDs, labels and relationships. For workflow nodes, dataflow nodes and sequence participants, `type` is a rendering hint from `frontend backend database cloud security messagebus external`.
 
 ### comparison
 
@@ -146,7 +161,10 @@ For a sparse two-stage flow, a compact `meta.viewBox` keeps labels readable. For
     "nodes":[{"id":"saved","type":"database","stage":0,"label":"Saved filters"},{"id":"report","type":"frontend","stage":1,"label":"Report"}],
     "flows":[{"from":"saved","to":"report","label":"Original selection"}]
   },
-  "details":{"saved":{"jobs":["J10"]},"report":{"jobs":["J10"],"note":"Show the selection used for this file."}}
+  "details":{
+    "saved":{"source":"Retry policy / Original request","description":"Filters captured when the request was submitted."},
+    "report":{"source":"Retry policy / Selection","sections":[{"title":"Filter source","text":"Use the saved selection."}],"note":"Show the selection used for this file."}
+  }
 }
 ```
 

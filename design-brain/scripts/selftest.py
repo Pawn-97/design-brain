@@ -42,6 +42,31 @@ def run_script(root, script, *args, input_text=None):
     return result.stdout.strip()
 
 
+def seed_verified_fixture(req_id, *refs):
+    """Synthetic receipts for record/numbering tests. Real Chrome coverage lives in design_checks_test."""
+    import hashlib
+    import behavior
+    import workbench
+    req = workbench._folder_requirement(req_id)
+    folder = Path(workbench.WORKSPACE) / req["folder"]
+    plan, rows = [], []
+    for i, ref in enumerate(refs):
+        link = {"feedback" if ref.startswith("FB-") else "decision": ref}
+        case = {"id": f"check-{i}", "scenario": "test", "state": "normal", **link}
+        plan.append(dict(case, steps=[{"id": "go", "click": True}, {"id": "result", "expect": "ok"}]))
+        rows.append(dict(case, control="go", observations=[{"control": "result", "actual": "ok"}], ok=True))
+    path = folder / behavior.CHECK_FILE
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    if not (folder / "prototype-lofi/index.html").is_file():
+        (folder / "prototype-lofi").mkdir(exist_ok=True)
+        (folder / "prototype-lofi/index.html").write_text("Fixture", encoding="utf-8")
+    stages = {s: dict(rendered=True, signature=behavior.signature(folder, s), cases=rows)
+              for s in ("lofi", "hifi") if (folder / f"prototype-{s}/index.html").is_file()}
+    result = dict(plan=hashlib.sha256(path.read_bytes()).hexdigest(), sources=behavior.source_ids(folder),
+                  inputs=behavior.change_inputs(folder, plan), stages=stages)
+    (folder / behavior.RESULT_FILE).write_text(json.dumps(result), encoding="utf-8")
+
+
 def record(data, collection, record_id):
     matches = [row for row in data[collection] if row["id"] == record_id]
     check(len(matches) == 1, f"Expected one entry for {record_id!r} in {collection}, found {len(matches)}.")
@@ -145,6 +170,40 @@ def run_checks(root):
         check(any(row["name"] == "Filter history" and row["record_id"] for row in data["requirements"]),
               "The requirement without a quarter did not appear on the board with an ID.")
         check(not data["backlog"], "The board has a backlog without a roadmap.")
+
+    with step("Adding a quarter keeps one card, its folder, delivery month and design files"):
+        card = next(row for row in data["requirements"] if row["name"] == "Filter history")
+        check(not card["quarter"] and card["month"] == "—", "An undated card was scheduled.")
+        check(requirement["quarter"] == "2027-Q1", "Existing quarter folders lost their quarter.")
+        card_id = card["record_id"]
+        file = root / expected
+        flow = file.parent / "ux-flow.md"
+        flow.write_text("# Existing flow\n", encoding="utf-8")
+        args = ("set-quarter", "--requirement", card_id, "--quarter", "2027-Q2")
+        run_script(root, "workbench.py", *args)
+        updated = file.read_bytes()
+        run_script(root, "workbench.py", *args)
+        check(updated == file.read_bytes(), "Repeating a quarter changed the card.")
+        for invalid in ("", "2027-Q5", "Q2", "2027-04"):
+            try:
+                workbench.set_quarter(card_id, invalid)
+            except ValueError:
+                continue
+            raise RuntimeError(f"Accepted invalid quarter {invalid!r}")
+        try:
+            workbench.new_requirement("Filter history", "Reporting", "2027-Q2")
+        except ValueError as exc:
+            check("already has a card" in str(exc), str(exc))
+        else:
+            raise RuntimeError("A later quarter created a duplicate requirement.")
+        refreshed = board.build_data()
+        match = record(refreshed, "requirements", card_id)
+        check(match["folder"] == card["folder"] and match["quarter"] == "2027-Q2"
+              and match["month"] == "—" and match["due_days"] is None and match["timeline"][0]["text"].startswith("Quarter:") and match["timeline"][0]["admin"]
+              and not refreshed["field_issues"], "Quarter lost, invalid, or changed the delivery date.")
+        check(len([r for r in refreshed["requirements"] if r["name"] == card["name"]]) == 1
+              and not (file.parent.parent / "2027-Q2").exists() and file.read_bytes() == updated
+              and flow.read_text(encoding="utf-8") == "# Existing flow\n", "A quarter edit moved or changed work.")
 
     with step("Link item and decision"):
         item_id = workbench.create("reply", task_title, requirement_id, note)
@@ -415,6 +474,7 @@ def run_checks(root):
         run_script(root, "workbench.py", "feedback", "--requirement", requirement_id, "--resolve", "FB-001",
                    "--outcome", "Won't change", "--detail", reason)
         workbench.resolve_feedback(requirement_id, "FB-002", "To discuss")
+        seed_verified_fixture(requirement_id, "FB-003")
         workbench.resolve_feedback(requirement_id, "FB-003", "Changed", "Lo-fi v2")
         workbench.resolve_feedback(requirement_id, "FB-003", "Changed", "Lo-fi v2")
         sync = workbench.import_feedback(requirement_id, [{**figma, "summary": "Same thread with revised wording."}])
@@ -435,6 +495,46 @@ def run_checks(root):
               "The feedback records appeared as artifacts or had unrecognized fields.")
         check_links(data, requirement_id, item_id, decision_id)
 
+    with step("Inspect only named feedback and decisions without changing the design or outcomes"):
+        intake = folder / "review-feedback.md"
+        original = {p: p.read_bytes() for p in (intake, decision_file, folder / "prototype-lofi/index.html")}
+        args = ("pending-changes", "--requirement", requirement_id, "--only")
+
+        def refused_lookup(message, *options):
+            try:
+                run_script(root, "workbench.py", *args, *options)
+            except RuntimeError as error:
+                check(message in str(error), f"Unexpected scope error: {error}")
+                return
+            raise RuntimeError(f"Expected a scope error for {options}.")
+
+        refused_lookup("prototype-hifi/index.html", "FB-004", "--target", "hifi")
+        refused_lookup("FB-999", "FB-004", "FB-999")
+        refused_lookup("read-only", "FB-004", "--apply-feedback", "FB-005", "--version", "Lo-fi v4")
+        # Temporarily expose a second design without disturbing later legacy tests.
+        hifi = folder / "prototype-hifi"
+        hifi.mkdir()
+        page = hifi / "index.html"
+        page.write_text("Hi-fi", encoding="utf-8")
+        named = json.loads(run_script(root, "workbench.py", *args, "FB-004", "--target", "hifi"))
+        check(named["target"] == str(page.relative_to(root)) and page.read_text(encoding="utf-8") == "Hi-fi",
+              "A Hi-fi lookup touched the page or selected another prototype.")
+        check(not named["decisions"] and [(r["id"], r["outcome"]) for r in named["feedback"]] == [("FB-004", "New")],
+              "Named inspection included unrelated pending items or inferred acceptance.")
+        page.unlink()
+        hifi.rmdir()
+        mixed = json.loads(run_script(root, "workbench.py", *args, decision_id, "FB-001", "FB-002", "FB-003"))
+        check([d["id"] for d in mixed["decisions"]] == [decision_id] and
+              [r["outcome"] for r in mixed["feedback"]] == ["Won't change", "To discuss", "Changed"],
+              "Named lookup lost a decision or confused intake with an existing outcome.")
+        check(all(p.read_bytes() == content for p, content in original.items()), "Inspection modified the workspace.")
+        for path in (intake, decision_file):
+            path.write_bytes(original[path] + "\n## Feedback · FB-004 · Other proposal\n- Feedback key: other\n".encode())
+            refused_lookup("Ambiguous feedback FB-004", "FB-004")
+            check(len(workbench.pending_changes(requirement_id, only=["FB-003"])["feedback"]) == 1,
+                  "An unrelated duplicate blocked a unique lookup.")
+            path.write_bytes(original[path])
+
     with step("Inspect and batch-complete pending changes (Apply changes)"):
         pending = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", requirement_id))
         check({d["title"] for d in pending["decisions"]} == {decision_title, "Preserve queue totals"},
@@ -446,6 +546,7 @@ def run_checks(root):
             raise RuntimeError("apply_pending_changes allowed feedback without a version.")
         except ValueError:
             pass
+        seed_verified_fixture(requirement_id, *(d["id"] for d in pending["decisions"]), "FB-002", "FB-004", "FB-005")
         applied = json.loads(run_script(
             root, "workbench.py", "pending-changes", "--requirement", requirement_id,
             "--apply-decisions", decision_id, f"{today} · Preserve queue totals",
@@ -557,6 +658,8 @@ def run_checks(root):
             source = f"https://example.com/{len(cases)}"
             fid = workbench.import_feedback(req_id, [{"source_type": "Meeting", "source": source,
                                                      "summary": summary}])["added"][0]
+            if outcome == "Changed":
+                seed_verified_fixture(req_id, fid)
             workbench.resolve_feedback(req_id, fid, outcome, "Lo-fi v2" if outcome == "Changed" else "Prevent loss")
             data = {"topic": "Confirmation", "context": "Permanent deletion", "reason": "Prevent loss",
                     "choice": choice, "event": event, "kind": kind}
@@ -850,6 +953,47 @@ def check_history(root):
         check(json.loads(marker.read_text(encoding="utf-8")).get("format") == format_before,
               "Version history changed the workspace format (no migration is allowed).")
 
+    with step("Prototype labels advance per stage independently from history tags and survive retries"):
+        for stage in ("lofi", "hifi"):
+            page = folder / f"prototype-{stage}" / "index.html"
+            page.parent.mkdir()
+            page.write_text(stage, encoding="utf-8")
+        workbench.import_feedback(record_id, [
+            {"source_type": "AI review", "source": "review-lofi.md#round-1", "summary": f"Change {n}"}
+            for n in range(7)])
+        workbench.resolve_feedback(record_id, "FB-001", "Won't change", "Do not use Hi-fi v80.")
+        args = ("workbench.py", "pending-changes", "--requirement", record_id)
+        batch = ("--apply-feedback", "FB-002", "FB-003", "--auto-version", "hifi")
+        seed_verified_fixture(record_id, "FB-002", "FB-003", "FB-004")
+        first = json.loads(run_script(root, *args, *batch))
+        check(first["version"] == "Hi-fi v2" and len(first["feedback_updated"]) == 2,
+              f"Batch mixed history tags, other requirements or rejected labels into Hi-fi: {first}")
+        output = json.loads(run_script(root, "workbench.py", "history", "snapshot", "--requirement", record_id,
+                                      "--stage", "hifi", "--trigger", "feedback FB-002", "--summary", "Two fixes",
+                                      "--prototype-label", first["version"]))
+        listed = history.list_versions(str(root), record_id)["versions"]
+        check(output["version"] == "v7" and listed[-1]["prototype_label"] == "Hi-fi v2"
+              and listed[2]["prototype_label"] == "", "Snapshot did not retain both labels independently.")
+        path = folder / "decisions.md"
+        before = path.read_bytes()
+        again = json.loads(run_script(root, *args, *batch))
+        check(not again["feedback_updated"] and not again["prototype_labels"] and path.read_bytes() == before,
+              "A retry consumed a label or rewrote records.")
+        workbench.resolve_feedback(record_id, "FB-004", "Changed", "Hi-fi v8")
+        workbench.resolve_feedback(record_id, "FB-004", "To discuss")
+        seed_verified_fixture(record_id, "FB-003", "FB-005", "FB-006", "FB-007")
+        both = workbench.apply_pending_changes(record_id, feedback_ids=["FB-005"], auto_version=["hifi", "lofi"])
+        check(both["version"] == "Lo-fi v3 / Hi-fi v9",
+              f"Lost legacy Lo-fi summary or earlier Hi-fi update: {both}")
+        extra = workbench.apply_pending_changes(record_id, feedback_ids=["FB-003", "FB-006"], auto_version=["lofi"])
+        rows = {r["id"]: r["detail"] for r in workbench.feedback_context(record_id)["feedback"]}
+        check(extra["version"] == "Lo-fi v4" and rows["FB-003"] == "Hi-fi v2 / Lo-fi v4"
+              and rows["FB-006"] == "Lo-fi v4" and rows["FB-002"] == "Hi-fi v2",
+              f"Cross-stage change lost earlier labels or modified another item: {rows}")
+        with patch.object(history, "git_available", return_value=False):
+            offline = workbench.apply_pending_changes(record_id, feedback_ids=["FB-007"], auto_version=["hifi"])
+            check(offline["version"] == "Hi-fi v10", f"Local labels failed without Git: {offline}")
+
     with step("A requirement without an ID is skipped, not an error"):
         bare = root / "workspaces/Reporting/no-id-check"
         bare.mkdir(parents=True)
@@ -907,28 +1051,49 @@ def check_source_access(root):
         check("## Scope" not in status and "NI-" not in status and not req["legacy_inputs"], "Tracking state created.")
 
     with step("research-log writes research.md; bad rows are refused"):
+        zoom = [{"line": "B · Zoom assets", "source": source, "status": "No results", "results": 0}
+                for source in ("Meeting", "My Notes", "Doc")]
+        chat = {"line": "B · Zoom assets", "source": "Chat", "status": "OK", "results": 14, "in_scope": 9, "tokens": 42000}
         workbench.research_log(record_id, {"checked_through": "2026-12-07 10:00", "status": [
-            {"line": "A · Technical Library", "source": "3 questions", "status": "OK", "results": 4},
-            {"line": "B · Zoom assets", "source": "Chat", "status": "OK", "results": 14, "in_scope": 9, "tokens": 42000}]})
+            {"line": "A · Technical Library", "source": "Permissions", "status": "OK", "results": 1},
+            *zoom, chat]})
         parsed = workbench.parse_research(req)
-        check(parsed["checked_through"] == "2026-12-07 10:00" and len(parsed["rows"]) == 2 and parsed["tokens"] == 42000,
+        check(parsed["checked_through"] == "2026-12-07 10:00" and len(parsed["rows"]) == 5 and parsed["tokens"] == 42000,
               f"Wrong research.md: {parsed}")
         workbench.research_log(record_id, {"status": [
             {"line": "C · Online data", "source": "—", "status": "Not installed", "note": "1 [data] question"}]})
         check(workbench.parse_research(req)["rows"][-1]["status"] == "Not installed", "Line C row not written.")
         for bad in ({"status": [{"line": "D · Other", "status": "OK"}]}, {"status": [{"line": "B · Zoom assets", "status": "Great"}]},
-                    {"status": [{"line": "B · Zoom assets", "status": "OK", "results": -1}]}, {"checked_through": "yesterday"}):
+                    {"status": [{"line": "B · Zoom assets", "status": "OK", "results": -1}]},
+                    {"status": [dict(chat, status="No results")]}, {"checked_through": "yesterday"},
+                    {"checked_through": "2026-11-31 10:00"}):
             try:
                 workbench.research_log(record_id, bad)
             except ValueError:
                 continue
             raise RuntimeError(f"research-log accepted {bad}.")
 
+    with step("Partial research keeps independent findings and the last complete Zoom window"):
+        timeout = {"line": "B · Zoom assets", "source": "Chat", "status": "Failed", "note": "10:00-11:00 timeout"}
+        for partial in ([chat], [*zoom, zoom[0]], [*zoom, dict(timeout, status="Incomplete")], [*zoom, timeout]):
+            workbench.research_log(record_id, {"checked_through": "2026-12-07 11:00", "status": partial})
+            check(workbench.source_context(req)["checked_through"] == "2026-12-07 10:00", "Partial lookup advanced coverage")
+        latest = {row["source"]: row for row in workbench.parse_research(req)["latest"]}
+        check(latest["Chat"]["status"] == "Failed" and latest["Chat"]["results"] is None
+              and latest["Chat"]["note"] == timeout["note"] and latest["Permissions"]["results"] == 1,
+              "Timeout became an empty search or erased unrelated evidence")
+        workbench.research_log(record_id, {"checked_through": "2026-12-07 11:00", "status": [
+            *zoom, chat, {"line": "C · Online data", "status": "Off"}]})
+        check(workbench.source_context(req)["checked_through"] == "2026-12-07 11:00",
+              "An independent source blocked a complete Zoom retry")
+
     with step("Capability switches: requirement override and workspace default"):
         run_script(root, "workbench.py", "capability", "--scope", "requirement", "--requirement", record_id,
                    "--name", "Zoom assets", "--value", "Off")
         check("- Zoom assets: Off" in (folder / "status.md").read_text(encoding="utf-8"), "Override not written.")
         check(workbench.effective_capabilities(req)["Zoom assets"]["overridden"], "Override not read.")
+        workbench.research_log(record_id, {"checked_through": "2026-12-07 12:00", "status": [*zoom, chat]})
+        check(workbench.source_context(req)["checked_through"] == "2026-12-07 11:00", "Off advanced coverage")
         workbench.set_capability("Zoom assets", "Off")
         check(workbench.profile_capabilities()["Zoom assets"] == "Off", "Workspace default not written.")
         workbench.set_capability("Zoom assets", "Off", record_id)      # same as the default: the override goes away
@@ -1048,6 +1213,18 @@ def check_requirement_boards(root):
                     continue
                 raise RuntimeError(f"snapshot-write accepted {bad}.")
 
+        with step("Quarter inference requires a year and a unique roadmap row"):
+            from wb_roadmap import _row_quarter
+            for month in ("Feb", "2", "", "2027-13"):
+                check(_row_quarter({"Month of Delivery": month}) == "Unscheduled"
+                      and board.due_days(month, date(2026, 12, 1)) is None, "Guessed a missing date.")
+            check(_row_quarter({"Month of Delivery": "2027-05"}) == "2027-Q2", "Lost dated month.")
+            check(board.due_days("Feb", date(2026, 12, 1), "2027-Q1") == 62
+                  and board.due_days("2028-01", date(2027, 1, 1)) == 365, "Lost known delivery year.")
+            ambiguous = [{"name": "Same title", "quarter": q, "link": ""} for q in ("2027-Q1", "2027-Q2")]
+            with patch("wb_roadmap.parse_snapshot", return_value=(ambiguous, "", "")):
+                check(workbench._roadmap_row("Same title")[0] is None, "Arbitrary roadmap match.")
+
         with step("A card started from a board row keeps its product line, quarter and board link; board_row finds it"):
             rel = workbench.new_requirement("Board row", "Reporting")
             check(rel.startswith(os.path.join("Reporting", "2027-Q1")), f"Quarter not used: {rel}")
@@ -1126,7 +1303,8 @@ def check_dashboard_backend(root):
             data = board.build_data()
             r = next(x for x in data["requirements"] if x["record_id"] == rid)
             check(set(r["detail"]) == {"capabilities", "research", "sessions", "materials",
-                                       "row", "versions", "stages", "other_files", "health"}, f"Detail keys: {sorted(r['detail'])}")
+                                       "row", "versions", "stages", "other_files", "health",
+                                       "delivery", "related", "dependencies"}, f"Detail keys: {sorted(r['detail'])}")
             check([n["stage"] for n in r["detail"]["stages"]][:2] == ["input", "research"], "Flow chart stages wrong.")
 
         with step("Flow stages carry their links, language copies, and leave unsorted files as Other files"):
@@ -1418,8 +1596,8 @@ def check_studio(root):
         res = run_studio("inject", str(wf))
         check(res.returncode == 0, f"wireframes inject failed: {res.stderr}")
         check('"kind": "wireframes"' in wf.read_text(encoding="utf-8"), "wireframes.html was not injected as wireframes.")
-        check(studio.validate_meta({"version": 1, "options": [{"id": "A", "label": "Only one"}]}, "wireframes"),
-              "A single wireframe option was accepted.")
+        check(not studio.validate_meta({"version": 1, "options": [{"id": "A", "label": "Only one"}]}, "wireframes"),
+              "A single preview should not require comparison options.")
     node = shutil.which("node")
     if node:
         with step("Studio runtime JavaScript parses"):
@@ -1561,6 +1739,12 @@ def check_proto_verify(root):
         code, found = verify(lofi)
         check(code == 1 and any(f.startswith("error:runtime:") for f in found), f"Missing runtime not reported: {found}")
         page(meta, lofi)
+    with step("Hi-fi checks use the declared system and fail closed on missing ZoomKit"):
+        page(dict(meta, designSystem="custom"), hifi)
+        check(verify(hifi)[0] == 0, "Custom system was forced to use ZoomKit.")
+        page(dict(meta, designSystem="zoomkit"), hifi)
+        code, found = verify(hifi)
+        check(code == 1 and any("zoomkit/zoomkit.js" in f for f in found), "Missing ZoomKit silently passed.")
     with step("proto-verify catches what Hi-fi lost from Lo-fi"):
         page(meta, hifi)
         code, found = verify(hifi)
@@ -1577,6 +1761,31 @@ def check_proto_verify(root):
         flow.write_text("# Flow\nProse only.\n", encoding="utf-8")
         code, found = verify(lofi)
         check(code == 0 and any("has no IDs" in f for f in found), f"ID-less flow handled wrongly: {found}")
+    with step("Studio supports rules, unranked jobs and legacy jobs together without inventing priorities"):
+        pv = proto_verify_module()
+        rule = {"id": "export", "label": "Export selection", "source": "Flow / Export", "expected": "12 rows"}
+        missing = {"id": "retry", "label": "Retry handling", "source": "Flow / Open questions"}
+        rules = {"version": 1, "requirements": [rule, missing], "scenarios": [{"id": "main", "label": "Main"}]}
+        for items in ([], [rule, rule], [dict(rule, source="")], [dict(rule, priority="Urgent")]):
+            check(studio.validate_meta(dict(rules, requirements=items), "prototype"), f"Accepted {items}")
+        page(rules, lofi)
+        flow.write_text("Export only the filtered rows. `state:normal`", encoding="utf-8")
+        report = pv.verify(lofi)
+        check(not report.errors and any("manually" in f["message"] for f in report.findings),
+              "A state ID cannot establish full coverage of prose.")
+        check([item["status"] for item in report.requirements] == ["unchecked", "missing criterion"],
+              "Unrun or undefined outcomes must never pass.")
+        for items, message in (([rule], "lost the requirement retry"),
+                               ([dict(rule, expected="800 rows"), missing], "changed expected"),
+                               ([dict(rule, priority="Must"), missing], "changed priority")):
+            page(dict(rules, requirements=items), hifi)
+            code, found = verify(hifi)
+            check(code == 1 and any(message in f for f in found), f"Missed parity change: {found}")
+        mixed = dict(rules, jobs=[meta["jobs"][0], {"id": "J2", "story": "Check count"}])
+        flow.write_text("J1 (Must) · J1.threat\nAlso check the count.", encoding="utf-8")
+        page(mixed, lofi)
+        check(not pv.verify(lofi).errors and pv.meta_sets(mixed)["jobs"]["J2"] is None,
+              "A mixed flow must preserve the original job and leave unranked work unranked.")
     shutil.rmtree(req)
 
 
@@ -1675,6 +1884,46 @@ def check_map_workflow(root, node):
     research = assert_state("current")
     if history.git_available():
         check(len(research["history"][page.name]) == 2, "Dashboard lost the map revision")
+    with step("Scoped map refresh checks the complete source, reviewed bytes and dashboard state"):
+        old = page.read_bytes()
+        before = source.read_text(encoding="utf-8")
+        source.write_text(before + "\nEditorial workkspace.\n", encoding="utf-8")
+        spec["summary"] = "Retry an export without losing the selection."
+        drawing.write_text(json.dumps(spec), encoding="utf-8")
+        run(*render)
+        run(*publish)
+        baseline = page.read_bytes()
+        source.write_text(before + "\nEditorial workspace.\n", encoding="utf-8")
+        assert_state("changed")
+        run(*render)
+        run(*publish, error="Unchanged drawing")
+        update = root / "wording.json"
+        update.write_text(json.dumps({"review": "wording-only", "edits": [
+            {"before": "workkspace", "after": "workspace"}]}), encoding="utf-8")
+        change = ["--update", str(update)]
+        check(run(*change, "--check")["mode"] == "reuse", "Could not verify isolated spelling change")
+        run(*change, "--output", str(preview))
+        reviewed = preview.read_bytes()
+        check(reviewed != baseline and page.read_bytes() == baseline, "Premature map publication")
+        preview.write_bytes(reviewed + b" ")
+        run(*change, "--publish", str(preview), error="no longer matches")
+        preview.write_bytes(reviewed)
+        workbench.set_profile("Document language", "Chinese")
+        check(run(*change, "--check")["mode"] == "full", "Language change accepted for reuse")
+        workbench.set_profile("Document language", "English")
+        source.write_text(before + "\nEditorial workspace.\nOnly admins may export.\n", encoding="utf-8")
+        run(*change, "--publish", str(preview), error="Full map review")
+        check(page.read_bytes() == baseline, "Failed refresh lost the previous map")
+        assert_state("changed")
+        source.write_text(before + "\nEditorial workspace.\n", encoding="utf-8")
+        run(*change, "--publish", str(preview))
+        check(page.read_bytes() == reviewed, "Published bytes differ from reviewed update")
+        assert_state("current")
+        page.write_bytes(reviewed.replace(b"Lost selection.", b"Tampered selection.", 1))
+        assert_state("unavailable")
+        page.write_bytes(old)
+        source.write_text(before, encoding="utf-8")
+        assert_state("current")
     check((folder / "status.md").read_text(encoding="utf-8") == status, "Drawing changed status")
     check(set(folder.iterdir()) == {source, page, folder / "status.md"}, "Unexpected map artifacts")
 
@@ -1783,6 +2032,10 @@ def check_memory_cli(root):
         check(by_did["record_id"] == "D-002" and "Retain raw seconds" in by_did["id"], f"D-002 update failed: {by_did}")
         pc = json.loads(run_script(root, "workbench.py", "pending-changes", "--requirement", req_id))
         check(any(d.get("record_id") == "D-002" for d in pc["decisions"]), f"pending-changes missing record_id: {pc}")
+        named = workbench.pending_changes(req_id, only=["D-002"])
+        check(named["feedback"] == [] and [d["record_id"] for d in named["decisions"]] == ["D-002"],
+              "A named decision did not resolve after its title changed.")
+        seed_verified_fixture(req_id, "D-002")
         applied = json.loads(run_script(
             root, "workbench.py", "pending-changes", "--requirement", req_id,
             "--apply-decisions", "D-002", "--version", "Lo-fi v3",
@@ -2082,6 +2335,9 @@ def main():
             with step("Prototype behavior, asset freshness and decision traceability"):
                 subprocess.run([sys.executable, str(SCRIPTS / "design_checks_test.py")], cwd=root,
                                check=True, timeout=180)
+            with step("Related decisions, rule impact and post-launch evidence"):
+                subprocess.run([sys.executable, str(SCRIPTS / "decision_evidence_test.py")], cwd=root,
+                               check=True, timeout=90)
             with step("Morning brief scan, record replay, board failure and source recovery"):
                 subprocess.run([sys.executable, str(SCRIPTS / "brief_test.py")], cwd=root,
                                check=True, timeout=90)

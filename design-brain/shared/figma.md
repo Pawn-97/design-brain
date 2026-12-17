@@ -1,6 +1,6 @@
 # Figma
 
-Design Brain reads designs from Figma through the `figma` MCP server bundled with this plugin. High-fidelity prototypes are built with ZoomKit (`<plugin>/shared/zoomkit.md`), which needs no Figma access or token.
+Design Brain reads designs from Figma through the `figma` MCP server bundled with this plugin. High-fidelity prototypes default to ZoomKit (`<plugin>/shared/zoomkit.md`), which needs no Figma access or token.
 
 | Use | Connection | Setup | Used by |
 |---|---|---|---|

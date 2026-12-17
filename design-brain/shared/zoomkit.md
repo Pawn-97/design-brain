@@ -1,6 +1,12 @@
 # ZoomKit
 
-High-fidelity prototypes and content review use the ZoomKit design system. ZoomKit ships as its own plugin, `zoomkit`, maintained by the design system team and kept current by them; Design Brain does not bundle it. Its skill is `zoomkit:prototype` in Claude and `prototype` from the `zoomkit` plugin in Codex.
+For a new Hi-fi page default to ZoomKit. Preserve the chosen implementation on edits. The designer's current choice, exclusions and reference limits take precedence across Quick, build, revisions, review and handoff. Never silently substitute another system. When a required tool is unavailable, explain the gap, leave the affected build unverified and continue independent work such as testing Lo-fi.
+
+Only for a ZoomKit build, run its `check.mjs` until clean and inspect both themes where applicable. Report pass only on actual clean output for that page. For other systems report ZoomKit as inapplicable and run their own applicable checks. Always verify behavior.
+
+[Prism content review](../skills/prism-content-design/SKILL.md) ships with Design Brain and works independently of the builder. Respect content review exclusions and report skipped checks separately. A clean build does not establish that the copy passed review.
+
+ZoomKit ships as its own plugin, `zoomkit`, maintained by the design system team and kept current by them; Design Brain does not bundle it. Its skill is `zoomkit:prototype` in Claude and `prototype` from the `zoomkit` plugin in Codex.
 
 ## Check that it is installed
 
@@ -19,9 +25,4 @@ Codex: add the ZoomKit marketplace (`git@git.zoom.us:internal/design/zoomkit-pro
 
 The skill checks for its own updates each time it runs. If it says it updated itself, the designer starts a new session before building.
 
-## Files Design Brain reads
-
-All inside the installed plugin's `skills/prototype/` folder (the folder that contains its `SKILL.md`):
-
-- `reference/content.md`: Zoom content guidelines (voice, sentence case, numbers and dates, punctuation, terminology). Each rule has an ID such as `$rule:sentence-case` and a level: must, must-not, should, or should-not.
-- `reference/guidelines.md`: design principles and page-wide rules.
+For ZoomKit design principles and page-wide rules, see `skills/prototype/reference/guidelines.md` in the installed ZoomKit plugin.

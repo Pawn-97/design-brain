@@ -55,7 +55,7 @@ Read `<plugin>/shared/technical-library.md`. In this session:
 - **Zoom Technical Library** (`zoom-technical-library`; the plugin bundles it): the slug lookup in step 3 already tested it. If the tools are missing, tell the designer to start a fresh session after installing or enabling the plugin; meanwhile the HTTP method in `technical-library.md` keeps design work going.
 - **Zoom** (meetings, chat, docs, calendar: tools such as `search`, `ask`, `get_meeting_assets`): try a small `search` on today's calendar. If unavailable, it needs connecting in their AI tool's settings (in Claude: Settings → Connectors); the morning brief, meeting prep, follow-up, message drafts, and the internal-discussion search during design need it.
 - **Figma** (bundled; reads designs from Figma links): try the read-only account identity tool if it is available. If access can't be verified yet or sign-in is required, the first use may ask them to sign in (`<plugin>/shared/figma.md`).
-- **ZoomKit** (separate plugin; high-fidelity prototypes and content review): check whether its `prototype` skill is in this session. If not, those two steps need it; the install steps are in `<plugin>/shared/zoomkit.md`.
+- **ZoomKit** (separate plugin for default high-fidelity builds) — check whether its `prototype` skill is in this session. If missing, see [installation](../../shared/zoomkit.md). Other systems and the bundled [Prism content review](../prism-content-design/SKILL.md) remain available.
 
 Record the results:
 

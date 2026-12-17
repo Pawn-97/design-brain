@@ -91,9 +91,12 @@ def _legacy_inputs(updates):
 
 def _req(id_, name, f, situation, updates, folder, source):
     col = f.get("Column", NOT_STARTED)
+    parts = (folder or "").split(os.sep)
+    quarter = f.get("Quarter") or (parts[1] if len(parts) >= 3 else "")
     return {
         "id": f.get("ID") or id_, "record_id": f.get("ID", ""),
         "name": name, "column": col if col in COLUMNS else NOT_STARTED,
+        "quarter": quarter if re.fullmatch(r"[0-9]{4}-Q[1-4]", quarter) else "",
         "month": f.get("Delivery month", ""), "owner": f.get("Owner", ""), "roadmap": f.get("Roadmap", ""),
         "discussion": f.get("Discussion", ""), "situation": situation, "updates": updates, "timeline": _timeline(updates),
         "folder": folder, "source": source, "last_update": _last_date(updates), "archived": False,
@@ -246,7 +249,7 @@ def parse_decisions(requirements=None, *, archived=True):
             out.append({
                 "id": f"{src}::{title}", "record_id": f.get("ID", ""), "src": src, "date": m.group(1), "title": m.group(2).strip(),
                 "requirement": (owner["record_id"] or owner["name"]) if owner else f.get("Requirement", ""),
-                "source": f.get("Source", ""),
+                "source": f.get("Source", ""), "decided_by": f.get("Decided by", ""),
                 "impact": f.get("Impact", ""), "points": points, "status": st, "checked": f.get("Last checked", ""),
                 "open": (NOT_IN_DESIGN in st or UNCONFIRMED in st) and OVERTURNED not in st,
                 "updates": extra["Update"], "supplements": extra["Supplement"],
@@ -272,14 +275,33 @@ def _feedback_path(requirement, name):
     return path
 
 
-def parse_feedback(requirement):
+def parse_feedback(requirement, *, only=None):
+    """A named lookup must distinguish an outcome from a second item with the same ID."""
     if not requirement["folder"]:
         return []
     rows = {}
     for name in (FEEDBACK_FILE, "decisions.md"):
         path = os.path.realpath(os.path.join(WORKSPACE, requirement["folder"], name))
         if path.startswith(ROOT + os.sep):
-            rows.update({id_: (title, fields) for id_, title, fields in _feedback_rows(_read(path))})
+            seen = set()
+            for id_, title, fields in _feedback_rows(_read(path)):
+                if only is not None:
+                    if id_ not in only:
+                        continue
+                    if id_ in rows:
+                        previous_title, previous = rows[id_]
+                        # Normal intake and outcome share the same key. Older files may lack keys.
+                        key, prior = fields.get("Feedback key"), previous.get("Feedback key")
+                        same = key == prior if key and prior else (
+                            title == previous_title and fields.get("Source") == previous.get("Source"))
+                        if id_ in seen or not same:
+                            raise ValueError(f"Ambiguous feedback {id_} in {requirement['id']}. Check the source records.")
+                    seen.add(id_)
+                rows[id_] = (title, fields)
+    if only is not None:
+        missing = sorted(set(only) - rows.keys())
+        if missing:
+            raise ValueError(f"Can't find feedback {', '.join(missing)} on requirement {requirement['id']}.")
     return [{"id": id_, "summary": title, "key": fields.get("Feedback key", ""),
              "source_type": fields.get("Source type", ""), "source": fields.get("Source", ""),
              "first_seen": fields.get("First seen", ""), "outcome": fields.get("Outcome", FEEDBACK_NEW),

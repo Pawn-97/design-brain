@@ -59,6 +59,9 @@
 [data-db-scenario="m1-menu-good"] [data-case]:not([data-case="M1-menu-good"]) { display: none; }
 [data-db-scenario="m2-menu-naive"] [data-case]:not([data-case="M2-menu-naive"]) { display: none; }
 [data-db-scenario="m3-menu-css-hover"] [data-case]:not([data-case="M3-menu-css-hover"]) { display: none; }
+[data-db-scenario="m4-menu-click"] [data-case]:not([data-case="M4-menu-click"]) { display: none; }
+[data-db-scenario="m5-menu-lost"] [data-case]:not([data-case="M5-menu-lost"]) { display: none; }
+[data-db-scenario="m6-menu-touch"] [data-case]:not([data-case="M6-menu-touch"]) { display: none; }
 </style></head>
 <body>
 <main id="product-canvas">
@@ -233,7 +236,7 @@
   </ul>
 </section>
 
-<section class="case" data-case="M2-menu-naive" data-expect="menu-no-open-delay menu-no-close-delay menu-no-safe-triangle" style="height:260px">
+<section class="case" data-case="M2-menu-naive" data-expect="menu-lost" style="height:260px">
   <ul class="menu" role="menu" data-menu-impl="naive">
     <li><span role="menuitem" aria-haspopup="menu">Move to</span>
       <ul class="menu sub" role="menu" hidden><li><span role="menuitem">Inbox</span></li><li><span role="menuitem">Archive</span></li><li><span role="menuitem">Projects</span></li><li><span role="menuitem">Clients</span></li><li><span role="menuitem">Personal</span></li><li><span role="menuitem">Later</span></li></ul></li>
@@ -243,13 +246,34 @@
   </ul>
 </section>
 
-<section class="case m-css" data-case="M3-menu-css-hover" data-expect="menu-css-only" style="height:260px">
-  <ul class="menu" role="menu">
+<section class="case m-css" data-case="M3-menu-css-hover" data-expect="menu-keyboard" style="height:260px">
+  <ul class="menu" role="menu" data-db-menu="hover">
     <li><span role="menuitem" aria-haspopup="menu">Move to</span>
       <ul class="menu sub" role="menu"><li><span role="menuitem">Inbox</span></li><li><span role="menuitem">Archive</span></li><li><span role="menuitem">Projects</span></li><li><span role="menuitem">Clients</span></li></ul></li>
     <li><span role="menuitem" aria-haspopup="menu">Share with</span>
       <ul class="menu sub" role="menu"><li><span role="menuitem">Team</span></li></ul></li>
     <li><span role="menuitem">Rename</span></li>
+  </ul>
+</section>
+
+<section class="case" data-case="M4-menu-click" data-expect="" style="height:260px">
+  <ul class="menu" role="menu" data-menu-impl="click" data-db-menu="click">
+    <li><span role="menuitem" aria-haspopup="menu">Move to</span>
+      <ul class="menu sub" role="menu" hidden><li><span role="menuitem">Inbox</span></li></ul></li>
+  </ul>
+</section>
+
+<section class="case" data-case="M5-menu-lost" data-expect="menu-return" style="height:260px">
+  <ul class="menu" role="menu" data-menu-impl="lost" data-db-menu="click">
+    <li><span role="menuitem" aria-haspopup="menu">Move to</span>
+      <ul class="menu sub" role="menu" hidden><li><span role="menuitem">Inbox</span></li></ul></li>
+  </ul>
+</section>
+
+<section class="case" data-case="M6-menu-touch" data-expect="" style="height:260px">
+  <ul class="menu" role="menu" data-menu-impl="touch" data-db-menu="touch">
+    <li><span role="menuitem" aria-haspopup="menu">Move to</span>
+      <ul class="menu sub" role="menu" hidden><li><span role="menuitem">Inbox</span></li></ul></li>
   </ul>
 </section>
 
@@ -317,13 +341,34 @@
   }
 
   document.querySelectorAll("[data-menu-impl]").forEach(function (root) {
-    var impl = root.getAttribute("data-menu-impl") === "good" ? good : naive;
-    impl(root);
-    root.querySelectorAll("[role=menu]").forEach(function (m) { impl(m); });
+    var kind = root.dataset.menuImpl;
+    if (kind === "good" || kind === "naive") (kind === "good" ? good : naive)(root);
+    levelItems(root).forEach(function (item) {
+      var sub = subOf(item);
+      if (!sub) return;
+      item.tabIndex = 0;
+      var child = sub.querySelector("[role=menuitem]");
+      child.tabIndex = -1;
+      function choose() {
+        root.dataset.chosen = child.textContent;
+        setOpen(item, false);
+        item.focus();
+      }
+      child.addEventListener("click", choose);
+      child.addEventListener("keydown", function (e) { if (e.key === "Enter") choose(); });
+      function open() { setOpen(item, true); child.focus(); }
+      item.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") open(); });
+      item.addEventListener("click", function () { setOpen(item, sub.hidden); });
+      sub.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        setOpen(item, false);
+        if (kind !== "lost") item.focus();
+      });
+    });
   });
 })();
 </script>
 
 </main>
-<script type="application/json" id="db-meta">{"version": 1, "jobs": [{"id": "J1", "label": "Fixture", "story": "Check the rules", "priority": "Must"}], "states": ["state:normal"], "scenarios": [{"id": "l1-nested-cards", "label": "L1-nested-cards", "jobs": ["J1"], "state": "state:normal"}, {"id": "l2-panel-with-shadow-cards", "label": "L2-panel-with-shadow-cards", "jobs": ["J1"], "state": "state:normal"}, {"id": "l3-card-with-controls-and-chips", "label": "L3-card-with-controls-and-chips", "jobs": ["J1"], "state": "state:normal"}, {"id": "l4-flat-groups-by-spacing", "label": "L4-flat-groups-by-spacing", "jobs": ["J1"], "state": "state:normal"}, {"id": "l5-card-with-floating-popover", "label": "L5-card-with-floating-popover", "jobs": ["J1"], "state": "state:normal"}, {"id": "l6-divider-at-edge-and-double", "label": "L6-divider-at-edge-and-double", "jobs": ["J1"], "state": "state:normal"}, {"id": "l7-divider-plus-big-gap", "label": "L7-divider-plus-big-gap", "jobs": ["J1"], "state": "state:normal"}, {"id": "l8-single-tight-divider", "label": "L8-single-tight-divider", "jobs": ["J1"], "state": "state:normal"}, {"id": "l9-row-separators", "label": "L9-row-separators", "jobs": ["J1"], "state": "state:normal"}, {"id": "t1-heading-subtitle", "label": "T1-heading-subtitle", "jobs": ["J1"], "state": "state:normal"}, {"id": "t2-eyebrow-label", "label": "T2-eyebrow-label", "jobs": ["J1"], "state": "state:normal"}, {"id": "t3-description-paragraph", "label": "T3-description-paragraph", "jobs": ["J1"], "state": "state:normal"}, {"id": "t4-list-metadata-is-data", "label": "T4-list-metadata-is-data", "jobs": ["J1"], "state": "state:normal"}, {"id": "t5-marked-explanation", "label": "T5-marked-explanation", "jobs": ["J1"], "state": "state:normal"}, {"id": "t6-field-hint-and-error", "label": "T6-field-hint-and-error", "jobs": ["J1"], "state": "state:normal"}, {"id": "r1-near-miss-alignment", "label": "R1-near-miss-alignment", "jobs": ["J1"], "state": "state:normal"}, {"id": "r2-aligned", "label": "R2-aligned", "jobs": ["J1"], "state": "state:normal"}, {"id": "r3-button-text-wraps", "label": "R3-button-text-wraps", "jobs": ["J1"], "state": "state:normal"}, {"id": "r4-badge-covers-text", "label": "R4-badge-covers-text", "jobs": ["J1"], "state": "state:normal"}, {"id": "r5-badge-beside-text", "label": "R5-badge-beside-text", "jobs": ["J1"], "state": "state:normal"}, {"id": "h1-reveal-good", "label": "H1-reveal-good", "jobs": ["J1"], "state": "state:normal"}, {"id": "h2-secondary-always-visible", "label": "H2-secondary-always-visible", "jobs": ["J1"], "state": "state:normal"}, {"id": "h3-display-none", "label": "H3-display-none", "jobs": ["J1"], "state": "state:normal"}, {"id": "h4-hover-only", "label": "H4-hover-only", "jobs": ["J1"], "state": "state:normal"}, {"id": "h5-repeated-unmarked", "label": "H5-repeated-unmarked", "jobs": ["J1"], "state": "state:normal"}, {"id": "m1-menu-good", "label": "M1-menu-good", "jobs": ["J1"], "state": "state:normal"}, {"id": "m2-menu-naive", "label": "M2-menu-naive", "jobs": ["J1"], "state": "state:normal"}, {"id": "m3-menu-css-hover", "label": "M3-menu-css-hover", "jobs": ["J1"], "state": "state:normal"}]}</script>
+<script type="application/json" id="db-meta">{"version": 1, "jobs": [{"id": "J1", "label": "Fixture", "story": "Check the rules", "priority": "Must"}], "states": ["state:normal"], "scenarios": [{"id": "l1-nested-cards", "label": "L1-nested-cards", "jobs": ["J1"], "state": "state:normal"}, {"id": "l2-panel-with-shadow-cards", "label": "L2-panel-with-shadow-cards", "jobs": ["J1"], "state": "state:normal"}, {"id": "l3-card-with-controls-and-chips", "label": "L3-card-with-controls-and-chips", "jobs": ["J1"], "state": "state:normal"}, {"id": "l4-flat-groups-by-spacing", "label": "L4-flat-groups-by-spacing", "jobs": ["J1"], "state": "state:normal"}, {"id": "l5-card-with-floating-popover", "label": "L5-card-with-floating-popover", "jobs": ["J1"], "state": "state:normal"}, {"id": "l6-divider-at-edge-and-double", "label": "L6-divider-at-edge-and-double", "jobs": ["J1"], "state": "state:normal"}, {"id": "l7-divider-plus-big-gap", "label": "L7-divider-plus-big-gap", "jobs": ["J1"], "state": "state:normal"}, {"id": "l8-single-tight-divider", "label": "L8-single-tight-divider", "jobs": ["J1"], "state": "state:normal"}, {"id": "l9-row-separators", "label": "L9-row-separators", "jobs": ["J1"], "state": "state:normal"}, {"id": "t1-heading-subtitle", "label": "T1-heading-subtitle", "jobs": ["J1"], "state": "state:normal"}, {"id": "t2-eyebrow-label", "label": "T2-eyebrow-label", "jobs": ["J1"], "state": "state:normal"}, {"id": "t3-description-paragraph", "label": "T3-description-paragraph", "jobs": ["J1"], "state": "state:normal"}, {"id": "t4-list-metadata-is-data", "label": "T4-list-metadata-is-data", "jobs": ["J1"], "state": "state:normal"}, {"id": "t5-marked-explanation", "label": "T5-marked-explanation", "jobs": ["J1"], "state": "state:normal"}, {"id": "t6-field-hint-and-error", "label": "T6-field-hint-and-error", "jobs": ["J1"], "state": "state:normal"}, {"id": "r1-near-miss-alignment", "label": "R1-near-miss-alignment", "jobs": ["J1"], "state": "state:normal"}, {"id": "r2-aligned", "label": "R2-aligned", "jobs": ["J1"], "state": "state:normal"}, {"id": "r3-button-text-wraps", "label": "R3-button-text-wraps", "jobs": ["J1"], "state": "state:normal"}, {"id": "r4-badge-covers-text", "label": "R4-badge-covers-text", "jobs": ["J1"], "state": "state:normal"}, {"id": "r5-badge-beside-text", "label": "R5-badge-beside-text", "jobs": ["J1"], "state": "state:normal"}, {"id": "h1-reveal-good", "label": "H1-reveal-good", "jobs": ["J1"], "state": "state:normal"}, {"id": "h2-secondary-always-visible", "label": "H2-secondary-always-visible", "jobs": ["J1"], "state": "state:normal"}, {"id": "h3-display-none", "label": "H3-display-none", "jobs": ["J1"], "state": "state:normal"}, {"id": "h4-hover-only", "label": "H4-hover-only", "jobs": ["J1"], "state": "state:normal"}, {"id": "h5-repeated-unmarked", "label": "H5-repeated-unmarked", "jobs": ["J1"], "state": "state:normal"}, {"id": "m1-menu-good", "label": "M1-menu-good", "jobs": ["J1"], "state": "state:normal"}, {"id": "m2-menu-naive", "label": "M2-menu-naive", "jobs": ["J1"], "state": "state:normal"}, {"id": "m3-menu-css-hover", "label": "M3-menu-css-hover", "jobs": ["J1"], "state": "state:normal"}, {"id": "m4-menu-click", "label": "M4-menu-click", "jobs": ["J1"], "state": "state:normal"}, {"id": "m5-menu-lost", "label": "M5-menu-lost", "jobs": ["J1"], "state": "state:normal"}, {"id": "m6-menu-touch", "label": "M6-menu-touch", "jobs": ["J1"], "state": "state:normal"}]}</script>
 </body></html>

@@ -314,12 +314,8 @@ def publish(data):
     if not isinstance(complete, list) or any(k not in SOURCES for k in complete):
         raise ValueError("Unknown coverage source.")
     today = data["today"]
-    if isinstance(today, dict) and isinstance(today.get("top_items"), list):
-        # Remove literal replays only. Similar-looking actions may have different owners or consequences.
-        lines = [_clean(text, 600) for text in today["top_items"]]
-        today = {**today, "top_items": list(dict.fromkeys(line for line in lines if line))}
-    if not isinstance(today, dict) or len(today.get("top_items") or []) > 3:
-        raise ValueError("Expected a Today object with at most three priorities.")
+    if not isinstance(today, dict):
+        raise ValueError("Expected a Today object.")
     gaps = set(SOURCES) - set(complete)
     if (gaps or scan["gaps"]) and not today.get("not_retrieved"):
         raise ValueError("Describe the missing coverage in not_retrieved.")

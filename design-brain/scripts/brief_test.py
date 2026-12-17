@@ -98,6 +98,25 @@ def run(root):
     assert board.parse_today()["body"].count("Reply re export") == 1
     assert scan()["windows"]["chat"] == retry["through"]
     assert source not in brief.STATE.read_text()
+    pending = scan()
+    four = {"coverage": {"checked": "All"}, "generated": "2026-12-01 09:00",
+            "top_items": ["Review", "Review", "Handoff", "Test", "Resolve access"]}
+    def send(today):
+        brief.publish({"scan":pending["scan"], "complete":list(brief.SOURCES), "today":today})
+    urgent = dict(four, fourth_due="2026-12-01", fourth_reason="Review access expires at noon")
+    for invalid in (four, dict(urgent, fourth_due="2026-12-02"),
+                    dict(urgent, top_items=four["top_items"] + ["Another"])):
+        try:
+            send(invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid fourth priority was accepted")
+    send(urgent)
+    body = board.parse_today()["body"]
+    assert "4. Resolve access" in body and "## Why today" in body and "expires at noon" in body
+    assert wb.write_today({"coverage":{"checked":"All"}})["top_items"] == 0
+    print("PASS same-day exceptions, deduplication, quiet and overloaded briefs")
     print("PASS standalone modes, partial failure and independent recovery windows")
     def source_row(product, owner="A", designer="Test Designer", version=""):
         return {"product":product, "board":"https://example.org/"+product, "version":version, "status":"ok",
