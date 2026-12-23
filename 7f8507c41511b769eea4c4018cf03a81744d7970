@@ -1,0 +1,76 @@
+design-brain/rules/formats.md
+  s_445ced15bfe11c::t_8d89ba64434e02 49,158
+  s_445ced15bfe11c::t_8a299a0c054c7e 15,23-24,37-48,50-53,67-82,86-100,110,128-137,145,148-152,160,206,268-297,351,354-355,358-362,366-368,370
+design-brain/rules/record-keeping.md
+  s_445ced15bfe11c::t_052e00cd2c837c 11-13
+design-brain/templates/workspace/.gitignore
+  s_445ced15bfe11c::t_2994339fbd8899 7-8
+  s_445ced15bfe11c::t_8d89ba64434e02 9
+design-brain/skills/onboarding/SKILL.md
+  s_445ced15bfe11c::t_5164fdc8c0983f 3,10,20,38,48-50,67-77,82-83
+design-brain/scripts/dashboard-copy.js
+  s_445ced15bfe11c::t_98adeda33c63f3 93,97,99,245
+design-brain/skills/morning-brief/SKILL.md
+  s_445ced15bfe11c::t_9f21564a92c9d6 19,21-22,70-71,73-74,79
+design-brain/scripts/board.py
+  s_445ced15bfe11c::t_2fefd964be3ccf 19,100-101,214
+  s_445ced15bfe11c::t_31a715d13b6c78 115,131,227,247
+design-brain/scripts/dashboard-template.html
+  s_445ced15bfe11c::t_f36f9ab076edba 935
+  s_445ced15bfe11c::t_98adeda33c63f3 238,784,899,901,936,972,1248-1249
+design-brain/hooks/hooks.json
+  s_445ced15bfe11c::t_74cc342a55e7de 13-23
+design-brain/README.md
+  s_445ced15bfe11c::t_8d89ba64434e02 28
+design-brain/scripts/workbench.py
+  s_445ced15bfe11c::t_2fefd964be3ccf 103-106,458,512,1439-1440
+  s_445ced15bfe11c::t_a4ea4af81fc3f1 90-92,439-453,462-463,1058-1088,1528-1537,1565-1570
+  s_445ced15bfe11c::t_8849f15f80f681 27-30,1500-1503,1524-1527,1571-1576
+  s_445ced15bfe11c::t_2f6da9ec9d8b54 65,138-144,820,1022-1057,1315,1341
+  s_445ced15bfe11c::t_6b8efa663e2c68 1232-1250,1252-1274,1276-1277,1279,1284-1314,1316-1329,1331-1340,1342-1361,1402-1403,1406-1408
+  s_445ced15bfe11c::t_31a715d13b6c78 1275
+  s_445ced15bfe11c::t_5c6df5f1c52934 1089-1090
+design-brain/hooks/prompt_submit.py
+  s_445ced15bfe11c::t_9cac5402e35cd2 1-83
+design-brain/scripts/dashboard-server.py
+  s_445ced15bfe11c::t_98adeda33c63f3 160
+design-brain/skills/design-brain/SKILL.md
+  s_445ced15bfe11c::t_a4ea4af81fc3f1 35
+design-brain/scripts/workspace.py
+  s_445ced15bfe11c::t_8d89ba64434e02 243
+  s_445ced15bfe11c::t_bd61bac182f0ec 17-18,37,157-158,244-419,442-445
+design-brain/scripts/history.py
+  s_445ced15bfe11c::t_2d0e68cbaacc97 1-82,84-216,218-221,239-257,259-412,414-476,481-577
+  s_445ced15bfe11c::t_49bcbaacf296f9 83,217,222-238,477-480
+  s_445ced15bfe11c::t_45f45b916cd250 413
+  s_445ced15bfe11c::t_7d72bac96c6972 258
+design-brain/scripts/selftest.py
+  s_445ced15bfe11c::t_fa7ab29141c12b 130,132-133
+  s_445ced15bfe11c::t_a4ea4af81fc3f1 523-540
+  s_445ced15bfe11c::t_63f7f5ca157a1c 400-470,472-522,541-600,616
+  s_445ced15bfe11c::t_e589352bfad82c 471
+design-brain/skills/dashboard/SKILL.md
+  s_445ced15bfe11c::t_052e00cd2c837c 49
+design-brain/templates/workspace/personal/profile.md
+  s_445ced15bfe11c::t_32595f1b3f40c9 27-35
+design-brain/templates/workspace/personal/sources.md
+  s_445ced15bfe11c::t_4985c7265b94a4 10,12-18
+design-brain/templates/workspace/records/roadmap-snapshot.md
+  s_445ced15bfe11c::t_88d761eac7d171 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "7f8507c41511b769eea4c4018cf03a81744d7970",
+  "prompts": {},
+  "sessions": {
+    "s_445ced15bfe11c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f386f0ab-c467-4782-b992-b47514f9a993",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "guancheng ding <guancheng.ding@zoom.us>"
+    }
+  }
+}

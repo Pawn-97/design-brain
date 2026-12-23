@@ -1,0 +1,19 @@
+design-brain/skills/principle-grounded-design-review/references/review-kernel.md
+  s_272c6d8bceea4a::t_68582e9bf64325 28,30,33,53,60,75,123,218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "08c5ade9a049d7e5426ca11123c69840616a47a4",
+  "prompts": {},
+  "sessions": {
+    "s_272c6d8bceea4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ea4aa71-d3e8-4395-bd3f-4415c777ee09",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Quinnie Xiang <quinnie.xiang@zoom.us>"
+    }
+  }
+}
