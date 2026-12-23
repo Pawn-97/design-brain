@@ -1,24 +1,35 @@
 # Quick Track
 
-Use Quick for a bounded change on one surface with a clear direction. For an existing requirement, follow [Continue a requirement](SKILL.md#continue-a-requirement), including source access, asset checks and versions. Route tracked feedback and decisions to [Apply changes](apply-changes.md).
+Use Quick for a bounded change on one surface with a clear direction. This page is enough for a local edit. Read more only when a line below sends you there.
 
-Read `<plugin>/shared/methods/first-principles-ux.md` before designing. Its blocking findings still apply at every step. Also read `personal/design-taste.md` if it exists so the prototype avoids recurring review pitfalls from the first draft.
+- `FB-` or `D-` items: [Apply changes](apply-changes.md).
+- Steps, permissions, consequences or several screens: [Revisions](design.md#revisions-where-to-re-enter). Confirm any expansion first.
+- New prototype: after Before editing, follow [Design](design.md#3-write-ux-flowmd) steps 3 and 4 and its Pause 2 instead of the rest of this page.
+- Conflicting core decisions or an open direction: explain why and offer [Standard](discovery.md).
 
-## Use the available evidence
+## Before editing
 
-Start with the brief, current design, active decisions and relevant constraints. Inspect supplied screens and [Figma references](../../shared/figma.md) within scope. Reuse the existing layout, terminology and applicable `product-packs/<slug>/ux-patterns.md`. Check related work with `python3 "<plugin>/scripts/workbench.py" siblings --root . --requirement <ID>` when relevant.
+1. Look at the current page, the brief, active decisions and `personal/design-taste.md` if it exists. For an existing requirement, follow [Continue a requirement](SKILL.md#continue-a-requirement).
+2. Check [source access](SKILL.md#source-access) before outside sources. Verify Zoom product rules in the [Technical Library](../../shared/technical-library.md), otherwise mark them `Unconfirmed`. Screenshots and [Figma](../../shared/figma.md) show UI only.
+3. Compare any outcome the new copy promises with what the page does. If they conflict or you cannot tell, show the gap and ask before applying the claim. Never change behavior or weaken a criterion to fit wording.
 
-Check [source access](SKILL.md#source-access) and use [Research by question](../../shared/research.md) for material gaps. Verify Zoom rules in the Technical Library. Screenshots show UI only. Use permitted discussions for a recent debate or shared Zoom link. Continue independent edits while a dependent change remains open.
+Proceed when the target and result are clear. Ask only what would change the design or scope.
 
-Proceed directly when the target and result are clear. Ask only for missing information that changes the design or scope. Explain the trade-off and recommend a choice. Request a missing screen only when it matters. If core decisions conflict or the direction needs exploration, explain why and offer [Standard](discovery.md) before expanding the work.
+## Edit
 
-## Change only what is needed
+Change only the requested part of the requested page, reusing its layout, terms and components. Leave other prototypes and an accurate `ux-flow.md` alone. Do not create a missing flow. For Hi-fi, stay in its [design system](../../shared/zoomkit.md). After editing a prototype, run `python3 "<plugin>/scripts/studio.py" inject "<page>"`.
 
-- **Existing design.** Follow [local edits](design.md#local-edits) on the requested page. Keep other stages intact. For a change to steps, permissions, consequences or multiple screens, use [Revisions](design.md#revisions-where-to-re-enter) to identify the affected work and confirm any expansion.
-- **New design.** Write a concise `ux-flow.md` per [Design step 3](design.md#3-write-ux-flowmd), then build the clickable Lo-fi page from the available baseline. Retain flow documentation for approved behavior changes and requested formal flow deliverables.
+## Check
 
-## Verify and show the result
+1. Run `python3 "<plugin>/scripts/proto-verify.py" --input "<page>" --render`. Fix errors your edit caused. Report earlier ones and any check that could not run.
+2. Look at the changed part and its neighboring states in the browser and click them. Confirm the text fits, every action responds and conditions, consequences and recovery stay clear. Fix what fails.
+3. Walk every step as in [Design step 4](design.md#4-build-the-low-fidelity-prototype) only if the impact is unclear or reaches shared UI, permissions or core behavior.
 
-Preview affected and adjacent states first per [scope and evidence](../../shared/behavior-checks.md#scope-and-evidence). Follow [Design](design.md) step 4 for Lo-fi, including `proto-verify.py --render`, the self-check, rendered views, behavior checks and browser walkthrough of every step, applicable edge state and documented risk. Fix all first-principles UX blocking findings before showing the prototype. Keep Pause 2 for Lo-fi and step 5 checks for Hi-fi edits with the [selected design system](../../shared/zoomkit.md).
+## Finish
 
-Link the changed screen, show old and new wording when useful, and report what was verified and what remains open. Flag related files that still differ.
+Save a version with the command in [Versions](SKILL.md#versions), adding `--reentered lofi` or `--reentered hifi`:
+
+- **Lo-fi:** `--stage lofi --trigger "milestone pause-2"`, then stop at Pause 2 for the designer to confirm.
+- **Hi-fi only:** `--stage hifi --trigger "milestone hifi"`. No pause.
+
+Link the page. Say what changed, with old and new wording when useful, what you verified, what you did not, and which related files still differ.

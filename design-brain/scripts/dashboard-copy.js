@@ -89,6 +89,7 @@ const chinese = {
   "To do": "待处理",
   "Waiting on others": "等他人回复",
   "Nothing for you to do": "暂无待处理事项",
+  "New here? Ask how to use Design Brain.": "第一次用？可以直接问“Design Brain 怎么用”。",
   "Not waiting on anyone": "暂无等待回复的事项",
   "AI findings · to confirm (they count only after you confirm)": "AI 发现的事项 · 确认后加入待办",
   "AI finding. It counts only after you confirm it.": "此事项由 AI 发现，确认后加入待办。",

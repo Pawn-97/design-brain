@@ -1679,7 +1679,7 @@ def check_lofi_quality(folder, run_studio):
     check(not wrong, "Self-check misjudged Lo-fi quality cases:\n  " + "\n  ".join(wrong))
     levels = {f["type"]: f["level"] for f in audit["findings"]}
     check(all(levels.get(key) == "warning" for key in ("nested-box", "divider-edge", "divider-double",
-              "subtitle", "secondary-visible")) and all(levels.get(key) == "error" for key in
+              "secondary-visible")) and all(levels.get(key) == "error" for key in
               ("covered", "secondary-unreachable", "secondary-no-focus")),
           f"Lo-fi quality findings have the wrong level: {levels}")
 

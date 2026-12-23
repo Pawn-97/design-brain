@@ -594,17 +594,14 @@
       });
     }
     // ---------- Lo-fi quality rules (design.md, step 4), measured on the rendered page ----------
-    // Layout and text rules apply to Lo-fi only; the chosen system governs Hi-fi. Rendering, row actions and menus apply to both.
+    // Box and divider rules apply to Lo-fi only; the chosen system governs Hi-fi. Rendering, row actions and menus apply to both.
     function isHifi() { return FILE.startsWith("prototype-hifi/") || !!(doc.querySelector('script[src*="zoomkit"]') || (window.customElements && window.customElements.get("zk-button"))); }
     var Q_ERRORS = ["wrap", "covered", "secondary-unreachable", "secondary-no-focus",
       "menu-lost", "menu-open", "menu-keyboard", "menu-exit", "menu-return", "menu-no-switch"];
     function qLevel(type) { return Q_ERRORS.indexOf(type) !== -1 ? "error" : "warning"; }
     var Q_CONTROL = "button, input, select, textarea, a[href], [role=button], [role=menuitem], [role=tab], [role=switch], [role=checkbox], summary";
     var Q_FIELD = "input, select, textarea, button, img, svg, [role=button], [role=menuitem]";
-    var Q_EXEMPT_TEXT = "[data-db-explain], [role=alert], [role=status], [aria-live], table";
     function parseColor(s) { var m = (s || "").match(/[\d.]+/g) || [0, 0, 0, 0]; return { r: +m[0], g: +m[1], b: +m[2], a: m.length > 3 ? +m[3] : 1 }; }
-    function lum(c) { function ch(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b); }
-    function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
     function colorDiff(a, b) { return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b); }
     function effBg(el) { for (; el && el !== doc.documentElement; el = el.parentElement) { var c = parseColor(getComputedStyle(el).backgroundColor); if (c.a > 0.05) return c; } return { r: 255, g: 255, b: 255, a: 1 }; }
     function effOpacity(el) { var o = 1; for (; el && el.nodeType === 1; el = el.parentElement) o *= parseFloat(getComputedStyle(el).opacity); return o; }
@@ -671,7 +668,7 @@
       function group(el) { for (var a = el.parentElement; a && a !== canvas; a = a.parentElement) { if (boxes.has(a)) return a; } return canvas; }
       var byParent = new Map(), rowParents = new Set();
       lines.forEach(function (ln) { if (!ln.side) return; var p = ln.el.parentElement; if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(ln); });
-      byParent.forEach(function (list, p) { if (list.length >= 3) { rowParents.add(p); report("divider-rows", p, list.length + " separator lines between items in one group. Use spacing between items; keep row lines for data tables."); } });
+      byParent.forEach(function (list, p) { if (list.length >= 3) { rowParents.add(p); report("divider-rows", p, list.length + " separator lines between items in one group. Check whether spacing alone would separate them."); } });
       lines.forEach(function (ln) {
         if (ln.side && rowParents.has(ln.el.parentElement)) return;
         var box = group(ln.el);
@@ -687,45 +684,9 @@
           return !items.some(function (it) { return it.r.top >= lo && it.r.bottom <= hi; });
         });
         var gA = Math.round(ln.y - above), gB = Math.round(below - ln.y);
-        if (twin) report("divider-double", ln.el, "Two lines sit next to each other with nothing between them. Remove one.");
-        else if (!nAbove || !nBelow) report("divider-edge", ln.el, "A line at the " + (nAbove ? "bottom" : "top") + " edge of its group with nothing on the other side. Remove it.");
-        else if (gA >= 24 && gB >= 24) report("divider-spaced", ln.el, "Spacing already separates these groups (" + gA + "px above, " + gB + "px below), so the line adds nothing.");
-      });
-    }
-    function checkText(items, report) {
-      var texts = items.filter(function (it) { return it.text && !it.el.closest(Q_EXEMPT_TEXT); });
-      if (!texts.length) return;
-      var sizes = texts.map(function (t) { return t.fs; }).sort(function (a, b) { return a - b; });
-      var median = sizes[Math.floor(sizes.length / 2)];
-      var contrasts = texts.map(function (t) { return t.contrast; }).sort(function (a, b) { return a - b; });
-      var body = contrasts[Math.floor(contrasts.length * 0.75)];
-      texts.forEach(function (t) {
-        t.muted = t.contrast < body * 0.6;
-        t.heading = /[A-Za-z一-鿿]{2,}/.test(t.text) && (/^H[1-6]$/.test(t.el.tagName) || t.el.getAttribute("role") === "heading" || t.fs >= median * 1.2);
-      });
-      function isData(t) { return /^[^:]{1,30}:\s/.test(t.text) || / · /.test(t.text); } // "Label: value" and "a · b" status lines
-      function name(el) { return '"' + (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30) + '"'; }
-      var flagged = new Set();
-      texts.forEach(function (hd) {
-        if (!hd.heading) return;
-        texts.forEach(function (t) {
-          if (t === hd || t.heading || flagged.has(t) || isData(t)) return;
-          if (overlapX(t.r, hd.r) <= 0 && Math.abs(t.r.left - hd.r.left) > 4) return;
-          if (t.el.closest("nav, [aria-label*=readcrumb], a, [role=link]") || t.el.querySelector("a, button, [role=link]")) return;
-          var below = t.r.top - hd.r.bottom, above = hd.r.top - t.r.bottom;
-          if (below >= -2 && below <= 16 && t.fs < hd.fs && (t.muted || /[.!?。]$/.test(t.text)) && t.text.length >= 12) {
-            flagged.add(t); report("subtitle", t.el, "A subtitle under the heading " + name(hd.el) + ". Keep useful context. Mark consequences or conditions next to the control with data-db-explain.");
-          } else if (above >= -2 && above <= 12 && t.fs < hd.fs && t.text.length <= 30 && (t.cs.textTransform === "uppercase" || parseFloat(t.cs.letterSpacing) > 0.5 || t.muted)) {
-            flagged.add(t); report("eyebrow", t.el, "A small label above the heading " + name(hd.el) + ". Delete it; show hierarchy with size, weight and spacing.");
-          }
-        });
-      });
-      var fields = items.filter(function (it) { return it.el.matches("input, select, textarea"); });
-      texts.forEach(function (t) {
-        if (flagged.has(t) || !t.muted) return;
-        var field = fields.find(function (f) { var g = t.r.top - f.r.bottom; return g >= -1 && g <= 10 && overlapX(t.r, f.r) > 0; });
-        if (field) { report("field-hint", t.el, "Hint text under a field. Delete it unless it states a rule or consequence; then mark it data-db-explain."); return; }
-        if (!isData(t) && t.text.length >= 40 && t.text.split(" ").length >= 6) report("description", t.el, "A muted sentence that describes the interface. Delete it unless it states a consequence or condition; then mark it data-db-explain.");
+        if (twin) report("divider-double", ln.el, "Two lines sit next to each other with nothing between them. Check whether both are needed.");
+        else if (!nAbove || !nBelow) report("divider-edge", ln.el, "A line at the " + (nAbove ? "bottom" : "top") + " edge of its group with nothing on the other side. Check whether it is needed.");
+        else if (gA >= 24 && gB >= 24) report("divider-spaced", ln.el, "Spacing already separates these groups (" + gA + "px above, " + gB + "px below), so check whether the line is needed.");
       });
     }
     function inView(el, r) {
@@ -989,13 +950,12 @@
       });
       var items = els.filter(function (el) { return el.matches(Q_FIELD) ? !(el.parentElement && el.parentElement.closest(Q_CONTROL)) : !inControl(el) && ownText(el).length > 0; })
         .map(function (el) {
-          var cs = getComputedStyle(el), text = el.matches(Q_FIELD) ? "" : ownText(el);
-          return { el: el, r: text ? textRect(el) : el.getBoundingClientRect(), text: text, cs: cs, fs: parseFloat(cs.fontSize), contrast: contrast(parseColor(cs.color), effBg(el)) };
+          var text = el.matches(Q_FIELD) ? "" : ownText(el);
+          return { el: el, r: text ? textRect(el) : el.getBoundingClientRect(), text: text };
         });
       if (full && !isHifi()) {
         var boxes = checkBoxes(els, report);
         checkDividers(els, boxes, items, report);
-        checkText(items, report);
       }
       checkRender(items, report, full);
       if (full) checkSecondary(report);

@@ -1075,7 +1075,11 @@ function renderFieldIssues() {
 function renderToday() {
   const brief = DATA.today;
   const today = $("today");
-  if (!brief) { today.innerHTML = ""; return; }
+  if (!brief) {
+    const isNew = !DATA.items.length && !DATA.requirements.length;
+    today.innerHTML = isNew ? `<div class="empty" style="margin-bottom:16px;padding:16px;color:var(--ink)">${t("New here? Ask how to use Design Brain.")}</div>` : "";
+    return;
+  }
   const open = new Set([...today.querySelectorAll("details[open]")].map(section => section.dataset.briefSection));
   const parts = brief.body.split(/^## /m).filter(Boolean);
   const top = parts.find(p => p.startsWith("Top items")), meet = parts.find(p => p.startsWith("Today's meetings"));

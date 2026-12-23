@@ -69,6 +69,6 @@ Tell them in one or two sentences: the timezone you set (they can correct it), a
 
 - Regenerate the dashboard: `python3 "<plugin>/scripts/build-dashboard.py" --root .`.
 - **They want to design, or arrived with a requirement:** ask for the requirement if they haven't given it, then continue with `design-brain`. Mention once that the dashboard is ready whenever they want it.
-- **They want the dashboard:** follow the `dashboard` skill's Open it instructions for this host and check the greeting shows their name. Then tell them briefly: to design, state a big requirement, ask for a quick tweak, or paste an existing screenshot or Figma link for a fast gap and edge-case check; saying "morning brief" fills the dashboard from their meetings, chats, and roadmap.
-- Tell them they can ask you to remember a preference at any time; you'll update their files.
+- **They want the dashboard:** follow the `dashboard` skill's Open it instructions for this host and check the greeting shows their name. Then give three sentences they can say next, fitted to their products and platform: one that starts a requirement, one that checks an existing screenshot or Figma link, and "morning brief".
+- Tell them they can ask "how do I use this" at any time (the `help` skill answers), or ask you to remember a preference.
 - If they arrived with another request, continue it now.

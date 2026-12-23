@@ -123,6 +123,7 @@ def write_launch(root):
 def check(root, *, for_hook=False):
     """Start-of-session notes for the AI. Shared by the `check` command and the Claude session-start hook."""
     st = state(root)
+    guide = "help skill from Design Brain" if IS_CODEX else "help skill (design-brain:help)"
     if st["state"] == "skipped":
         if for_hook:
             return ""
@@ -137,6 +138,7 @@ def check(root, *, for_hook=False):
             "with a greeting, ask once in plain words whether to set up this folder as their design workspace, then follow "
             f"the {onboarding} if they agree. Create nothing before they agree. If they decline, run "
             f"`python3 \"{PLUGIN}/scripts/workspace.py\" skip --root \"{root}\"` so they are not asked again. "
+            f"If they ask how to use Design Brain or where to start, answer with the {guide} first; setup is not required. "
             "If the request is unrelated to design work, do not bring this up."
         )
     dashboard = "Dashboard: "
@@ -151,6 +153,7 @@ def check(root, *, for_hook=False):
         f"`python3 \"{PLUGIN}/scripts/dashboard-server.py\" --root \"{root}\"` in the background and open "
         f"http://localhost:{PORT} in the system browser. To only regenerate dashboard.html, run "
         f"`python3 \"{PLUGIN}/scripts/build-dashboard.py\" --root \"{root}\"`.",
+        f"If the user asks how to use Design Brain or where to start, use the {guide}.",
     ]
     if not st.get("has_profile"):
         lines.append("personal/profile.md is missing: run the onboarding skill before other work.")

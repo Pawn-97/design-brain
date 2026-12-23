@@ -40,21 +40,30 @@ For the solutions and constraints in the request, apply "Decompose constraints" 
 
 Read back as a colleague returning next week. Can they explain the problem, what was decided and why, what remains open and what cannot yet be verified? Check against the request, active decisions and evidence, including tables, footnotes and legacy tasks. Fix gaps in meaning without imposing a template. For Discovery only, return the document here and stop.
 
-## 5. Draw the requirement map
+## 5. Choose a visual
 
-Run the Requirement map section of `<plugin>/skills/show-me/SKILL.md` on the final `discovery.md`, including after revisions. Work in the same requirement folder. Use the known edits for a scoped refresh when eligible. Always check the full source against this revision. Keep the source intact when drawing. Show unresolved choices as pending and flag gaps. If rendering fails, keep any earlier map and continue from the original text.
+Add a visual only when it explains something the text cannot. Choose the form from the question:
 
-Return the result to the calling workflow. For a revision outside a Discovery review, keep the caller's existing confirmation and version schedule. For initial Discovery and re-entry at Discovery, continue below even if rendering failed.
+- **None** when a few paragraphs are clear on their own.
+- **A table in Discovery** for permissions, rules or definitions compared side by side.
+- **A requirement map** for roles, branches, states or dependencies that a reader must trace. Follow the Requirement map section of `<plugin>/skills/show-me/SKILL.md` on the final `discovery.md`.
+- **An annotated page** (`show-me-<topic>.html`) for layout, hierarchy or density. Follow HTML pages in the same skill. Label current UI, proposals and unverified behavior.
+
+Say in one sentence which form you chose and why. The designer can always ask for a map. Show unresolved choices as pending.
+
+If a map already exists and Discovery changed, refresh it when it still helps. Otherwise leave it and tell the designer it is out of date. If a visual fails, continue from the text.
+
+Return the result to the calling workflow. For a revision outside a Discovery review, keep the caller's existing confirmation and version schedule. For initial Discovery and re-entry at Discovery, continue below with or without a visual.
 
 ## Pause 1
 
 If a critical fact is missing, show the supported work, identify what would resolve the gap and keep affected scope in draft. Seek confirmation only for independent scope.
 
-Link the current `discovery.md`. If the map succeeded, link `requirement-map.html` and ask the designer to confirm them together. If the map is unavailable, explain why, mention any older copy left in place and ask them to confirm Discovery alone. Never present an old file as this revision. Mention any skipped checks. State that Design comes next, then wait.
+Link the current `discovery.md`. If you made or refreshed a visual file, link it and ask the designer to confirm them together. Otherwise ask them to confirm Discovery alone. If a visual failed, explain why. Mention any older map left in place and never present it as this revision. Mention any skipped checks. State that Design comes next, then wait.
 
-If the designer changes Discovery at this pause, repeat step 5 and present the revised result before proceeding. A visual correction alone changes only the map. If an unconfirmed item can only be answered by a PM or engineer, offer to use `to-questionnaire` and save the questionnaire in this requirement folder.
+If the designer changes Discovery at this pause, repeat step 5 and present the revised result before proceeding. A visual correction alone changes only the visual. If an unconfirmed item can only be answered by a PM or engineer, offer to use `to-questionnaire` and save the questionnaire in this requirement folder.
 
-After confirmation, write the settled constraints to the requirement's `decisions.md`, save one formal version (`--stage research --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions) and refresh the dashboard. Include only changed files in `--affects`. Mention an unavailable map in the version summary if an older copy remains. Then read [design.md](design.md).
+After confirmation, write the settled constraints to the requirement's `decisions.md`, save one formal version (`--stage research --trigger "milestone pause-1"`, [SKILL.md](SKILL.md) → Versions) and refresh the dashboard. Include only changed files in `--affects`. If an outdated map remains, say so in the version summary. Then read [design.md](design.md).
 
 **Writing settled constraints.** Record only constraints clearly identified as settled in the confirmed text, wherever they appear. Document approval never promotes a suggestion, assumption, unconfirmed permission or open question to a decision. Follow `<plugin>/rules/record-keeping.md` → Cross-Record Consistency and the decision format in `<plugin>/rules/formats.md`:
 

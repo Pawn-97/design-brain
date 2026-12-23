@@ -43,7 +43,8 @@ Use the product maps (`product-packs/<slug>/index.md`) listed in `personal/profi
 | --- | --- |
 | `exploration-<slug>.html` | Optional exploration snapshot, reference only |
 | `discovery.md` | Discovery |
-| `requirement-map.html` | Discovery, visual summary (`show-me`) |
+| `requirement-map.html` | Discovery, optional map of roles, branches or states (`show-me`) |
+| `show-me-<topic>.html` | Discovery, optional annotated page (`show-me`) |
 | `wireframes.html` | Design, comparing options |
 | `ux-flow.md` | Design |
 | `prototype-lofi/index.html` | Design, low fidelity |
@@ -61,7 +62,7 @@ When the designer shares a link to this requirement's Figma file, PRD, Jira tick
 ## Route
 
 - **Map only:** to draw, redraw, translate to the current document language or upgrade an existing requirement map, locate the existing requirement and follow the Requirement map section of `<plugin>/skills/show-me/SKILL.md` directly. Skip intake, new discussions, track selection and design changes. Opening a map alone does not regenerate it.
-- **Discovery with a map:** outside Discovery-only requests, when writing or revising `discovery.md`, including agreed updates and Apply changes, use [Discovery writing guidance](discovery.md#4-write-discoverymd). Run [Discovery step 5](discovery.md#5-draw-the-requirement-map) once after the final edit and before the next handoff or snapshot. Respect requests to edit only specific files and the explicit restore scope in Versions. If the map is excluded, leave it alone and flag any mismatch.
+- **Discovery with a visual when useful:** outside Discovery-only requests, when writing or revising `discovery.md`, including agreed updates and Apply changes, use [Discovery writing guidance](discovery.md#4-write-discoverymd). Follow [Discovery step 5](discovery.md#5-choose-a-visual) once after the final edit and before the next handoff or snapshot. Respect requests to edit only specific files and the explicit restore scope in Versions. If an existing map is excluded, leave it alone and flag any mismatch.
 
 ### Continue a requirement
 
@@ -99,10 +100,11 @@ Maintain `status.md` only through `workbench.py link`, `set-quarter` and `capabi
 
 ## Pauses
 
-Pause for user confirmation at most twice:
+Pause for the designer at these points:
 
-1. **Standard:** after writing `discovery.md` and attempting its map when in scope ([Discovery](discovery.md) → Pause 1). **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1.
-2. After building or revising Lo-fi and clicking through it yourself.
+1. **Pause 1.** **Standard:** after writing `discovery.md` and any useful visual ([Discovery](discovery.md) → Pause 1). **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1.
+2. **Direction choice.** After showing alternatives, wait for the designer to pick or mix. Skip this when the direction is already chosen or only one is viable.
+3. **Pause 2.** After building or revising Lo-fi and clicking through it yourself.
 
 At each pause, say what you produced and what comes next. Continue directly between pauses.
 

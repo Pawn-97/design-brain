@@ -6,7 +6,7 @@ Use this to compare design options, walk a concept path, and review a clickable 
 
 Walk the real path before judging it. With a clickable prototype, click both the useful and the apparently unused controls; with a static artifact, stop at expected behavior and say what cannot be observed. At each step ask:
 
-1. Can a first-time outsider understand it?
+1. Can the people who use this surface understand it?
 2. Can the person predict the result before acting?
 3. Does the step create necessary understanding, record a real decision, or protect a material consequence?
 4. Are the capability, rule, state, and feedback present at the point of use?
@@ -15,7 +15,7 @@ Name the likely wrong conclusion the person would draw: the capability is absent
 
 ## Principles
 
-- **Understandable on first view.** An outsider understands the language and primary action. Rewrite internal terms, implementation wording, and misleading metaphors. Structure, labels, and placement carry the meaning; add text only to state a consequence, condition, or rule, and brevity that forces decoding still fails. Taglines, subtitles, and sentences that describe the interface do not count as clarity.
+- **Understandable to its users.** Establish who uses this surface, what they already know and how often they use it. They should understand the language and primary action without help. Familiar professional terms and dense layouts are fine for frequent expert use. Assume a first-time user only when the audience is unknown or the moment is a first use. Rewrite implementation wording, misleading metaphors and internal terms these users would not know.
 - **Predictable.** Before an action, show the condition, material consequence, automatic behavior, and eligibility rule needed for a safe decision. Visible smart defaults are fine; unexplained automation is not.
 - **Every step earns its place.** An extra step must create understanding, capture a real decision, or protect a material consequence. Keep explicit generate, submit, and confirm actions when they trigger a meaningful result.
 - **Capability at the use site.** Expose task-relevant controls near the work; infrequent administration can stay in settings.
@@ -37,11 +37,11 @@ Existing habits carry transition cost but do not make a harmful pattern correct.
 - Explain what a capability is before using a preview to demonstrate it.
 - Keep the primary action near the current object when content growth would otherwise force repeated visual travel.
 - Complete a small job in place; use a larger surface only when the option set and decision are genuinely complex.
-- Prefer a colleague's option when it removes a step and improves first-view understanding. Judge the work, not its authorship.
+- Prefer a colleague's option when it removes a step and improves understanding. Judge the work, not its authorship.
 
 ## Classify findings
 
-- **Must fix** — the design cannot proceed: language needs decoding, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. In wireframes and Lo-fi, obscured content, inaccessible actions, focus loss and submenus that close on the way to a target also block delivery.
+- **Must fix** — the design cannot proceed: its users cannot understand the language without help, an action has no response, a condition or consequence must be guessed, a small task opens a disproportionate system, interaction is dead, or reduction removed explanation, trigger, feedback, safety, or recovery. In wireframes and Lo-fi, obscured content, inaccessible actions, focus loss and submenus that close on the way to a target also block delivery.
 - **Visual suggestions** — evaluate nested groups, dividers, secondary text and repeated actions in context. Keep justified exceptions for familiar patterns, task frequency, clarity or touch access.
 - **Worth discussing** — an impact still needs the designer's judgment: a low-value extra action, weak state visibility, a missing first-use cue, an inherited interaction defended only by habit, or underspecified feedback. Raise these with the designer.
 
