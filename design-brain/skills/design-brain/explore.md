@@ -1,6 +1,6 @@
 # Design explorations
 
-Use for informal design trials and for finding, continuing or linking an exploration. Read available references without changing them. For external research follow [source access](SKILL.md#source-access) and [Research by question](../../shared/research.md) without creating requirement records. Keep unverified assumptions provisional. Keep the product shell, grayscale wireframes, realistic terminology and the designer's language preferences.
+Use for informal design trials and for finding, continuing or linking an exploration. Read available references without changing them. For external research follow [source access](SKILL.md#source-access) and [Research by question](../../shared/research.md) without creating requirement records. Keep unverified assumptions provisional. Follow [Compare three options first](SKILL.md#compare-three-options-first) and [Lo-fi visuals](design.md#lo-fi-visuals). Keep the product shell, realistic terminology and the designer's language preferences.
 
 Use [the current decision and evidence](SKILL.md#decide-how-to-resolve-uncertainty). Show the reversible trial first when it answers a layout question. Apply the same First-principles UX blocking checks before showing work. Preserve open questions when switching back to research or formal design.
 

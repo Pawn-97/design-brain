@@ -1,11 +1,11 @@
 # Quick Track
 
-Use Quick for a bounded change on one surface with a clear direction. This page is enough for a local edit. Read more only when a line below sends you there.
+Use Quick for a bounded change on one surface. This page is enough for a local edit. Read more only when a line below sends you there.
 
 - `FB-` or `D-` items: [Apply changes](apply-changes.md).
 - Steps, permissions, consequences or several screens: [Revisions](design.md#revisions-where-to-re-enter). Confirm any expansion first.
-- New prototype: after Before editing, follow [Design](design.md#3-write-ux-flowmd) steps 3 and 4 and its Pause 2 instead of the rest of this page.
-- Conflicting core decisions or an open direction: explain why and offer [Standard](discovery.md).
+- New design, including a new element whose way of working is open: after Before editing, follow [Design](design.md#2-choose-a-direction) from step 2 to Pause 2 instead of the rest of this page. Skip step 2 only as [Compare three options first](SKILL.md#compare-three-options-first) allows.
+- Conflicting core decisions: explain why and offer [Standard](discovery.md).
 
 ## Before editing
 

@@ -21,6 +21,16 @@ On an explicit request for deep questioning, invoke the full `grilling` skill an
 
 **Focused critique** of a control or interaction goes straight to [focused feedback](critique-first.md#focused-feedback), before writes or intake. Answer a focused wording question with Prism on that string alone.
 
+## Compare three options first
+
+Give the designer something to explore before anything is settled. For every new design, on any track and at any size, show three options and wait for their choice. A new design is a new surface, flow or feature, or an addition to an existing one whose way of working is still open. When unsure whether it is new, compare.
+
+- **A control named in the request is a suggestion.** "Add a dialog for…" or a PRD sketch shows what someone pictured. Make it one of the three and offer two other ways. It is settled only when the designer says so ("it has to be a dialog", "已经定了", "就用弹窗") or an active decision does.
+- **Skip the comparison only when** the designer says to build directly ("just build it", "直接做"), has chosen the direction, names one specific idea to try, or asks for a local edit, a fix or tracked changes. A small request, a tight deadline, a familiar pattern or your own clear favorite is not a reason.
+- **Show fewer than three only when** a confirmed constraint rules the others out. Before drawing, name the constraint and what it ruled out.
+- **Keep small ones light.** For a small need, draw only the affected area in its surroundings. Say in one sentence that you are comparing first and that "just build it" skips this.
+- **Count.** A number the designer asks for or wrote in their profile wins. The line "Offer 2–3 structurally different options when the design space is open; offer one with an explanation when it is narrow." (or a translation of it) is old starter text, not their preference. Ignore it.
+
 ## Discovery only
 
 When the designer explicitly requests only `discovery.md`, follow [Discovery](discovery.md) through step 4, including for an existing design. Use the requested path or the matching requirement folder. For a new requirement, use the usual folder location without creating a status record. Keep the source access checks and exclusions below. Use workspace context for a new requirement without a record. If existing requirement permissions cannot be verified, skip restricted sources.
@@ -93,7 +103,7 @@ Maintain `status.md` only through `workbench.py link`, `set-quarter` and `capabi
 - **Reuse relevant evidence.** When a prior choice could affect this work, check [related decisions](../../shared/decision-evidence.md) by topic or shared rule. Show the useful comparison and open conflicts early. Do not copy a past solution by default.
 - **Record shared links right away:** follow Requirement folder above when writes are in scope.
 - **Choose the track for new design work:** pick the lightest track that fits the request, state the track in one sentence, and let the designer switch tracks at any time ("full discovery", "quick prototype", or "review this first"):
-  - **Quick ([quick.md](quick.md)):** one focused surface with a clear direction. Reuse what is known, ask only about consequential gaps and verify the requested change. Skip Discovery and wireframes.
+  - **Quick ([quick.md](quick.md)):** one focused surface. Reuse what is known, ask only about consequential gaps and verify the result. Skip Discovery. A new design still [compares three options](#compare-three-options-first).
   - **Critique-First ([critique-first.md](critique-first.md)):** the designer brings an existing Figma link, screenshot(s), prototype, or draft PRD/spec to evaluate and iterate on. Inspects the artifact first, runs a fast fact/discussion/edge-state diagnosis, confirms which gaps to fix, and goes straight to `ux-flow.md` and revised prototype (or `wireframes.html` if the core flow needs rethinking).
   - **Standard ([discovery.md](discovery.md)):** a new feature, cross-screen flow, or ambiguous problem where understanding the problem and comparing directions matters. Use the designer's chosen approach or select one that fits the question. Combine research, exploration, comparison, flow, prototypes and review as needed. Preserve applicable approvals and verification.
   - **User explicitly asks to go straight to Design:** create or reuse the folder and read [design.md](design.md), skipping Discovery.
@@ -103,7 +113,7 @@ Maintain `status.md` only through `workbench.py link`, `set-quarter` and `capabi
 Pause for the designer at these points:
 
 1. **Pause 1.** **Standard:** after writing `discovery.md` and any useful visual ([Discovery](discovery.md) → Pause 1). **Critique-First:** after presenting the gap & edge-state diagnosis. **Quick:** no Pause 1.
-2. **Direction choice.** After showing alternatives, wait for the designer to pick or mix. Skip this when the direction is already chosen or only one is viable.
+2. **Direction choice.** After showing alternatives, wait for the designer to pick or mix. Skip this only as [Compare three options first](#compare-three-options-first) allows.
 3. **Pause 2.** After building or revising Lo-fi and clicking through it yourself.
 
 At each pause, say what you produced and what comes next. Continue directly between pauses.

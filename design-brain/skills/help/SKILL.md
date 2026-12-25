@@ -15,8 +15,9 @@ When they say to go ahead, continue with the matching skill.
 
 | They have or want | They can say | What they get |
 | --- | --- | --- |
-| A new requirement or PRD | "Here's my requirement: … Let's start." | Research, open questions, options to choose from, then a clickable prototype |
+| A new requirement or PRD | "Here's my requirement: … Let's start." | Research, open questions, three options to compare, then a clickable prototype |
 | A screenshot, Figma link or existing design | "Critique this. What states are missing?" | Problems and missing states first; they choose what to fix |
+| A new design with no comparison | "Just build it: …" | One design built directly. New designs otherwise start with three options |
 | A small, clear change | "Change this button to …" | Only that change, checked in place |
 | An idea to try | "Just explore: …" | A quick trial saved in Explorations, with no requirement created |
 | Feedback or decisions to apply | "Apply the open feedback to the prototype." | An updated prototype and a summary of what changed |

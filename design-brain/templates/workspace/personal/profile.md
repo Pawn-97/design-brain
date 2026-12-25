@@ -24,7 +24,7 @@ The designer's own settings. Skills read this first; it overrides their defaults
 
 ## Design options
 
-Offer 2–3 structurally different options when the design space is open; offer one with an explanation when it is narrow.
+Compare three options for every new design. Skip when I say to build directly.
 
 ## Habits
 

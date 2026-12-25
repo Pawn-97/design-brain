@@ -50,6 +50,6 @@ After the designer answers, save a formal version of the folder as it stands bef
 
 Once the designer selects the changes:
 
-1. If they want to compare structural directions first, follow [design.md](design.md) step 2. Otherwise follow [how to resolve uncertainty](SKILL.md#decide-how-to-resolve-uncertainty) for the chosen fixes.
+1. If the chosen changes alter how the core task works, or they want to compare, follow [design.md](design.md) step 2. Otherwise follow [how to resolve uncertainty](SKILL.md#decide-how-to-resolve-uncertainty) for the chosen fixes.
 2. In either case, write `ux-flow.md` per [design.md](design.md) step 3. Reference the supplied baseline and map each approved finding to the changed behavior or state. Leave unapproved suggestions out of the agreed flow.
 3. Build and click-verify `prototype-lofi/index.html` per [design.md](design.md) step 4, ensuring every newly added edge state and documented risk scenario is listed in `db-meta` so the review controls can switch to it, then stop at **Pause 2**.

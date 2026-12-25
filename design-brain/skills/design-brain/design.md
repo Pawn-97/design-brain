@@ -1,8 +1,8 @@
 # Design
 
-Goal: choose a design with the user using the most useful preview, write `ux-flow.md`, build a clickable grayscale prototype that follows the flow, and, when requested, build Hi-fi in the selected design system.
+Goal: let the designer explore and choose from real alternatives, write `ux-flow.md`, complete the chosen one as a clickable grayscale prototype, and, when requested, build Hi-fi in the selected design system.
 
-Read `<plugin>/shared/methods/first-principles-ux.md` before step 2. It is the binding rule set for this whole stage: the candidate options, the wireframes, `ux-flow.md`, and both prototypes. Separate blocking findings from visual suggestions and points worth discussing. Blocking findings are fixed before the user sees anything, at every step. Also read `personal/design-taste.md` if it exists so candidate options, `ux-flow.md`, and prototypes respect the designer's confirmed personal taste and avoid recurring review pitfalls from draft 1.
+Draw the options in step 2 before reading `<plugin>/shared/methods/first-principles-ux.md`. Then use it to check the options, `ux-flow.md` and both prototypes. Separate blocking findings from visual suggestions and points worth discussing. Blocking findings are fixed before the user sees anything, at every step. Read `personal/design-taste.md` first if it exists so candidate options, `ux-flow.md`, and prototypes respect the designer's confirmed personal taste and avoid recurring review pitfalls from draft 1.
 
 ## 1. Prepare the input
 
@@ -14,9 +14,15 @@ Anchor the design in the existing layout, entry point and terminology when a UI 
 
 ## 2. Choose a direction
 
-Follow [how to resolve uncertainty](SKILL.md#decide-how-to-resolve-uncertainty). Reuse a selected direction. Respect the requested count and profile. With room to explore, compare 2–3 genuinely different structures or flows by default. With only one viable direction, explain why and preview it directly. Give alternatives the same confirmed scope and Must coverage. Show conditional choices, trade-offs, optional differences and likely misunderstandings.
+Follow [Compare three options first](SKILL.md#compare-three-options-first) to decide whether to compare and how many. Reuse a selected direction. Resolve other gaps through [how to resolve uncertainty](SKILL.md#decide-how-to-resolve-uncertainty).
 
-Choose the representation that answers the question. Compare layouts side by side, paths in a flow, and interactions in working experiments. Use the step 4 grayscale and quality rules for wireframes. Separate comparison notes from interface copy. For multiple options in `wireframes.html`, mark each frame with `data-db-option`, list options and mixable parts in `db-meta` and inject the [decision bar](../../shared/prototype-studio.md). A single preview needs no picker.
+**Draw first, check after.** Start from the request, confirmed constraints, verified facts, the UI baseline and the designer's taste. First settle what success means here, such as what counts as enough and what must never happen. Then choose layout and interactions freely. Use the same scenario and data in every option.
+
+**Make every option one the designer could pick as it is.** Each meets the confirmed scope and Must coverage by itself and suits a different situation, way of working or priority. The same idea in another layout is not another option. Neither is one that needs a piece of another option to work. If an option depends on a capability nobody has confirmed, say so on the option. Novelty is welcome when it helps, never required.
+
+**Help them compare.** For each option say when to choose it, what is good and what it costs. Show the main screen before and after the key action without making the designer click to see it, and make that action work. Recommend one and say why.
+
+Follow [Lo-fi visuals](#lo-fi-visuals) and the interaction requirements in step 4. Separate comparison notes from interface copy. For multiple options in `wireframes.html`, mark each frame with `data-db-option`, list options and mixable parts in `db-meta` and inject the [decision bar](../../shared/prototype-studio.md). A single preview needs no picker.
 
 Walk each path under first-principles UX, using the static checks for static artifacts. Fix blocking findings before showing anything. Inspect every rendered frame as in step 4, test promised interactions in the browser and link the preview. Resolve only the open choice. Check any mix for conflicts, outcomes and recovery. Record the chosen direction and supporting evidence in `ux-flow.md`. Keep unselected proposals separate.
 
@@ -36,19 +42,31 @@ Check against the full source. Every in-scope requirement needs a reachable resu
 
 ## 4. Build the low-fidelity prototype
 
-Write `prototype-lofi/index.html`. This is a disposable draft for checking whether the flow works:
+Write `prototype-lofi/index.html`. Complete the chosen option: keep its layout, hierarchy and visual treatment and add the missing steps, states and recovery. Do not redraw it:
 
 - **One file, opened directly:** inline HTML, CSS, and JavaScript. No framework, server, build step, or persisted data; keep state in memory.
-- **Grayscale:** use grays, outlines, and system fonts, with one accent color for the primary action. Leave visual polish for high fidelity.
+- **Grayscale and finished:** follow [Lo-fi visuals](#lo-fi-visuals).
 - **Follow `ux-flow.md`:** each step can be reached by clicking. Represent the empty, error, and edge states described in the flow, and make them reachable.
 - **Keep logic apart from the view:** put the flow's state machine, validation, mock data, state presets, and copy strings in one `<script id="app-state">` block; the rendering code only reads from it. Edits and Apply changes then touch one place, and the Hi-fi rebuild can carry the same behavior over.
 - **Review controls (`<plugin>/shared/prototype-studio.md`, section 1):** do not hand-write a controls bar. Put the product UI in `<main id="product-canvas">`, make every scenario and state from `ux-flow.md` render from `data-db-scenario` / `data-db-state` (or the `db:change` event), give key controls a `data-db-id`, and write the `db-meta` block (requirements with source references, existing jobs, scenarios and applicable states). Then run `python3 "<plugin>/scripts/studio.py" inject "<folder>/prototype-lofi/index.html"`, fix any `db-meta` problem it reports, and re-run it after every later edit.
 - **Use English interface copy** unless `personal/profile.md` says otherwise. Use the product user's language, not internal terminology.
 - **Follow the Lo-fi quality rules** below.
 
+### Lo-fi visuals
+
+Lo-fi limits color, never care. Type, spacing, hierarchy and emphasis get full design attention in wireframes and prototypes. "It is only low fidelity" is not a reason to skip them.
+
+- **Black is the only accent.** Use a white page, near-black text and system fonts. Give the selected item and the primary action a solid black fill with white text, so both stand out at a glance. Whatever looks selectable must respond to a click, so give read-only results a plainer look. Use no blue or other accent, including links, focus rings and native controls (`accent-color: #111`).
+- **Never mark a selection with only an outline or a pale gray fill.** Light gray may separate regions, highlight the row being worked on or mute read-only content.
+- **One clear focus per screen.** Rank content by size, weight and position. Give the main decision the most space and contrast. Keep supporting detail quieter but readable.
+- **Generous, consistent spacing.** Let rows breathe, align columns and separate groups with space. When a panel gets crowded, order it by the decision being made and move secondary detail away instead of shrinking the text.
+- **Status without color.** Use words, weight and simple symbols for warnings and errors.
+
+These apply to new Lo-fi work. A local edit keeps the page's existing look.
+
 ### Lo-fi quality rules
 
-Keep the grayscale shell, product terms, scenarios and review controls for formal work. For explicit informal exploration only, match the artifact to the validation goal in [explore.md](explore.md).
+Fix findings in place without flattening the chosen design. Keep the grayscale shell, product terms, scenarios and review controls for formal work. For explicit informal exploration only, match the artifact to the validation goal in [explore.md](explore.md).
 
 **Visual defaults.** Prefer a single frame, meaningful spacing and short headings. Nested groups, dividers and visible repeated actions are suggestions to review. Keep them where they clarify real grouping, preserve familiar product patterns, support touch, or make frequent actions easier. Keep conditions, eligibility, consequences and recovery cues visible next to the affected action.
 
@@ -60,7 +78,7 @@ Use [scope and evidence](../../shared/behavior-checks.md#scope-and-evidence) to 
 
 1. **Contract check:** run `python3 "<plugin>/scripts/proto-verify.py" --input "<folder>/prototype-lofi/index.html" --render`. It checks the review controls and recognized job, Threat and state IDs. Check requirements outside that coverage against the flow in the walkthrough. Fix every error (in the page or in `ux-flow.md`, whichever is wrong), re-run `studio.py inject`, and repeat until it passes. Judge each warning and say which ones you left.
 2. **Self-check:** `--render` opens a copy of the page in headless Chrome at 1280px, runs the Self-check (`window.DesignBrainStudio.audit()`) in every scenario and state, and lists its findings under `[render]`. Fix every error it lists (sideways scrolling, elements outside the window, cut-off content, text spilling out of controls, empty views, script errors, and interaction problems: wrapped control labels, covered text, hidden row actions that Tab cannot reach or reveal, and menus that close en route or lose keyboard access), and build any state it warns looks exactly like the default. Judge each warning (nested boxes, dividers, small misalignments, row actions always shown) against the Lo-fi quality rules, and say which warnings you left and why. Repeat until it passes. If `proto-verify.py` warns that Chrome was not found, run the Self-check in the host's browser tool instead: open the page, resize the window to 1280px wide, keep the tab in front, and run `await window.DesignBrainStudio.audit()`. If neither can run, tell the user the self-check did not run.
-3. **Look at the rendered page:** the rendered pixels decide, not the CSS values you wrote or computed. At the desktop baseline and target viewport sizes, take a screenshot of every scenario and state, and zoom in where content is dense. Check alignment, unwanted line wrapping (control labels and navigation items above all), cramped or uneven spacing, and anything drawn over text. Also check the Lo-fi quality rules: nested boxes, extra dividers, hidden-row actions, and menu behavior. Fix usability issues and look again.
+3. **Look at the rendered page:** the rendered pixels decide, not the CSS values you wrote or computed. At the desktop baseline and target viewport sizes, take a screenshot of every scenario and state, and zoom in where content is dense. Compare with [Lo-fi visuals](#lo-fi-visuals): the selection, the primary action and the main decision must stand out at a glance. Check alignment, unwanted line wrapping (control labels and navigation items above all), cramped or uneven spacing, and anything drawn over text. Also check the Lo-fi quality rules: nested boxes, extra dividers, hidden-row actions, and menu behavior. Fix usability issues and look again.
 4. **Verify critical behavior** per `<plugin>/shared/behavior-checks.md`. Use synthetic data for success and material failure/retry cases. Link the requirement and decision IDs when applicable. Report missing criteria, unrun cases and failed observations separately from verified results.
 5. **Click through** every step and scenario in `ux-flow.md`. For each confirmed requirement, start from its trigger and check the result, applicable restrictions and stated protections on screen. Confirm that every clickable control responds and no link or action is dead. Fix issues and repeat the affected path. Then review it with first-principles UX: walk the path, apply every principle, and run the separate checks in its Boundaries section. Fix every blocking finding before showing it; keep findings worth discussing for the user.
 
@@ -130,7 +148,7 @@ A revision changes an existing design because of new information: a PM suggestio
 | The new information changes… | Re-enter at | Then |
 |---|---|---|
 | users, scope, business rules, required outcomes, risks or the problem | Discovery (update `discovery.md` and follow [step 5](discovery.md#5-choose-a-visual)) | Pause 1 again, then `ux-flow.md`, low fidelity, Pause 2 |
-| information architecture, entry points, the core path | direction (redraw the affected part of `wireframes.html`, settle it with the designer) | `ux-flow.md`, low fidelity, Pause 2 |
+| information architecture, entry points, the core path | direction (compare options for the affected part in `wireframes.html` as in step 2, settle it with the designer) | `ux-flow.md`, low fidelity, Pause 2 |
 | steps, states, edge cases | flow (`ux-flow.md`) | low fidelity (and high fidelity if it exists), Pause 2 |
 | only presentation or copy | [local edits](#local-edits) on the selected prototype | Pause 2 for low fidelity; none for high fidelity only |
 
