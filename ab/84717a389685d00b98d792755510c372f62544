@@ -1,0 +1,33 @@
+design-brain/.claude-plugin/plugin.json
+  s_7c5a9afaaf39fb::t_974ba97f6cc336 3
+design-brain/skills/design-brain/SKILL.md
+  s_7c5a9afaaf39fb::t_07ffd3741370ad 24-33,106,116
+design-brain/skills/design-brain/critique-first.md
+  s_7c5a9afaaf39fb::t_dcc460e9ca6f3a 53
+design-brain/skills/design-brain/design.md
+  s_7c5a9afaaf39fb::t_ca38c0388a020b 3,5,17,19-25,45,48,55-66,69,81,151
+design-brain/skills/design-brain/explore.md
+  s_7c5a9afaaf39fb::t_cf4f2dda047c75 3
+design-brain/skills/design-brain/quick.md
+  s_7c5a9afaaf39fb::t_ac3132e6a9ebbc 3,7-8
+design-brain/skills/help/SKILL.md
+  s_7c5a9afaaf39fb::t_73759e7f81ae8b 18,20
+design-brain/templates/workspace/personal/profile.md
+  s_7c5a9afaaf39fb::t_cf6cf4142ade2e 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "ab84717a389685d00b98d792755510c372f62544",
+  "prompts": {},
+  "sessions": {
+    "s_7c5a9afaaf39fb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0a7a05aa-47db-4d62-a6d8-5b8d34e8049f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
