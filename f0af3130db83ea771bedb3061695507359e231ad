@@ -1,0 +1,19 @@
+src/runtime/.agents/skills/onboarding/SKILL.md
+  s_a8bf4781603f54::t_04c30231fb2d7b 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "f0af3130db83ea771bedb3061695507359e231ad",
+  "prompts": {},
+  "sessions": {
+    "s_a8bf4781603f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86a778fb-ac63-499a-8116-ebe660db08c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}

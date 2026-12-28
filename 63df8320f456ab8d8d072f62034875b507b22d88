@@ -1,0 +1,31 @@
+src/runtime/root-files/AGENTS.md
+  s_1cf87bb36fdc07::t_80fee457b72076 3,5,7-9,11,13-15,17,19
+src/runtime/shared/technical-library.md
+  s_1cf87bb36fdc07::t_395256d49910cb 3,5,7,9-11,13,15-17,19,21,23-25,27,29
+src/runtime/.agents/skills/design-brain/design.md
+  s_1cf87bb36fdc07::t_d7ba81a9d7022d 27,62
+src/runtime/.agents/skills/design-brain/discovery.md
+  s_1cf87bb36fdc07::t_d7ba81a9d7022d 15,29
+src/runtime/.agents/skills/onboarding/SKILL.md
+  s_1cf87bb36fdc07::t_d7ba81a9d7022d 37,41,53
+src/runtime/shared/methods/first-principles-ux.md
+  s_1cf87bb36fdc07::t_d7ba81a9d7022d 44-45
+src/runtime/root-files/README.md
+  s_1cf87bb36fdc07::t_86661bda368bb7 3,5,8,10-17,19,21,23-26,28,30-32,34,36-37,39,41,43,45,47-51,53,55,57,59-65,67,71-74,76-79,81,84-87,90,94,96-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "63df8320f456ab8d8d072f62034875b507b22d88",
+  "prompts": {},
+  "sessions": {
+    "s_1cf87bb36fdc07": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "819f5f53-77bc-432d-bc5c-31b3e37f95ac",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}

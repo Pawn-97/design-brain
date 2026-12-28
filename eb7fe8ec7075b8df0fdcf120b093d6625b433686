@@ -1,0 +1,39 @@
+MAINTAINING.md
+  s_d32037745f7c07::t_9da4289987e187 32
+src/runtime/.agents/skills/design-brain/design.md
+  s_d32037745f7c07::t_d6c2a62c5429d2 3,5,7,9,11,13,15,17,19,21,23-27,29,31,33,35-39,41,43,45,47,49,51,53-54,56
+src/runtime/.agents/skills/baoyu-design/system-prompt.md
+  s_d32037745f7c07::t_6974e59c5c31f3 110
+scripts/validate-skills.mjs
+  s_d32037745f7c07::t_9da4289987e187 5,20,22,24
+src/runtime/.agents/skills/onboarding/SKILL.md
+  s_d32037745f7c07::t_e205851f167b68 8,10,12,14,16-17,21,23,25,27,29-31,33,35,37,39-43,45,47,49,51,53,55,59,61
+  s_d32037745f7c07::t_c4e22b94a0811d 57
+src/runtime/.agents/skills/design-brain/discovery.md
+  s_d32037745f7c07::t_51a007b6a3e790 3,5,7,9,11,13,15,17,19,21,23,25,27,29,31-37,39,41,43-46,48,50,52
+AGENTS.md
+  s_d32037745f7c07::t_6974e59c5c31f3 24
+src/runtime/.agents/skills/baoyu-design/SOURCE.md
+  s_d32037745f7c07::t_6974e59c5c31f3 6-7
+  s_d32037745f7c07::t_c4e22b94a0811d 3
+src/runtime/.agents/skills/design-brain/SKILL.md
+  s_d32037745f7c07::t_a3254186bfe9ac 8,10,12,14,16,20-22,24,26,28-34,36,38,40-41,43,45,47,49
+scripts/lib/skills.mjs
+  s_d32037745f7c07::t_9da4289987e187 1,44-58,91-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "eb7fe8ec7075b8df0fdcf120b093d6625b433686",
+  "prompts": {},
+  "sessions": {
+    "s_d32037745f7c07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0d299-da81-7101-8319-2cc1c94827a8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}

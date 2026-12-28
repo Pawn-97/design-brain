@@ -1,0 +1,19 @@
+README.md
+  s_3bb8a2e1db3eaa::t_23237c69f2b6e0 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "0d525f71f7f22525723845a1c3a78013d27762b2",
+  "prompts": {},
+  "sessions": {
+    "s_3bb8a2e1db3eaa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e345ecc-e6c1-4a4e-a649-9a868bebfbc5",
+        "model": "unknown"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}

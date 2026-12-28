@@ -1,0 +1,29 @@
+.agents/skills/baoyu-design/SOURCE.md
+  s_d32037745f7c07::t_28df307ba39661 3,6-7
+.agents/skills/baoyu-design/system-prompt.md
+  s_d32037745f7c07::t_7872fd7876e181 110
+.agents/skills/design-brain/SKILL.md
+  s_d32037745f7c07::t_91e78517c15f13 8,10,12,14,16,20-22,24,26,28-34,36,38,40-41,43,45,47,49
+.agents/skills/design-brain/design.md
+  s_d32037745f7c07::t_c7d7672ebfeed7 3,5,7,9,11,13,15,17,19,21,23-27,29,31,33,35-39,41,43,45,47,49,51,53-54,56
+.agents/skills/design-brain/discovery.md
+  s_d32037745f7c07::t_1cc7d1b2152558 3,5,7,9,11,13,15,17,19,21,23,25,27,29,31-37,39,41,43-46,48,50,52
+.agents/skills/onboarding/SKILL.md
+  s_d32037745f7c07::t_960ae46662a3ef 8,10,12,14,16-17,21,23,25,27,29-31,33,35,37,39-43,45,47,49,51,53,55,57,59,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "903a6804b54e424b81c3b0cec945f24998517017",
+  "prompts": {},
+  "sessions": {
+    "s_d32037745f7c07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0d299-da81-7101-8319-2cc1c94827a8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "rickon kong <rickon.kong@zoom.us>"
+    }
+  }
+}
